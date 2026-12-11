@@ -647,7 +647,7 @@ requestAnimationFrame(frame);
 setInterval(() => { if (document.hidden && inGame && role === 'host') { const now = performance.now(), dt = Math.min(1, (now - last) / 1000); last = now; hostTick(dt); hostNetTick(dt); } }, 100);
 
 // ---------------- Меню и лобби ----------------
-$('name').value = store.get('name', '');
+$('name').value = store.get('name', '') || (QS.get('name') || '').slice(0, 16);
 $('diff').value = store.get('diff', 'normal');
 if (QS.get('join')) $('code').value = QS.get('join').toUpperCase().slice(0, 5);
 const myName = () => { const n = $('name').value.trim().slice(0, 16) || 'Игрок'; store.set('name', n); return n; };
