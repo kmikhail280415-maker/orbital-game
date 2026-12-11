@@ -1,6 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { MAP } from './mapdata.js';
-import { CS, GW, GH, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
+import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
 import { WEAPONS, ARMOR_PRICE, BUY_LIST, BUY_GROUPS } from './weapons.js';
 import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS } from './sim.js';
 import { HostNet, ClientNet, randomCode } from './net.js';
@@ -38,12 +37,12 @@ addEventListener('resize', resize); resize();
 // Небо
 {
   const g = new THREE.SphereGeometry(300, 24, 12);
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color(.33, .55, .86) }, hor: { value: new THREE.Color(.98, .86, .66) } },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec3 p;void main(){float h=normalize(p).y;vec3 top=vec3(.33,.55,.86),hor=vec3(.98,.86,.66);gl_FragColor=vec4(mix(hor,top,smoothstep(-.02,.45,h)),1.);}' });
+    fragmentShader: 'uniform vec3 top;uniform vec3 hor;varying vec3 p;void main(){float h=normalize(p).y;gl_FragColor=vec4(mix(hor,top,smoothstep(-.02,.45,h)),1.);}' });
   const sky = new THREE.Mesh(g, m); sky.renderOrder = -1; scene.add(sky); camera.userData.sky = sky;
 }
-scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xa88a62, 1.1));
+const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa88a62, 1.1); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d2, 2.4);
 sun.position.set(GW * CS / 2 + 30, 70, GH * CS / 2 + 18); sun.target.position.set(GW * CS / 2, 0, GH * CS / 2);
 sun.castShadow = true; sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
@@ -57,37 +56,88 @@ function tex(w, h, draw, rep = 1) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.repeat.set(rep, rep); return t;
 }
 const noiseFill = (g, w, h, base, amt, n = 4000) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = (Math.random() - .5) * amt; g.fillStyle = `rgba(${v > 0 ? '255,255,255' : '0,0,0'},${Math.abs(v)})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
-const plaster = tex(256, 512, (g, w, h) => {
-  noiseFill(g, w, h, '#d9b98a', .16, 9000);
-  g.fillStyle = 'rgba(120,80,40,.18)'; g.fillRect(0, h - 70, w, 70);
-  g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h - 72, w, 3);
-  for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,240,210,.12)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * .7, 40, 20, 0, 0, 7); g.fill(); }
-});
-const stone = tex(256, 256, (g, w, h) => {
-  noiseFill(g, w, h, '#b8a07c', .14, 6000);
-  g.strokeStyle = 'rgba(70,50,30,.35)'; g.lineWidth = 3;
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); }
-}, GW);
-const wood = tex(256, 256, (g, w, h) => {
-  noiseFill(g, w, h, '#a8743c', .12, 3000);
-  g.strokeStyle = 'rgba(60,35,10,.5)'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
-  g.lineWidth = 9; g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, h - 10); g.stroke();
-  g.lineWidth = 2; g.strokeStyle = 'rgba(60,35,10,.25)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, i * 22); g.lineTo(w, i * 22 + 6); g.stroke(); }
-});
-const metal = tex(256, 256, (g, w, h) => {
-  noiseFill(g, w, h, '#4f7466', .1, 3000);
-  g.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 8; x < w; x += 24) g.fillRect(x, 0, 8, h);
-  g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
-});
-const MAT = {
-  '#': new THREE.MeshLambertMaterial({ map: plaster }),
-  'H': new THREE.MeshLambertMaterial({ map: metal }),
-  'c': new THREE.MeshLambertMaterial({ map: wood }),
+// Оформление карт
+const THEMES = {
+  desert: { wall: '#d9b98a', band: 'rgba(120,80,40,.18)', floor: '#b8a07c', grout: 'rgba(70,50,30,.35)', metal: '#4f7466', wood: '#a8743c',
+    sky: [[.33, .55, .86], [.98, .86, .66]], fog: 0xd9c7a8, hemi: [0xcfe3ff, 0xa88a62, 1.1], sun: [0xfff0d2, 2.4], deco: 'palm', at: [[8, 3.5], [31.5, 3.5], [8.5, 37], [30, 35]] },
+  port: { wall: '#aeb4b6', band: 'rgba(40,60,80,.2)', floor: '#93979a', grout: 'rgba(30,35,40,.3)', metal: '#e6e6e6', wood: '#a07a4c',
+    boxes: [0xb8402e, 0x2f6aa8, 0x3f8a4a, 0xd08a2a, 0x7a7f86, 0x8a3a6a],
+    sky: [[.36, .58, .85], [.85, .9, .95]], fog: 0xc6d2dc, hemi: [0xd8e8ff, 0x7c8690, 1.15], sun: [0xfff6ea, 2.3], deco: 'crane', at: [[1, 20], [38, 12]] },
+  winter: { wall: '#e6ebf1', band: 'rgba(80,100,130,.16)', floor: '#e9eef4', grout: 'rgba(120,140,170,.25)', metal: '#5f7184', wood: '#8a6a4a',
+    sky: [[.56, .66, .8], [.93, .95, .98]], fog: 0xe4eaf1, hemi: [0xeef4ff, 0x9aa6b6, 1.05], sun: [0xf2f5ff, 1.7], deco: 'pine', at: [[9, 7.5], [15, 8], [21, 7.5], [9, 32.5], [15, 32], [21, 32.5], [6, 1], [33, 1]] },
+  factory: { wall: '#8e8a84', band: 'rgba(220,170,30,.35)', floor: '#77726b', grout: 'rgba(30,28,25,.35)', metal: '#8a5c38', wood: '#9a7448',
+    sky: [[.47, .52, .58], [.8, .75, .68]], fog: 0xaaa398, hemi: [0xd6dae0, 0x6a6258, 1.0], sun: [0xffe6c4, 2.1], deco: 'chimney', at: [[5, 2], [35, 2], [38, 26]] },
 };
-// Карта
-{
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(GW * CS, GH * CS), new THREE.MeshLambertMaterial({ map: stone }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(GW * CS / 2, 0, GH * CS / 2); floor.receiveShadow = true; scene.add(floor);
+function makeTextures(th) {
+  const plaster = tex(256, 512, (g, w, h) => {
+    noiseFill(g, w, h, th.wall, .16, 9000);
+    g.fillStyle = th.band; g.fillRect(0, h - 70, w, 70);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h - 72, w, 3);
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * .7, 40, 20, 0, 0, 7); g.fill(); }
+  });
+  const stone = tex(256, 256, (g, w, h) => {
+    noiseFill(g, w, h, th.floor, .14, 6000);
+    g.strokeStyle = th.grout; g.lineWidth = 3;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); }
+  }, GW);
+  const wood = tex(256, 256, (g, w, h) => {
+    noiseFill(g, w, h, th.wood, .12, 3000);
+    g.strokeStyle = 'rgba(60,35,10,.5)'; g.lineWidth = 10; g.strokeRect(5, 5, w - 10, h - 10);
+    g.lineWidth = 9; g.beginPath(); g.moveTo(10, 10); g.lineTo(w - 10, h - 10); g.stroke();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(60,35,10,.25)'; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, i * 22); g.lineTo(w, i * 22 + 6); g.stroke(); }
+  });
+  const metal = tex(256, 256, (g, w, h) => {
+    noiseFill(g, w, h, th.metal, .1, 3000);
+    g.fillStyle = 'rgba(0,0,0,.18)'; for (let x = 8; x < w; x += 24) g.fillRect(x, 0, 8, h);
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
+  });
+  return { plaster, stone, wood, metal };
+}
+const MAT = { '#': new THREE.MeshLambertMaterial(), 'H': new THREE.MeshLambertMaterial(), 'c': new THREE.MeshLambertMaterial() };
+const floorM = new THREE.MeshLambertMaterial();
+// Карта (пересобирается при смене карты)
+const mapGroup = new THREE.Group(); scene.add(mapGroup);
+let builtMap = null, curTex = null;
+const decoM = {
+  trunk: new THREE.MeshLambertMaterial({ color: 0x8a6a44 }), leaf: new THREE.MeshLambertMaterial({ color: 0x5f8f3a }),
+  pine: new THREE.MeshLambertMaterial({ color: 0x3d6b4f }), snow: new THREE.MeshLambertMaterial({ color: 0xf4f7fb }),
+  steel: new THREE.MeshLambertMaterial({ color: 0xd8a02a }), brick: new THREE.MeshLambertMaterial({ color: 0x8a4b38 }), dark: new THREE.MeshLambertMaterial({ color: 0x3a3632 }),
+};
+function addDeco(th) {
+  const add = (geo, mat, x, y, z, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; m.rotation.z = rz; m.castShadow = true; mapGroup.add(m); return m; };
+  for (const [cx, cz] of th.at) {
+    const x = cx * CS, z = cz * CS;
+    if (th.deco === 'palm') {
+      add(new THREE.CylinderGeometry(.18, .28, 6, 7), decoM.trunk, x, 3, z);
+      for (let i = 0; i < 6; i++) add(new THREE.BoxGeometry(3, .08, .7), decoM.leaf, x + Math.cos(i) * 1.2, 6, z + Math.sin(i) * 1.2, -i, .35);
+    } else if (th.deco === 'pine') {
+      add(new THREE.CylinderGeometry(.2, .3, 3, 6), decoM.trunk, x, 5.5, z);
+      for (let i = 0; i < 3; i++) { add(new THREE.ConeGeometry(2.2 - i * .55, 2.4, 8), decoM.pine, x, 6.2 + i * 1.3, z); add(new THREE.ConeGeometry(1.2 - i * .3, .8, 8), decoM.snow, x, 7.1 + i * 1.3, z); }
+    } else if (th.deco === 'chimney') {
+      add(new THREE.CylinderGeometry(1.1, 1.5, 18, 10), decoM.brick, x, 9, z);
+      add(new THREE.CylinderGeometry(1.15, 1.15, .6, 10), decoM.dark, x, 17.4, z);
+    } else if (th.deco === 'crane') {
+      add(new THREE.BoxGeometry(.8, 16, .8), decoM.steel, x, 8, z);
+      const arm = add(new THREE.BoxGeometry(18, .7, .7), decoM.steel, x + (cx < 20 ? 7 : -7), 15.5, z);
+      add(new THREE.BoxGeometry(.08, 6, .08), decoM.dark, arm.position.x + (cx < 20 ? 7 : -7), 12.3, z);
+    }
+  }
+}
+function buildMap() {
+  if (builtMap === MAPS_KEY()) return;
+  builtMap = MAPS_KEY();
+  const th = THEMES[builtMap] || THEMES.desert;
+  for (const o of [...mapGroup.children]) { mapGroup.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material !== floorM && !Object.values(MAT).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); } }
+  if (curTex) for (const t of Object.values(curTex)) t.dispose();
+  curTex = makeTextures(th);
+  MAT['#'].map = curTex.plaster; MAT['H'].map = curTex.metal; MAT['c'].map = curTex.wood; floorM.map = curTex.stone;
+  for (const m of [...Object.values(MAT), floorM]) m.needsUpdate = true;
+  camera.userData.sky.material.uniforms.top.value.setRGB(...th.sky[0]); camera.userData.sky.material.uniforms.hor.value.setRGB(...th.sky[1]);
+  scene.fog.color.setHex(th.fog); hemi.color.setHex(th.hemi[0]); hemi.groundColor.setHex(th.hemi[1]); hemi.intensity = th.hemi[2];
+  sun.color.setHex(th.sun[0]); sun.intensity = th.sun[1];
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(GW * CS, GH * CS), floorM);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(GW * CS / 2, 0, GH * CS / 2); floor.receiveShadow = true; mapGroup.add(floor);
   const counts = { '#': 0, 'H': 0, 'c': 0 };
   for (const r of MAP) for (const ch of r) if (counts[ch] !== undefined) counts[ch]++;
   const inst = {}, idx = { '#': 0, 'H': 0, 'c': 0 };
@@ -95,7 +145,7 @@ const MAT = {
     const h = HEIGHTS[k], s = k === '#' ? CS : CS;
     const geo = new THREE.BoxGeometry(s, h, s);
     if (k === '#') { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * .99); }
-    inst[k] = new THREE.InstancedMesh(geo, MAT[k], counts[k]); inst[k].castShadow = true; inst[k].receiveShadow = true; scene.add(inst[k]);
+    inst[k] = new THREE.InstancedMesh(geo, MAT[k], counts[k]); inst[k].castShadow = true; inst[k].receiveShadow = true; mapGroup.add(inst[k]);
   }
   const m = new THREE.Matrix4();
   for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
@@ -112,20 +162,21 @@ const MAT = {
     g.fillStyle = 'rgba(200,60,30,.8)'; g.font = 'bold 170px Russo One, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.toUpperCase(), 128, 138);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const d = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false }));
-    d.rotation.x = -Math.PI / 2; d.position.set(SITE_CENTER[s].x, .02, SITE_CENTER[s].z); scene.add(d);
+    d.rotation.x = -Math.PI / 2; d.position.set(SITE_CENTER[s].x, .02, SITE_CENTER[s].z); mapGroup.add(d);
     const zone = new THREE.Mesh(new THREE.PlaneGeometry(CS, CS), new THREE.MeshBasicMaterial({ color: 0xd0502a, transparent: true, opacity: .1, depthWrite: false }));
     zone.rotation.x = -Math.PI / 2;
     const zg = new THREE.InstancedMesh(zone.geometry, zone.material, SITES[s].length);
     SITES[s].forEach(([x, z], i) => { const mm = new THREE.Matrix4().makeRotationX(-Math.PI / 2); mm.setPosition(x * CS + CS / 2, .015, z * CS + CS / 2); zg.setMatrixAt(i, mm); });
-    scene.add(zg);
+    mapGroup.add(zg);
   }
-  // Пара деревьев-пальм для атмосферы по углам спавнов
-  const trunkM = new THREE.MeshLambertMaterial({ color: 0x8a6a44 }), leafM = new THREE.MeshLambertMaterial({ color: 0x5f8f3a });
-  for (const [x, z] of [[8, 3.5], [31.5, 3.5], [8.5, 37], [30, 35]]) {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, 6, 7), trunkM); t.position.set(x * CS, 3, z * CS); t.castShadow = true; scene.add(t);
-    for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(3, .08, .7), leafM); l.position.set(x * CS + Math.cos(i) * 1.2, 6, z * CS + Math.sin(i) * 1.2); l.rotation.y = -i; l.rotation.z = .35; l.castShadow = true; scene.add(l); }
-  }
+  addDeco(th);
+  if (th.boxes && inst.H && idx.H) { const c = new THREE.Color(); for (let i = 0; i < idx.H; i++) { c.setHex(th.boxes[(i * 7 + (i >> 2)) % th.boxes.length]); inst.H.setColorAt(i, c); } inst.H.instanceColor.needsUpdate = true; }
+  else if (inst.H && inst.H.instanceColor) inst.H.instanceColor = null;
+  drawRadarBg();
 }
+const MAPS_KEY = () => curMapId;
+let curMapId = 'desert';
+function applyMap(id) { curMapId = setMap(id); buildMap(); }
 
 // Модели бойцов
 const TEAMC = [0xd2602f, 0x2f6fd2];
@@ -406,6 +457,7 @@ function onHostData(id, m) {
 // ---------------- Клиент ----------------
 function applySnap(s) {
   S.ph = s.ph; S.tm = s.tm; S.rd = s.rd; S.sc = s.sc; S.cap = s.cap; S.win = s.win; S.fill = s.fill; S.diff = s.diff;
+  if (s.map && s.map !== curMapId && MAPS[s.map]) { applyMap(s.map); if (!inGame) renderLobby(); }
   const seen = new Set();
   for (const a of s.pl) {
     const o = {}; SNAP_KEYS.forEach((k, i) => o[k] = a[i]);
@@ -498,8 +550,8 @@ $('buylist').addEventListener('click', e => { const b = e.target.closest('.item'
 // ---------------- HUD ----------------
 const radarCtx = $('radar').getContext('2d');
 const radarBg = document.createElement('canvas'); radarBg.width = radarBg.height = 360;
-{
-  const g = radarBg.getContext('2d'), s = 360 / GW;
+function drawRadarBg() {
+  const g = radarBg.getContext('2d'), s = 360 / GW; g.clearRect(0, 0, 360, 360);
   g.fillStyle = 'rgba(40,32,22,.6)'; g.fillRect(0, 0, 360, 360);
   for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) {
     const c = MAP[z][x];
@@ -680,9 +732,17 @@ if (QS.get('join')) $('code').value = QS.get('join').toUpperCase().slice(0, 5);
 const myName = () => { const n = $('name').value.trim().slice(0, 16) || 'Игрок'; store.set('name', n); return n; };
 const pickTeam = () => { const v = $('team').value; return v === 'r' ? (Math.random() < .5 ? 0 : 1) : +v; };
 $('diff').onchange = () => store.set('diff2', $('diff').value);
+// Выбор карты
+const mapOpts = '<option value="random">Случайная</option>' + MAP_IDS.map(k => `<option value="${k}">${MAPS[k].name}</option>`).join('');
+$('mapsel').innerHTML = mapOpts; $('lobbymap').innerHTML = MAP_IDS.map(k => `<option value="${k}">${MAPS[k].name}</option>`).join('');
+$('mapsel').value = MAPS[store.get('map', 'desert')] || store.get('map') === 'random' ? store.get('map', 'desert') : 'desert';
+const pickMap = () => { const v = $('mapsel').value; return v === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : v; };
+$('mapsel').onchange = () => { store.set('map', $('mapsel').value); if ($('mapsel').value !== 'random') applyMap($('mapsel').value); };
+applyMap($('mapsel').value === 'random' ? 'desert' : $('mapsel').value);
+$('lobbymap').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby') return; game.map = setMap($('lobbymap').value); applyMap(game.map); syncFromGame(); renderLobby(); net.broadcast(game.snapshot()); };
 
 $('solo').onclick = () => {
-  game = new Game({ diff: $('diff').value, fill: true }); myId = 'me';
+  game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'me'; applyMap(game.map);
   game.addPlayer(myId, myName(), pickTeam(), false);
   game.startMatch(); syncFromGame(); resetLocal(); startRole('solo');
 };
@@ -690,7 +750,7 @@ function resetLocal() { L.sp = -1; L.sp2 = -1; L.spec = null; spotted.clear(); f
 $('host').onclick = () => {
   $('menuerr').textContent = '';
   if (!window.Peer) { $('menuerr').textContent = 'Не загрузилась сетевая библиотека.'; return; }
-  game = new Game({ diff: $('diff').value, fill: true }); myId = 'host';
+  game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'host'; applyMap(game.map);
   game.addPlayer(myId, myName(), pickTeam(), false); syncFromGame(); role = 'host';
   showLobby(true);
   const tryHost = (n) => {
@@ -728,7 +788,8 @@ function showLobby(isHost) {
 }
 function renderLobby() {
   for (const t of [0, 1]) $('l' + t).innerHTML = [...S.players.values()].filter(p => p.team === t && !p.bot).map(p => `<li>${esc(p.name)}${p.id === myId ? ' <span class="note">(вы)</span>' : ''}${p.id === 'host' ? ' <span class="note">создатель</span>' : ''}</li>`).join('') || '<li class="note">пока никого</li>';
-  if (role === 'host') $('fill').checked = game.fill;
+  if (role === 'host') { $('fill').checked = game.fill; $('lobbymap').value = game.map; }
+  $('lobbymapname').textContent = 'Карта: ' + (MAPS[curMapId] ? MAPS[curMapId].name : '—');
 }
 $('toatk').onclick = () => setTeam(0); $('todef').onclick = () => setTeam(1);
 function setTeam(t) {

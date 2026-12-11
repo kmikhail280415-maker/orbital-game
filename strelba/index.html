@@ -268,6 +268,8 @@ body.tablet #tedit{font-size:16px}
         <div><label class="f" for="team">Команда</label>
           <select id="team"><option value="0">Атака</option><option value="1">Защита</option><option value="r">Случайно</option></select></div>
       </div>
+      <label class="f" for="mapsel" style="margin-top:10px">Карта</label>
+      <select id="mapsel"></select>
       <div class="sep"></div>
       <h3>Бой с ботами</h3>
       <button class="btn" id="solo" style="width:100%">Играть 5 на 5</button>
@@ -289,6 +291,7 @@ body.tablet #tedit{font-size:16px}
   <div class="card" style="width:min(640px,100%)">
     <h3 id="lobbytitle">Комната</h3>
     <p class="note" id="lobbystatus">Подключение…</p>
+    <p class="note" id="lobbymapname" style="margin-top:-4px;color:#ffcf4a"></p>
     <div id="codebox" class="hidden">
       <div class="code" id="lobbycode">-----</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="copylink">Скопировать ссылку для друга</button></div>
@@ -298,6 +301,8 @@ body.tablet #tedit{font-size:16px}
     <div class="row"><button class="btn atk" id="toatk">В атаку</button><button class="btn def" id="todef">В защиту</button></div>
     <div id="hostopts" class="hidden">
       <div class="sep"></div>
+      <label class="f" for="lobbymap">Карта матча</label>
+      <select id="lobbymap"></select>
       <label class="chk"><input type="checkbox" id="fill" checked> Дополнять команды ботами до 5 человек</label>
       <button class="btn" id="start" style="width:100%;margin-top:8px">Начать матч</button>
     </div>

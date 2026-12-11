@@ -1,9 +1,11 @@
 // Карта, столкновения, лучи и поиск пути
-import { MAP } from './mapdata.js';
+import { MAPS, MAP_IDS } from './mapdata.js';
+export { MAPS, MAP_IDS };
 
 export const CS = 2;                 // размер клетки в метрах
-export const GW = MAP[0].length, GH = MAP.length;
 export const HEIGHTS = { '#': 4.2, 'H': 2.2, 'c': 1.05 };
+export let MAP_ID = 'desert', MAP = MAPS.desert.rows, GW = 40, GH = 40;
+export let SPAWN = [[], []], SITES = { a: [], b: [] }, SITE_CENTER = {}, MID = [];
 
 export const cellAt = (cx, cz) => (cx < 0 || cz < 0 || cx >= GW || cz >= GH) ? '#' : MAP[cz][cx];
 export const blockH = (cx, cz) => HEIGHTS[cellAt(cx, cz)] || 0;
@@ -16,14 +18,22 @@ function collect(chars) {
   for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) if (chars.includes(MAP[z][x])) out.push([x, z]);
   return out;
 }
-export const SPAWN = [collect('T'), collect('D')];   // 0 — атака, 1 — защита
-export const SITES = { a: collect('a'), b: collect('b') };
-export const siteOf = (x, z) => { const c = cellAt(toCell(x), toCell(z)); return c === 'a' || c === 'b' ? c : null; };
-export const SITE_CENTER = {};
-for (const k of ['a', 'b']) {
-  const s = SITES[k]; let sx = 0, sz = 0; for (const [x, z] of s) { sx += x; sz += z; }
-  SITE_CENTER[k] = { x: sx / s.length * CS + CS / 2, z: sz / s.length * CS + CS / 2 };
+// Переключить карту (на хосте и у клиентов одинаково)
+export function setMap(id) {
+  if (!MAPS[id]) id = 'desert';
+  MAP_ID = id; MAP = MAPS[id].rows; GW = MAP[0].length; GH = MAP.length;
+  SPAWN = [collect('T'), collect('D')];   // 0 — атака, 1 — защита
+  SITES = { a: collect('a'), b: collect('b') };
+  SITE_CENTER = {};
+  for (const k of ['a', 'b']) {
+    const s = SITES[k]; let sx = 0, sz = 0; for (const [x, z] of s) { sx += x; sz += z; }
+    SITE_CENTER[k] = { x: sx / s.length * CS + CS / 2, z: sz / s.length * CS + CS / 2 };
+  }
+  MID = MAPS[id].mid.filter(([x, z]) => !solid(x, z));
+  return id;
 }
+setMap('desert');
+export const siteOf = (x, z) => { const c = cellAt(toCell(x), toCell(z)); return c === 'a' || c === 'b' ? c : null; };
 
 // Луч против блоков карты (с учётом высоты) и пола. Возвращает расстояние.
 export function rayWorld(ox, oy, oz, dx, dy, dz, maxT) {

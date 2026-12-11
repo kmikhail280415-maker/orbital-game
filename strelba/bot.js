@@ -1,5 +1,5 @@
 // Искусственный интеллект ботов
-import { rayWorld, findPath, walkable, moveCircle, SITES, SITE_CENTER, center, toCell, solid } from './map.js';
+import { rayWorld, findPath, walkable, moveCircle, SITES, SITE_CENTER, MID, center, toCell, solid } from './map.js';
 import { WEAPONS } from './weapons.js';
 import { RADIUS, eyeH, dirOf } from './sim.js';
 
@@ -11,7 +11,6 @@ export const DIFF = {
   normal: { react: .65,  turn: 4,   err: .05,  head: .15, fov: 1.0, strafe: .5, dist: 65, dmg: .85, settle: .8,  tap: 1.3 },
   hard:   { react: .32,  turn: 7.5, err: .022, head: .38, fov: 1.25, strafe: 1, dist: 85, dmg: 1,   settle: .45, tap: 1 },
 };
-const MID = [[19, 13], [20, 13], [21, 14], [18, 17], [21, 18]];
 const pick = a => a[Math.random() * a.length | 0];
 const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
 const angN = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };

@@ -1,5 +1,5 @@
 // Логика матча. Работает у хоста (в одиночной игре хост — сам игрок).
-import { rayWorld, SPAWN, SITES, siteOf, center, CS } from './map.js';
+import { rayWorld, SPAWN, SITES, siteOf, center, CS, setMap } from './map.js';
 import { WEAPONS, ARMOR_PRICE } from './weapons.js';
 import { botRoundStart, updateBot, botHear } from './bot.js';
 
@@ -44,8 +44,15 @@ export function hitscan(players, shooter, o, d, maxT = 140) {
   return { t: best, hit, head, legs };
 }
 
+// Смотреть при появлении в сторону вражеского спавна
+function spawnYaw(team) {
+  const avg = cs => cs.reduce((a, [x, z]) => [a[0] + x / cs.length, a[1] + z / cs.length], [0, 0]);
+  const [ax, az] = avg(SPAWN[team]), [bx, bz] = avg(SPAWN[1 - team]);
+  return Math.atan2(-(bx - ax), -(bz - az));
+}
 export class Game {
-  constructor({ diff = 'normal', fill = true } = {}) {
+  constructor({ diff = 'normal', fill = true, map = 'desert' } = {}) {
+    this.map = setMap(map);
     this.players = new Map(); this.events = []; this.ph = 'lobby'; this.tm = 0; this.rd = 0;
     this.sc = [0, 0]; this.cap = { a: 0, b: 0 }; this.loss = [0, 0]; this.diff = diff; this.fill = fill;
     this.time = 0; this.callout = [null, null]; this.plan = 'a'; this.winner = -1; this.botSeq = 0; this.capWarn = { a: 0, b: 0 };
@@ -84,7 +91,7 @@ export class Game {
       for (let i = 0; i < 50; i++) { c = cells[Math.random() * cells.length | 0]; if (!used[p.team].has(c)) break; }
       used[p.team].add(c);
       if (!p.alive) { p.prim = null; p.sec = 'pistol'; p.ar = 0; }
-      Object.assign(p, { x: center(c[0]), z: center(c[1]), yaw: p.team === 0 ? 0 : Math.PI, pitch: 0, hp: 100, alive: true, cr: false });
+      Object.assign(p, { x: center(c[0]), z: center(c[1]), yaw: spawnYaw(p.team), pitch: 0, hp: 100, alive: true, cr: false });
       p.cur = p.prim ? 'primary' : 'pistol'; p.sp++;
     }
     this.ph = 'freeze'; this.tm = FREEZE;
@@ -162,7 +169,7 @@ export class Game {
   snapshot() {
     const r2 = v => Math.round(v * 100) / 100;
     return {
-      t: 's', ph: this.ph, tm: Math.max(0, Math.round(this.tm * 10) / 10), rd: this.rd, sc: this.sc, cap: [r2(this.cap.a), r2(this.cap.b)], win: this.winner, diff: this.diff, fill: this.fill,
+      t: 's', ph: this.ph, tm: Math.max(0, Math.round(this.tm * 10) / 10), rd: this.rd, sc: this.sc, cap: [r2(this.cap.a), r2(this.cap.b)], win: this.winner, diff: this.diff, fill: this.fill, map: this.map,
       pl: [...this.players.values()].map(p => [p.id, p.name, p.team, p.bot ? 1 : 0, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.cr ? 1 : 0, Math.ceil(p.hp), Math.ceil(p.ar), p.alive ? 1 : 0, p.money, p.k, p.d, p.prim, p.cur, p.sp, p.sp2 || 0, r2(p.mv || 0), p.sec || 'pistol'])
     };
   }
