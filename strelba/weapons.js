@@ -25,18 +25,27 @@ export const WEAPONS = {
   he:      { name: 'Осколочная граната', short: 'Граната', slot: 'nade', price: 300, max: 1, dmg: 98, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 300, snd: 'pistol', speed: 5.4, pen: .3, nade: true },
   flash:   { name: 'Светошумовая граната', short: 'Флешка', slot: 'nade', price: 200, max: 2, dmg: 0, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 0, snd: 'pistol', speed: 5.4, nade: true },
   smoke:   { name: 'Дымовая граната', short: 'Дым', slot: 'nade', price: 300, max: 1, dmg: 0, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 0, snd: 'pistol', speed: 5.4, nade: true },
+  molly:   { name: 'Коктейль Молотова', short: 'Молотов', slot: 'nade', price: 400, max: 1, dmg: 32, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 300, snd: 'pistol', speed: 5.4, pen: 1, nade: true },
+  decoy:   { name: 'Ложная граната', short: 'Ложная', slot: 'nade', price: 50, max: 1, dmg: 0, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 0, snd: 'pistol', speed: 5.4, nade: true },
 };
-export const NADE_TYPES = ['he', 'flash', 'smoke'];
-export const NADE_KEY = { he: 'nh', flash: 'nf', smoke: 'ns' };   // поле игрока со счётчиком
+export const NADE_TYPES = ['he', 'flash', 'smoke', 'molly', 'decoy'];
+export const NADE_KEY = { he: 'nh', flash: 'nf', smoke: 'ns', molly: 'nm', decoy: 'nd' };   // поле игрока со счётчиком
 export const ARMOR_PRICE = 650;
+// Снаряжение: бронежилет, бронежилет со шлемом (шлем бережёт голову), набор сапёра (только спецназу)
+export const GEAR = {
+  armor:  { name: 'Бронежилет', price: 650, info: 'Снижает урон по телу на 40%' },
+  helmet: { name: 'Бронежилет + шлем', price: 1000, info: 'Тело и голова. Без шлема выстрел в голову не гасится бронёй' },
+  kit:    { name: 'Набор сапёра', price: 400, info: 'Обезвреживание бомбы за 5 секунд вместо 10', team: 1 },
+};
 export const BUY_GROUPS = [
   ['Пистолеты', ['beretta', 'fiveseven', 'kobra']],
   ['Пистолеты-пулемёты', ['uzi', 'smg', 'aks74u', 'p90']],
   ['Дробовики', ['shotgun', 'saiga']],
   ['Винтовки', ['g36', 'rifle', 'vihr', 'scar']],
   ['Снайперские', ['dmr', 'sniper']],
-  ['Пулемёты и снаряжение', ['lmg', 'armor']],
-  ['Гранаты', ['he', 'flash', 'smoke']],
+  ['Пулемёты', ['lmg']],
+  ['Снаряжение', ['armor', 'helmet', 'kit']],
+  ['Гранаты', ['he', 'flash', 'smoke', 'molly', 'decoy']],
 ];
 // ---- Косметика: покупается за кредиты, которые даются за победы и убийства ----
 export const KNIVES = {

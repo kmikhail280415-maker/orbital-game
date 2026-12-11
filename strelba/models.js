@@ -305,7 +305,19 @@ export function buildKnife(id, skin) {
 // ---------- Гранаты ----------
 export function buildNade(type) {
   const g = new THREE.Group();
-  if (type === 'he') {
+  if (type === 'molly') {   // бутылка с тряпкой
+    const glass = new THREE.MeshStandardMaterial({ color: 0x5f7a3a, roughness: .15, metalness: .1, transparent: true, opacity: .75 });
+    Cy(g, glass, .03, .1, 0, 0, 0, 14); Cy(g, glass, .012, .05, 0, .07, 0, 10);
+    Cy(g, std(0xc77a2a, .5, 0), .028, .05, 0, -.02, 0, 12);    // жидкость
+    const rag = B(g, std(0xd9d0bb, .9, 0), .03, .05, .02, 0, .11, 0); rag.rotation.z = .3;
+    const fl = new THREE.Mesh(new THREE.SphereGeometry(.018, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffa020 })); fl.position.set(.005, .14, 0); fl.scale.set(1, 1.6, 1); g.add(fl);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    g.userData.tip = new THREE.Vector3(0, 0, -.05); g.userData.hands = { r: [0, -.02, .01], l: [-.06, -.05, .05], nade: true };
+    return g;
+  }
+  if (type === 'decoy') {
+    Cy(g, std(0x6b5a3a, .7, .2), .03, .1, 0, 0, 0, 12); Cy(g, std(0x2b6a3a, .6, .1), .031, .015, 0, .03, 0, 12); Cy(g, std(0x2b6a3a, .6, .1), .031, .015, 0, -.03, 0, 12);
+  } else if (type === 'he') {
     const b = new THREE.Mesh(new THREE.SphereGeometry(.04, 14, 10), std(0x48552f, .7, .1)); b.scale.set(1, 1.2, 1); g.add(b);
     for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.04, .003, 4, 16), std(0x36401f, .8, .1)); r.rotation.x = Math.PI / 2; r.position.y = -.03 + i * .02; r.scale.setScalar(Math.cos((-.03 + i * .02) / .048)); g.add(r); }
   } else {
@@ -318,6 +330,21 @@ export function buildNade(type) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(.012, .002, 5, 12), GM.steel); ring.position.set(-.02, .075, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData.tip = new THREE.Vector3(0, 0, -.05); g.userData.hands = { r: [0, -.02, .01], l: [-.06, -.05, .05], nade: true };
+  return g;
+}
+
+// ---------- Бомба (С4-подобный заряд, своя модель) ----------
+export function buildBomb() {
+  const g = new THREE.Group();
+  B(g, std(0x6d6a52, .8, .05), .32, .1, .2, 0, .05, 0);
+  for (let i = 0; i < 4; i++) B(g, std(0xb9a77a, .9, 0), .07, .08, .18, -.12 + i * .08, .1, 0);   // бруски взрывчатки
+  B(g, std(0x1b1d1f, .5, .3), .14, .03, .1, .04, .155, 0);                                          // пульт
+  const scr = B(g, new THREE.MeshBasicMaterial({ color: 0x9cff7a }), .08, .005, .035, .04, .172, -.02);
+  for (let i = 0; i < 6; i++) B(g, std(0x3a3d40, .5, .3), .014, .004, .014, .01 + (i % 3) * .025, .172, .025 + (i > 2 ? .02 : 0));
+  const wire = new THREE.Mesh(new THREE.TorusGeometry(.06, .005, 5, 16, Math.PI), std(0xc02020, .6, 0)); wire.position.set(-.08, .14, 0); g.add(wire);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a1a })); led.position.set(.1, .17, .03); g.add(led);
+  g.userData.led = led; g.userData.screen = scr;
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
 

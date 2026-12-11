@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
 import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
-import { WEAPONS, ARMOR_PRICE, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE } from './weapons.js';
+import { WEAPONS, ARMOR_PRICE, GEAR, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE } from './weapons.js';
 import * as MDL from './models.js';
-import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS, stepNade, SMOKE_TIME } from './sim.js';
+import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS, stepNade, SMOKE_TIME, MODES, GG_LADDER, FIRE_TIME, FIRE_R, HEAD_Y } from './sim.js';
 import { HostNet, ClientNet, randomCode } from './net.js';
 import * as SND from './audio.js';
+import * as PROG from './progress.js';
 
 const $ = id => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
@@ -16,8 +17,9 @@ const store = { get(k, d) { try { const v = localStorage.getItem('rubezh-' + k);
 // ---------------- Состояние ----------------
 let role = null;          // 'solo' | 'host' | 'client'
 let game = null, net = null, myId = 'me';
-const S = { ph: 'lobby', tm: 0, rd: 0, sc: [0, 0], cap: [0, 0], win: -1, players: new Map(), fill: true, diff: 'normal' };
-const L = { nt: 'he', prevGun: 'primary', swing: 0, throwT: 0, shake: 0, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
+const S = { ph: 'lobby', tm: 0, rd: 0, sc: [0, 0], cap: [0, 0], win: -1, players: new Map(), fill: true, diff: 'normal', mode: 'bomb', bomb: null };
+const MD = () => MODES[S.mode] || MODES.bomb;
+const L = { insp: 0, use: false, nt: 'he', prevGun: 'primary', swing: 0, throwT: 0, shake: 0, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
 const keys = {}; let mouseDown = false, locked = false, paused = false, inGame = false;
 const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80) };
 
@@ -75,6 +77,8 @@ const THEMES = {
     sky: [[.36, .58, .85], [.85, .9, .95]], fog: 0xc6d2dc, hemi: [0xd8e8ff, 0x7c8690, 1.15], sun: [0xfff6ea, 2.3], deco: 'crane', at: [[1, 20], [38, 12]] },
   winter: { style: 'logs', wall: '#7a5636', band: 'rgba(80,100,130,.16)', floor: '#e9eef4', grout: 'rgba(120,140,170,.25)', metal: '#5f7184', wood: '#8a6a4a',
     sky: [[.56, .66, .8], [.93, .95, .98]], fog: 0xe4eaf1, hemi: [0xeef4ff, 0x9aa6b6, 1.05], sun: [0xf2f5ff, 1.7], deco: 'pine', at: [[9, 7.5], [15, 8], [21, 7.5], [9, 32.5], [15, 32], [21, 32.5], [6, 1], [33, 1]] },
+  range: { wall: '#a3a6a2', band: 'rgba(200,60,40,.5)', floor: '#9b968c', grout: 'rgba(60,60,60,.25)', metal: '#5b6b5a', wood: '#a8743c',
+    sky: [[.42, .6, .85], [.9, .9, .88]], fog: 0xd8d8d0, hemi: [0xdfe8f2, 0x8a8478, 1.1], sun: [0xfff4e2, 2.3], deco: 'none', at: [] },
   factory: { style: 'brick', wall: '#9a4a34', band: 'rgba(225,175,30,1)', floor: '#77726b', grout: 'rgba(30,28,25,.35)', metal: '#8a5c38', wood: '#9a7448',
     sky: [[.47, .52, .58], [.8, .75, .68]], fog: 0xaaa398, hemi: [0xd6dae0, 0x6a6258, 1.0], sun: [0xffe6c4, 2.1], deco: 'chimney', at: [[5, 2], [35, 2], [38, 26]] },
 };
@@ -347,6 +351,8 @@ function addCoins(n, why) {
   el.textContent = '+' + n + ' кр.' + (why ? ' · ' + why : ''); el.classList.remove('hidden'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); coinT = 1.6;
 }
 
+PROG.hooks({ coins: (n, why) => addCoins(n, why), note: (t, big) => { if (inGame) showSub(t, big ? 3.5 : 2.5); if (big) SND.caseWin(2); } });
+
 // ---------------- Модели бойцов ----------------
 const models = new Map();
 const hashId = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
@@ -409,7 +415,7 @@ const nadeCount = t => { const p = me(); return p ? (p[NADE_KEY[t]] || 0) : 0; }
 function refill(slot) { const k = slot === 'pistol' ? (L.sec || 'pistol') : L.prim; if (!k) return; const w = WEAPONS[k]; L.ammo[slot] = [w.mag, w.res]; }
 
 function startRole(r) {
-  role = r; inGame = true;
+  role = r; inGame = true; overText = null; PROG.matchStart(S.mode, curMapId);
   $('menu').classList.add('hidden'); $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden');
   SND.initAudio(); SND.setVolume(settings.vol);
   showCenter('', ''); requestLock();
@@ -435,6 +441,9 @@ addEventListener('keydown', e => {
   if (k === 'KeyB') toggleBuy();
   if (k === 'Escape' && !$('buy').classList.contains('hidden')) { closeBuy(); return; }
   if (k === 'KeyR') startReload();
+  if (!$('qcmenu').classList.contains('hidden') && /^Digit\d$/.test(k)) { sendQC((+k.slice(5) + 9) % 10); return; }
+  if (k === 'KeyZ') { toggleQC(); return; }
+  if (k === 'KeyF') startInspect();
   if (k === 'Digit1' && L.prim) switchW('primary');
   if (k === 'Digit2') switchW('pistol');
   if (k === 'Digit3') switchW('knife');
@@ -467,6 +476,7 @@ function jump() { if (L.y <= 0 && canMove() && me() && me().alive) L.vy = 4.4; }
 function canMove() { const p = me(); return p && p.alive && (S.ph === 'live' || S.ph === 'end'); }
 function switchW(slot) {
   if (slot === 'primary' && !L.prim) return;
+  if (me() && me().ko && slot !== 'knife') { showSub('В этом уровне — только нож', 1); return; }
   if (slot === 'nade') {
     const avail = NADE_TYPES.filter(t => nadeCount(t) > 0);
     if (!avail.length) { showSub('Гранат нет — купите в магазине (B)', 1.3); return; }
@@ -477,6 +487,8 @@ function switchW(slot) {
   if (L.cur === 'primary' || L.cur === 'pistol') L.prevGun = L.cur;
   L.prevCur = L.cur; L.cur = slot; L.reload = 0; L.scoped = false; L.fire = Math.max(L.fire, slot === 'knife' ? .2 : .35); L.swap = .35; L.swing = 0; L.throwT = 0;
 }
+// Осмотр оружия (F или двойной тап по оружию на панели)
+function startInspect() { const p = me(); if (!p || !p.alive || L.reload > 0 || L.swap > 0 || L.throwT > 0 || L.swing > 0 || L.scoped) return; L.insp = 2.4; }
 function startReload() {
   if (L.cur === 'knife' || L.cur === 'nade') return;
   const k = curW(), w = WEAPONS[k], a = L.ammo[L.cur === 'primary' ? 'primary' : 'pistol'];
@@ -489,20 +501,24 @@ function localUpdate(dt) {
   // Новый раунд или покупка — сверяемся с хостом
   if (p.sp !== L.sp) {
     L.sp = p.sp; L.x = p.x; L.z = p.z; L.yaw = p.yaw; L.pitch = 0; L.y = 0; L.vy = 0; L.vx = L.vz = 0; L.cr = false;
-    L.prim = p.prim; L.sec = p.sec || 'pistol'; refill('pistol'); if (L.prim) refill('primary'); L.cur = L.prim ? 'primary' : 'pistol'; L.reload = 0; L.scoped = false; L.spec = null; L.deathInfo = '';
+    L.prim = p.prim; L.sec = p.sec || 'pistol'; refill('pistol'); if (L.prim) refill('primary'); L.cur = p.ko ? 'knife' : L.prim ? 'primary' : 'pistol'; L.reload = 0; L.scoped = false; L.spec = null; L.deathInfo = '';
   }
   if (p.sp2 !== L.sp2) {
     if (L.sp2 !== -1) {
       if (p.prim && p.prim !== L.prim) { L.prim = p.prim; refill('primary'); L.cur = 'primary'; L.reload = 0; L.scoped = false; }
       if (p.sec && p.sec !== L.sec) { L.sec = p.sec; refill('pistol'); L.cur = 'pistol'; L.reload = 0; L.scoped = false; }
+      if (p.ko) L.cur = 'knife';
+      else if (L.cur === 'knife' && S.mode === 'gungame') L.cur = L.prim ? 'primary' : 'pistol';
     }
     L.sp2 = p.sp2;
   }
-  if (p.prim !== L.prim && !p.prim) { L.prim = null; L.cur = 'pistol'; }
+  if (p.prim !== L.prim && !p.prim) { L.prim = null; L.cur = p.ko ? 'knife' : 'pistol'; }
+  if (p.ko && L.cur !== 'knife') L.cur = 'knife';
   if (!p.alive) { L.scoped = false; mouseDown = false; return; }
   const w = WEAPONS[curW()];
   // Движение
-  const move = canMove() && locked && !paused;
+  const move = canMove() && locked && !paused && !p.act;
+  L.use = canMove() && locked && !paused && (!!keys.KeyE || T.use);
   L.cr = move && (!!keys.KeyC || T.crouch);
   L.crH += ((L.cr ? 1 : 0) - L.crH) * Math.min(1, dt * 12);
   let fx = 0, fz = 0;
@@ -548,7 +564,7 @@ function localUpdate(dt) {
         const d = dirOf(by + g() * ps, bp + g() * ps);
         const r = hitscan(tmap, { id: myId, team: p.team }, o, d);
         const end = [o[0] + d[0] * r.t, o[1] + d[1] * r.t, o[2] + d[2] * r.t];
-        if (DEBUG) L.lastShot = { hit: r.hit && r.hit.id, t: r.t, o, d, n: targets.length };
+        if (DEBUG) L.lastShot = { hit: r.hit && r.hit.id, head: r.head, t: r.t, o, d, n: targets.length };
         if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, legs: r.legs, w: slot });
         else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW(), 1, r.legs);
         if (!w.pellets || i < 4) tracer([tipW.x, tipW.y, tipW.z], end);
@@ -570,9 +586,9 @@ function localUpdate(dt) {
   if (role === 'client') {
     p.x = L.x; p.z = L.z; p.yaw = L.yaw; p.pitch = L.pitch;
     L.lastSend -= dt;
-    if (L.lastSend <= 0) { L.lastSend = .05; net.send({ t: 'i', x: +L.x.toFixed(2), z: +L.z.toFixed(2), yaw: +L.yaw.toFixed(3), pitch: +L.pitch.toFixed(3), cr: L.cr ? 1 : 0, cur: L.cur, nt: L.nt, mv: +speed.toFixed(1) }); }
+    if (L.lastSend <= 0) { L.lastSend = .05; net.send({ t: 'i', x: +L.x.toFixed(2), z: +L.z.toFixed(2), yaw: +L.yaw.toFixed(3), pitch: +L.pitch.toFixed(3), cr: L.cr ? 1 : 0, cur: L.cur, nt: L.nt, mv: +speed.toFixed(1), use: L.use ? 1 : 0 }); }
   } else {
-    const gp = game.players.get(myId); gp.x = L.x; gp.z = L.z; gp.yaw = L.yaw; gp.pitch = L.pitch; gp.cr = L.cr; gp.cur = L.cur === 'primary' && !gp.prim ? 'pistol' : L.cur; gp.nt = L.nt; gp.mv = speed;
+    const gp = game.players.get(myId); gp.x = L.x; gp.z = L.z; gp.yaw = L.yaw; gp.pitch = L.pitch; gp.cr = L.cr; gp.cur = L.cur === 'primary' && !gp.prim ? 'pistol' : L.cur; gp.nt = L.nt; gp.mv = speed; gp.use = L.use;
   }
 }
 
@@ -621,7 +637,9 @@ function hostTick(dt) {
   }
 }
 function syncFromGame() {
-  S.ph = game.ph; S.tm = game.tm; S.rd = game.rd; S.sc = game.sc; S.cap = [game.cap.a, game.cap.b]; S.win = game.winner; S.fill = game.fill; S.diff = game.diff;
+  S.ph = game.ph; S.tm = game.tm; S.rd = game.rd; S.sc = game.sc; S.cap = [game.cap.a, game.cap.b]; S.win = game.winner; S.fill = game.fill; S.diff = game.diff; S.mode = game.mode;
+  const b = game.bomb; S.bomb = b ? [b.st, b.x, b.z, b.t, b.by, b.site] : null;
+  for (const p of game.players.values()) { p.pr = p.prot > 0 ? 1 : 0; p.dm = p.dummy ? 1 : 0; p.stk = (p.st && p.st[game.wkeyOf(p)]) || ''; }
   S.players = game.players;
 }
 let snapAcc = 0;
@@ -651,7 +669,7 @@ function onHostData(id, m) {
       const d = Math.hypot(m.x - p.x, m.z - p.z);
       if (d < 3) { p.x = m.x; p.z = m.z; }
     }
-    p.cr = !!m.cr; p.cur = m.cur === 'primary' && p.prim ? 'primary' : m.cur === 'knife' || m.cur === 'nade' ? m.cur : 'pistol'; p.mv = +m.mv || 0;
+    p.cr = !!m.cr; p.cur = p.ko ? 'knife' : m.cur === 'primary' && p.prim ? 'primary' : m.cur === 'knife' || m.cur === 'nade' ? m.cur : 'pistol'; p.mv = +m.mv || 0; p.use = !!m.use;
     if (NADE_TYPES.includes(m.nt)) p.nt = m.nt;
   } else if (m.t === 'nade') {
     if (NADE_TYPES.includes(m.type) && Array.isArray(m.o) && Array.isArray(m.v) && m.o.length === 3 && m.v.length === 3) game.throwNade(p, m.type, m.o.map(Number), m.v.map(Number));
@@ -662,17 +680,19 @@ function onHostData(id, m) {
       game.remoteShot(p, { o: m.o, d: m.d, t: Math.min(140, Math.max(0, m.dist)), hit: m.hit, head: m.head, legs: m.legs, w: m.w });
     }
   } else if (m.t === 'buy') game.buy(p, String(m.item));
+  else if (m.t === 'qc' && Number.isInteger(m.i) && m.i >= 0 && m.i < 10 && game.time - (p.qcT || -9) > 1.2) { p.qcT = game.time; game.events.push(['qc', id, m.i, +p.x.toFixed(1), +p.z.toFixed(1)]); }
   else if (m.t === 'team' && game.ph === 'lobby' && (m.team === 0 || m.team === 1) && game.humans(m.team).length < 5) p.team = m.team;
 }
 
 // ---------------- Клиент ----------------
 function applySnap(s) {
-  S.ph = s.ph; S.tm = s.tm; S.rd = s.rd; S.sc = s.sc; S.cap = s.cap; S.win = s.win; S.fill = s.fill; S.diff = s.diff;
+  S.ph = s.ph; S.tm = s.tm; S.rd = s.rd; S.sc = s.sc; S.cap = s.cap; S.win = s.win; S.fill = s.fill; S.diff = s.diff; S.mode = MODES[s.mode] ? s.mode : 'bomb'; S.bomb = s.bomb || null;
+  if (Array.isArray(s.fires)) syncFires(s.fires);
   if (s.map && s.map !== curMapId && MAPS[s.map]) { applyMap(s.map); if (!inGame) renderLobby(); }
   const seen = new Set();
   for (const a of s.pl) {
     const o = {}; SNAP_KEYS.forEach((k, i) => o[k] = a[i]);
-    o.bot = !!o.bot; o.cr = !!o.cr; o.alive = !!o.alive; o.name = String(o.name).slice(0, 16);
+    o.bot = !!o.bot; o.cr = !!o.cr; o.alive = !!o.alive; o.name = String(o.name).slice(0, 16); o.dummy = o.dm ? {} : null;
     seen.add(o.id);
     let p = S.players.get(o.id);
     if (!p) { p = { ...o, rx: o.x, rz: o.z, ryaw: o.yaw }; S.players.set(o.id, p); }
@@ -720,18 +740,29 @@ function handleEvent(e) {
     d.innerHTML = `<span class="c${pteam(kid)}">${esc(pname(kid))}</span> ${esc(wShort(wk))}${head ? ' ✕ в голову' : ''} <span class="c${pteam(vid)}">${esc(pname(vid))}</span>`;
     $('feed').prepend(d); setTimeout(() => d.remove(), 6000);
     while ($('feed').children.length > 6) $('feed').lastChild.remove();
-    if (kid === myId && vid !== myId) { SND.beep(1300, .07, .15, 'sine'); showSub('Убит ' + pname(vid) + (head ? ' — в голову!' : wk === 'knife' ? ' — ножом!' : ''), 1.6); addCoins(wk === 'knife' ? 20 : head ? 8 : 5, wk === 'knife' ? 'убийство ножом' : head ? 'в голову' : 'убийство'); }
-    if (vid === myId) { L.deathInfo = 'Вас убил ' + pname(kid) + ' (' + wShort(wk) + (head ? ', в голову' : '') + ')'; }
-  } else if (type === 'rs') { SND.roundStart(); clearNadeFx(); showCenter('Раунд ' + e[1], p ? (p.team === 0 ? 'Террористы: захватите точку A или B' : 'Спецназ: удержите точки A и B') : '', 3); if (canBuyNow()) $('buyhint').textContent = 'B — магазин'; }
+    if (kid === myId && vid !== myId && pteam(vid) !== pteam(myId) && !(S.players.get(vid) || {}).dummy) { SND.beep(1300, .07, .15, 'sine'); showSub('Убит ' + pname(vid) + (head ? ' — в голову!' : wk === 'knife' ? ' — ножом!' : ''), 1.6); addCoins(wk === 'knife' ? 20 : head ? 8 : 5, wk === 'knife' ? 'убийство ножом' : head ? 'в голову' : 'убийство'); }
+    else if (kid === myId && (S.players.get(vid) || {}).dummy) SND.beep(head ? 1600 : 1200, .05, .12, 'sine');
+    if (vid === myId) { L.deathInfo = kid === myId ? 'Вы погибли' : 'Вас убил ' + pname(kid) + ' (' + wShort(wk) + (head ? ', в голову' : '') + ')'; if (kid !== myId) startKillcam(kid); }
+    PROG.onKill(kid === myId, vid === myId, wk, !!head, S.players.get(vid));
+  } else if (type === 'rs') {
+    SND.roundStart(); clearNadeFx(); clearFires(); const md = e[2] || S.mode;
+    const goal = { bomb: p && p.team === 0 ? 'Террористы: заложите бомбу на точку A или B' : 'Спецназ: не дайте заложить бомбу', capture: p && p.team === 0 ? 'Террористы: захватите точку A или B' : 'Спецназ: удержите точки A и B', tdm: 'Бой насмерть: до ' + MODES.tdm.killsTo + ' убийств команды', duel: 'Дуэль: один на один', gungame: 'Гонка вооружений: убийство — новое оружие, финал — нож', training: 'Тренировка: 60 секунд, стреляйте по мишеням' }[md] || '';
+    showCenter(MODES[md] && MODES[md].rounds ? 'Раунд ' + e[1] : MODES[md] ? MODES[md].name : '', goal, 3); if (canBuyNow()) $('buyhint').textContent = 'B — магазин';
+  }
   else if (type === 'nt') { const [, id, nt, x, y, z, vx, vy, vz, owner] = e; spawnNadeFx(id, nt, x, y, z, vx, vy, vz); if (owner !== myId) { const d = Math.hypot(x - L.x, z - L.z); if (d < 14) SND.pin(); } }
   else if (type === 'nb') { const [, id, nt, x, y, z] = e; nadeBoom(id, nt, x, y, z); }
   else if (type === 'sl') { if (e[1] !== myId) { const q = S.players.get(e[1]); if (q && Math.hypot((q.rx ?? q.x) - L.x, (q.rz ?? q.z) - L.z) < 12) SND.knife(false); } }
   else if (type === 'go') { showCenter('Вперёд!', '', 1.2); }
-  else if (type === 'end') { const [, win, why] = e; SND.roundEnd(p && p.team === win); showCenter((win === 0 ? 'Террористы побеждают' : 'Спецназ побеждает') + ' в раунде', why, 4); closeBuy(); if (p && p.team === win) addCoins(20, 'победа в раунде'); }
-  else if (type === 'over') { const win = e[1]; if (p) addCoins(p.team === win ? 150 : 40, p.team === win ? 'победа в матче' : 'за матч'); showCenter(p && p.team === win ? 'Победа!' : 'Поражение', 'Матч окончен: ' + S.sc[0] + ' : ' + S.sc[1], 60); setTimeout(showOver, 1500); }
+  else if (type === 'end') { const [, win, why] = e; SND.roundEnd(p && p.team === win); showCenter((S.mode === 'duel' ? (p && p.team === win ? 'Вы выиграли раунд' : 'Раунд проигран') : (win === 0 ? 'Террористы побеждают' : 'Спецназ побеждает') + ' в раунде'), why, 4); closeBuy(); if (p && p.team === win) addCoins(20, 'победа в раунде'); PROG.onRound(p && p.team === win); }
+  else if (type === 'over') { onOver(e); }
+  else if (type === 'bomb') onBombEvent(e);
+  else if (type === 'fx') removeFire(e[1]);
+  else if (type === 'dc') { const [, x, z, wk, n] = e; const d = Math.hypot(x - L.x, z - L.z); for (let i = 0; i < n; i++) setTimeout(() => SND.shot(WEAPONS[wk] ? WEAPONS[wk].snd : 'pistol', d, panOf(x, z)), i * 110); }
+  else if (type === 'gg') { const [, id, lv] = e; if (id === myId) { const w = GG_LADDER[lv]; showSub('Уровень ' + (lv + 1) + '/' + GG_LADDER.length + ': ' + (w === 'knife' ? 'НОЖ — финал!' : WEAPONS[w].name), 2); SND.beep(1200, .08, .15, 'triangle'); } else if (GG_LADDER[lv] === 'knife') showSub(pname(id) + ' на последнем уровне — с ножом!', 2); }
+  else if (type === 'qc') onQuickChat(e);
   else if (type === 'msg') { showSub(e[1], 2.5); }
 }
-const wShort = k => (WEAPONS[k] ? WEAPONS[k].short : k);
+const wShort = k => (WEAPONS[k] ? WEAPONS[k].short : k === 'bomb' ? 'Бомба' : k);
 function panOf(x, z) { const a = Math.atan2(-(x - L.x), -(z - L.z)) - L.yaw; return -Math.sin(a); }
 let hitT = 0; function hitMark(head) { const h = $('hitm'); h.className = ''; void h.offsetWidth; h.className = 'on' + (head ? ' head' : ''); hitT = head ? .32 : .2; SND.hitTick(head); }
 let centerT = 0; function showCenter(t, s, sec = 2) { $('center').innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); centerT = sec; }
@@ -780,7 +811,88 @@ function nadeBoom(id, type, x, y, z) {
       sp.position.set(Math.cos(a) * r, .5 + Math.random() * 2.4, Math.sin(a) * r); sp.userData.s = 3 + Math.random() * 2.5; sp.scale.setScalar(.5); g.add(sp);
     }
     smokeFx.push({ g, t: 0 });
+  } else if (type === 'molly') { SND.glass(d, pan); SND.fireBurst(d, pan); addFire(id, x, z, FIRE_TIME); }
+  else if (type === 'decoy') SND.clink(d, pan);
+}
+// ---------------- Огонь от коктейля Молотова ----------------
+const fires = new Map();
+const fireTex = tex(64, 64, g => { const gr = g.createRadialGradient(32, 40, 0, 32, 36, 30); gr.addColorStop(0, 'rgba(255,240,170,1)'); gr.addColorStop(.35, 'rgba(255,150,40,.95)'); gr.addColorStop(.7, 'rgba(220,60,10,.6)'); gr.addColorStop(1, 'rgba(120,20,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+const fireMat = new THREE.SpriteMaterial({ map: fireTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+function addFire(id, x, z, t) {
+  if (fires.has(id)) return;
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(fireMat.clone()); const a = Math.random() * 7, r = Math.sqrt(Math.random()) * FIRE_R; sp.position.set(Math.cos(a) * r, .3, Math.sin(a) * r); sp.userData = { s: .6 + Math.random() * .9, ph: Math.random() * 6 }; g.add(sp); }
+  const scorch = new THREE.Mesh(new THREE.CircleGeometry(FIRE_R, 20), new THREE.MeshBasicMaterial({ color: 0x1a1410, transparent: true, opacity: .55, depthWrite: false }));
+  scorch.rotation.x = -Math.PI / 2; scorch.position.y = .02; g.add(scorch);
+  const light = new THREE.PointLight(0xff8a30, 14, 9, 2); light.position.y = 1; g.add(light);
+  fires.set(id, { g, t, light, snd: 0 });
+}
+function removeFire(id) { const f = fires.get(id); if (f) { scene.remove(f.g); fires.delete(id); SND.hiss(Math.hypot(f.g.position.x - L.x, f.g.position.z - L.z), 0); } }
+function clearFires() { for (const id of [...fires.keys()]) { const f = fires.get(id); scene.remove(f.g); fires.delete(id); } }
+function syncFires(list) { const ids = new Set(list.map(f => f[0])); for (const f of list) if (!fires.has(f[0])) addFire(f[0], f[1], f[2], f[3]); for (const id of [...fires.keys()]) if (!ids.has(id) && fires.get(id).t < FIRE_TIME - 1) { scene.remove(fires.get(id).g); fires.delete(id); } }
+function updateFires(dt) {
+  const now = performance.now() / 1000;
+  for (const [id, f] of fires) {
+    f.t -= dt; if (f.t <= 0) { scene.remove(f.g); fires.delete(id); continue; }
+    const k = Math.min(1, f.t / 1.2);
+    f.g.children.forEach(sp => { if (!sp.isSprite) return; const u = sp.userData, fl = .7 + .3 * Math.sin(now * 9 + u.ph); sp.scale.set(u.s * fl * k, u.s * 1.7 * fl * k, 1); sp.position.y = .35 + .25 * fl; });
+    f.light.intensity = (10 + Math.random() * 8) * k;
+    f.snd -= dt; if (f.snd <= 0) { f.snd = 1.1; const d = Math.hypot(f.g.position.x - L.x, f.g.position.z - L.z); if (d < 25) SND.fireBurst(d, panOf(f.g.position.x, f.g.position.z)); }
   }
+}
+
+// ---------------- Бомба: модель в мире, сигналы, события ----------------
+const bombMesh = MDL.buildBomb(); bombMesh.scale.setScalar(1.6); bombMesh.visible = false; scene.add(bombMesh);
+const bombLight = new THREE.PointLight(0xff2a1a, 0, 5, 2); bombMesh.add(bombLight); bombLight.position.set(.1, .25, 0);
+let bombBlink = 0;
+function updateBombFx(dt) {
+  const b = S.bomb, p = me();
+  if (!b || !(b[0] === 'dropped' || b[0] === 'planted' || b[0] === 'carried')) { bombMesh.visible = false; return; }
+  let x = b[1], z = b[2], y = 0;
+  if (b[0] === 'carried') {
+    const c = S.players.get(b[4]);
+    if (!c || !c.alive || c.id === myId) { bombMesh.visible = false; return; }
+    const yw = c.ryaw ?? c.yaw; x = (c.rx ?? c.x) + Math.sin(yw) * .26; z = (c.rz ?? c.z) + Math.cos(yw) * .26; y = (c.cr ? .75 : 1.12);
+    bombMesh.rotation.set(Math.PI / 2, yw, 0); bombMesh.scale.setScalar(1.2);
+  } else { bombMesh.rotation.set(0, b[0] === 'planted' ? 0.4 : 1.1, 0); bombMesh.scale.setScalar(1.6); }
+  bombMesh.position.set(x, y, z); bombMesh.visible = true;
+  if (b[0] === 'planted') {
+    const left = Math.max(0, S.tm), per = left > 20 ? 1 : left > 10 ? .6 : left > 5 ? .35 : .18;
+    bombBlink -= dt;
+    if (bombBlink <= 0) { bombBlink = per; bombLight.intensity = 6; bombMesh.userData.led.material.color.setHex(0xff2a1a); SND.bombBeep(Math.hypot(x - L.x, z - L.z)); }
+    else if (bombBlink < per - .08) { bombLight.intensity = 0; bombMesh.userData.led.material.color.setHex(0x401010); }
+  } else bombLight.intensity = 0;
+}
+function onBombEvent(e) {
+  const [, kind, id] = e, p = me(), mine = id === myId;
+  if (kind === 'plant') { const site = (e[5] || '').toUpperCase(); showCenter('Бомба заложена', 'Точка ' + site + (p && p.team === 1 ? ' — обезвредьте её!' : ' — защищайте её'), 3); SND.radio(); if (mine) { addCoins(10, 'бомба заложена'); PROG.onBomb('plant'); } }
+  else if (kind === 'defuse') { if (mine) { addCoins(15, 'бомба обезврежена'); PROG.onBomb('defuse'); } }
+  else if (kind === 'boom') { const [, , , x, z] = e; const d = Math.hypot(x - L.x, z - L.z); SND.bigBoom(d, panOf(x, z)); L.shake = Math.max(L.shake, 2 * Math.max(.2, 1 - d / 60));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(x, 2, z); s.scale.set(30, 30, 1); scene.add(s);
+    const light = new THREE.PointLight(0xffa040, 400, 60, 2); light.position.set(x, 4, z); scene.add(light); boomFx.push({ o: s, l: light, t: .6 });
+    for (let i = 0; i < 30; i++) puff([x + (Math.random() - .5) * 12, 1 + Math.random() * 8, z + (Math.random() - .5) * 12], i % 3 ? 0x3a3530 : 0xd07a30, 4 + Math.random() * 4); }
+  else if (kind === 'drop' && p && p.team === 0) showSub('Бомба упала!' + (mine ? '' : ' Подберите её'), 2);
+  else if (kind === 'pick' && p && p.team === 0) showSub(mine ? 'Вы подобрали бомбу' : pname(id) + ' подобрал бомбу', 1.6);
+  else if (kind === 'defstart' && p && p.team === 0) showSub('Спецназ обезвреживает бомбу!', 1.6);
+}
+
+// ---------------- Камера после смерти: кто и откуда убил ----------------
+let killcam = null;
+function startKillcam(kid) { const k = S.players.get(kid); if (!k) return; killcam = { id: kid, t: 2.8, x: L.x, z: L.z, y: L.y + 1.62 - .47 * L.crH }; $('kcam').classList.remove('hidden'); $('kcam').innerHTML = `<b>Вас убил ${esc(k.name)}</b><span>здоровье: ${Math.max(0, Math.ceil(k.hp))} · броня: ${Math.ceil(k.ar)}</span>`; }
+
+// ---------------- Быстрые команды (радио) ----------------
+const QC = ['Вперёд!', 'Иду на A', 'Иду на B', 'Нужна помощь!', 'Враг замечен!', 'Держим позицию', 'Прикройте меня', 'Отходим!', 'Принято', 'Бомба у меня'];
+function sendQC(i) {
+  if (!inGame || !me()) return; $('qcmenu').classList.add('hidden');
+  if (role === 'client') net.send({ t: 'qc', i }); else { const m = me(); game.events.push(['qc', myId, i, +L.x.toFixed(1), +L.z.toFixed(1)]); }
+}
+const pings = [];
+function onQuickChat(e) {
+  const [, id, i, x, z] = e, q = S.players.get(id), p = me();
+  if (!q || !p || q.team !== p.team || !QC[i]) return;
+  const d = document.createElement('div'); d.className = 'qc'; d.innerHTML = `<span class="c${q.team}">${esc(q.name)}</span> (радио): ${esc(QC[i])}`;
+  $('feed').prepend(d); setTimeout(() => d.remove(), 6000); SND.radio();
+  if (typeof x === 'number') pings.push({ x, z, t: 3 });
 }
 function updateNadeFx(dt) {
   for (const v of nadeVis.values()) { stepNade(v.n, dt); v.mesh.position.set(v.n.x, v.n.y, v.n.z); v.mesh.rotation.x += dt * 8 * Math.min(1, Math.hypot(v.n.vx, v.n.vz) / 4); if (v.n.b) { v.n.b = 0; SND.clink(Math.hypot(v.n.x - L.x, v.n.z - L.z), panOf(v.n.x, v.n.z)); } }
@@ -846,8 +958,13 @@ function swipeSlot(dir) {
 $('wslots').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) touchAct(b.dataset.a); });
 
 // ---------------- Магазин ----------------
-function canBuyNow() { const p = me(); return p && p.alive && (S.ph === 'freeze' || (S.ph === 'live' && ROUND_TIME - S.tm < BUY_TIME)); }
-function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); renderBuy.last = ''; if (!canBuyNow()) { showSub('Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG && !TOUCH) document.exitPointerLock(); }
+function canBuyNow() {
+  const p = me(), M = MD(); if (!p || !p.alive || S.mode === 'gungame') return false;
+  if (M.free) return true;
+  return S.ph === 'freeze' || (S.ph === 'live' && (M.roundTime || ROUND_TIME) - S.tm < BUY_TIME && !(S.bomb && S.bomb[0] === 'planted'));
+}
+const priceOf = k => MD().free ? 0 : GEAR[k] ? GEAR[k].price : WEAPONS[k].price;
+function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); renderBuy.last = ''; if (!canBuyNow()) { showSub(S.mode === 'gungame' ? 'В гонке вооружений оружие выдаётся за убийства' : 'Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG && !TOUCH) document.exitPointerLock(); }
 function closeBuy() { if ($('buy').classList.contains('hidden')) return; $('buy').classList.add('hidden'); if (inGame) requestLock(); }
 function doBuy(item) {
   if (!canBuyNow()) return;
@@ -856,16 +973,20 @@ function doBuy(item) {
 }
 function renderBuy() {
   const p = me(); if (!p) return;
-  const INFO = { he: 'До 98 урона в радиусе 7 м, не сквозь стены', flash: 'Ослепляет всех, кто смотрит на вспышку (до 2 шт.)', smoke: 'Завеса на 16 секунд — через неё не видно', smg: 'Быстрый, дешёвый, мало отдачи', uzi: 'Самый дешёвый автомат, сильно сыпет', aks74u: 'Укороченный автомат, бьёт сильнее ПП', p90: 'Магазин на 50, пробивает броню', shotgun: 'Помповый: вблизи убивает, издалека слабый', saiga: 'Самозарядный дробовик, стреляет быстро', g36: 'Дешёвая и точная винтовка', vihr: 'Точная винтовка, отдача меньше, чем у АК', rifle: 'Мощный автомат: в голову — насмерть даже в броне', scar: 'Тяжёлая винтовка: урон 40, магазин 20', dmr: 'Самозарядная снайперская, приближение (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ): голова или тело — насмерть', kobra: 'Самый мощный пистолет', beretta: 'Дешёвый пистолет на 15 патронов', fiveseven: 'Пистолет на 20 патронов, пробивает броню' };
+  const INFO = { molly: 'Огонь на земле 7 секунд, гасится дымом', decoy: 'Звуки стрельбы 12 секунд — сбивает противника с толку', he: 'До 98 урона в радиусе 7 м, не сквозь стены', flash: 'Ослепляет всех, кто смотрит на вспышку (до 2 шт.)', smoke: 'Завеса на 16 секунд — через неё не видно', smg: 'Быстрый, дешёвый, мало отдачи', uzi: 'Самый дешёвый автомат, сильно сыпет', aks74u: 'Укороченный автомат, бьёт сильнее ПП', p90: 'Магазин на 50, пробивает броню', shotgun: 'Помповый: вблизи убивает, издалека слабый', saiga: 'Самозарядный дробовик, стреляет быстро', g36: 'Дешёвая и точная винтовка', vihr: 'Точная винтовка, отдача меньше, чем у АК', rifle: 'Мощный автомат: в голову — насмерть даже в броне', scar: 'Тяжёлая винтовка: урон 40, магазин 20', dmr: 'Самозарядная снайперская, приближение (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ): голова или тело — насмерть', kobra: 'Самый мощный пистолет', beretta: 'Дешёвый пистолет на 15 патронов', fiveseven: 'Пистолет на 20 патронов, пробивает броню' };
+  const free = MD().free;
   const item = k => {
-    const isA = k === 'armor', W = WEAPONS[k], price = isA ? ARMOR_PRICE : W.price, name = isA ? 'Бронежилет' : W.name;
-    const owned = isA ? p.ar >= 100 : W.nade ? (p[NADE_KEY[k]] || 0) >= W.max : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
-    const info = isA ? 'Снижает урон на 40%' : W.nade ? `${INFO[k]} · есть: ${p[NADE_KEY[k]] || 0}` : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
-    return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>$${price}</b></button>`;
+    const G = GEAR[k], W = WEAPONS[k];
+    if (G && G.team !== undefined && (G.team !== p.team || S.mode !== 'bomb')) return '';
+    let price = priceOf(k); if (k === 'helmet' && p.ar >= 100 && !free) price = 350;
+    const name = G ? G.name : W.name;
+    const owned = k === 'armor' ? p.ar >= 100 : k === 'helmet' ? p.ar >= 100 && p.hm : k === 'kit' ? p.kit : W.nade ? (p[NADE_KEY[k]] || 0) >= W.max : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
+    const info = G ? G.info : W.nade ? `${INFO[k]} · есть: ${p[NADE_KEY[k]] || 0}` : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
+    return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>${free ? 'бесплатно' : '$' + price}</b></button>`;
   };
-  const html = BUY_GROUPS.map(([t, ks]) => `<section><h4>${t}</h4>${ks.map(item).join('')}</section>`).join('');
+  const html = BUY_GROUPS.map(([t, ks]) => { const items = ks.map(item).join(''); return items ? `<section><h4>${t}</h4>${items}</section>` : ''; }).join('');
   if (html !== renderBuy.last) { $('buylist').innerHTML = html; renderBuy.last = html; }   // не пересоздаём кнопки зря, иначе клик срывается
-  $('buytime').textContent = '· у вас $' + p.money;
+  $('buytime').textContent = free ? '· в этом режиме всё бесплатно' : '· у вас $' + p.money;
 }
 $('buylist').addEventListener('click', e => { const b = e.target.closest('.item'); if (b && !b.disabled) doBuy(b.dataset.k); });
 
@@ -910,6 +1031,13 @@ function drawRadar() {
     g.beginPath(); g.arc(x, z, q.id === myId ? 8 : 7, 0, 7); g.fill();
     if (q.id === myId || ally) { const yw = q.id === myId ? L.yaw : q.yaw; g.strokeStyle = g.fillStyle; g.lineWidth = 3; g.beginPath(); g.moveTo(x, z); g.lineTo(x - Math.sin(yw) * 18, z - Math.cos(yw) * 18); g.stroke(); }
   }
+  const b = S.bomb;
+  if (b && (b[0] === 'planted' || (p.team === 0 && (b[0] === 'dropped' || b[0] === 'carried')))) {
+    let bx = b[1], bz = b[2]; if (b[0] === 'carried') { const c = S.players.get(b[4]); if (c) { bx = c.id === myId ? L.x : c.rx ?? c.x; bz = c.id === myId ? L.z : c.rz ?? c.z; } }
+    const on = b[0] !== 'planted' || (now / 300 | 0) % 2;
+    if (on) { g.fillStyle = b[0] === 'planted' ? '#ff3b30' : '#ffcf4a'; g.fillRect(bx * s - 8, bz * s - 6, 16, 12); g.fillStyle = '#222'; g.fillRect(bx * s - 4, bz * s - 3, 8, 3); }
+  }
+  for (let i = pings.length - 1; i >= 0; i--) { const pg = pings[i]; pg.t -= 1 / 60; if (pg.t <= 0) { pings.splice(i, 1); continue; } g.strokeStyle = 'rgba(255,207,74,' + Math.min(1, pg.t) + ')'; g.lineWidth = 3; g.beginPath(); g.arc(pg.x * s, pg.z * s, 10 + (3 - pg.t) * 6, 0, 7); g.stroke(); }
 }
 let hudT = 0;
 function updateHud(dt) {
@@ -926,8 +1054,11 @@ function updateHud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = .1;
   $('sc0').textContent = S.sc[0]; $('sc1').textContent = S.sc[1];
   const t = Math.max(0, Math.ceil(S.tm)); $('clock').textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-  $('phase').textContent = { freeze: 'Закупка', live: 'Раунд ' + S.rd, end: 'Конец раунда', over: 'Матч окончен', lobby: 'Лобби' }[S.ph] || '';
-  $('caps').innerHTML = ['a', 'b'].map((s, i) => S.cap[i] > .01 ? `<div class="cap">Захват ${s.toUpperCase()}<i><b style="width:${Math.min(100, S.cap[i] * 100)}%"></b></i></div>` : '').join('');
+  const planted = S.bomb && S.bomb[0] === 'planted';
+  $('clock').classList.toggle('bomb', !!planted);
+  $('phase').textContent = planted ? 'Бомба на ' + (S.bomb[5] || '').toUpperCase() : !MD().rounds ? MD().short : { freeze: 'Закупка', live: 'Раунд ' + S.rd, end: 'Конец раунда', over: 'Матч окончен', lobby: 'Лобби' }[S.ph] || '';
+  $('caps').innerHTML = S.mode !== 'capture' ? '' : ['a', 'b'].map((s, i) => S.cap[i] > .01 ? `<div class="cap">Захват ${s.toUpperCase()}<i><b style="width:${Math.min(100, S.cap[i] * 100)}%"></b></i></div>` : '').join('');
+  updateModeHud(p);
   $('hp').textContent = Math.max(0, Math.ceil(p.hp)); $('ar').textContent = Math.ceil(p.ar);
   $('hp').style.color = p.hp < 30 ? 'var(--bad)' : '';
   $('money').textContent = '$' + p.money;
@@ -935,25 +1066,62 @@ function updateHud(dt) {
   $('wname').textContent = (W.melee ? KNIVES[inv.knife].name : W.name) + (L.reload > 0 ? ' · перезарядка' : '');
   $('ammo').textContent = W.melee ? 'ЛКМ / ПКМ' : W.nade ? nadeCount(curW()) + ' шт.' : L.ammo[slot][0] + ' / ' + L.ammo[slot][1];
   renderSlots();
-  $('buyhint').textContent = canBuyNow() && p.alive ? 'B — магазин (' + Math.ceil(S.ph === 'freeze' ? BUY_TIME : BUY_TIME - (ROUND_TIME - S.tm)) + ' с)' : '';
+  $('buyhint').textContent = canBuyNow() && p.alive ? (MD().free ? 'B — магазин' : 'B — магазин (' + Math.ceil(S.ph === 'freeze' ? BUY_TIME : BUY_TIME - ((MD().roundTime || ROUND_TIME) - S.tm)) + ' с)') : '';
   if (!$('buy').classList.contains('hidden')) { if (!canBuyNow()) closeBuy(); else renderBuy(); }
   if (!p.alive && S.ph !== 'over') {
     const sp = L.spec && S.players.get(L.spec);
     $('sub').classList.remove('hidden'); subT = .3;
-    $('sub').textContent = (L.deathInfo || 'Вы выбыли до конца раунда') + (sp ? ' · наблюдение: ' + sp.name + ' (ЛКМ — следующий)' : '');
+    $('sub').textContent = MD().respawn ? (L.deathInfo ? L.deathInfo + ' · ' : '') + 'возрождение через ' + Math.max(1, p.resp || 1) + ' с' : (L.deathInfo || 'Вы выбыли до конца раунда') + (sp && !killcam ? ' · наблюдение: ' + sp.name + ' (ЛКМ — следующий)' : '');
   }
   if (!$('board').classList.contains('hidden')) renderBoard();
 }
+// Подсказки режима: бомба, уровень гонки, счёт тренировки
+function updateModeHud(p) {
+  let h = '', act = 0, actT = '';
+  const b = S.bomb;
+  if (S.mode === 'bomb' && b && p.alive) {
+    if (p.bomb) h = siteOf(L.x, L.z) ? 'Вы на точке — удерживайте ' + (TOUCH ? 'кнопку «Бомба»' : 'E') + ', чтобы заложить' : 'Бомба у вас — несите её на точку A или B';
+    else if (b[0] === 'planted' && p.team === 1) h = Math.hypot(b[1] - L.x, b[2] - L.z) < 1.7 ? 'Удерживайте ' + (TOUCH ? 'кнопку «Бомба»' : 'E') + ', чтобы обезвредить' + (p.kit ? ' (набор сапёра: 5 с)' : ' (10 с)') : 'Бомба заложена — найдите и обезвредьте её';
+    else if (b[0] === 'dropped' && p.team === 0) h = 'Бомба лежит на земле — подберите её';
+  }
+  if (p.act) { act = p.actP; actT = p.act === 1 ? 'Закладка бомбы' : 'Обезвреживание'; }
+  if (S.mode === 'gungame') { const w = GG_LADDER[p.gg || 0], nx = GG_LADDER[(p.gg || 0) + 1]; h = 'Уровень ' + ((p.gg || 0) + 1) + '/' + GG_LADDER.length + ': ' + (w === 'knife' ? 'нож' : WEAPONS[w].name) + (nx ? ' · дальше: ' + (nx === 'knife' ? 'нож' : WEAPONS[nx].short) : ' · убейте ножом, чтобы победить'); }
+  if (S.mode === 'training' && game) { const st = game.stat, acc = st.shots ? Math.round(st.hits / st.shots * 100) : 0; h = 'Попаданий: ' + st.hits + ' · в голову: ' + st.heads + ' · точность: ' + acc + '%'; }
+  if (S.mode === 'tdm') h = 'До ' + MODES.tdm.killsTo + ' убийств: ' + TEAM_NAMES[0] + ' ' + S.sc[0] + ' — ' + S.sc[1] + ' ' + TEAM_NAMES[1];
+  $('modehud').textContent = h; $('modehud').classList.toggle('hidden', !h);
+  $('actbar').classList.toggle('hidden', !act); if (act) { $('actbar').firstElementChild.style.width = Math.min(100, act * 100) + '%'; $('acttext').textContent = actT; }
+  if (TOUCH) $('tUse').classList.toggle('hidden', S.mode !== 'bomb');
+  $('bombico').classList.toggle('hidden', !(p.bomb && p.alive));
+}
 function renderBoard() {
   const p = me(); const rows = t => [...S.players.values()].filter(q => q.team === t).sort((a, b) => b.k - a.k)
-    .map(q => `<tr class="${q.id === myId ? 'me' : ''} ${q.alive ? '' : 'dead'}"><td>${esc(q.name)}${q.bot ? ' <span class="note">бот</span>' : ''}</td><td>${q.k}</td><td>${q.d}</td><td>${p && q.team === p.team ? '$' + q.money : ''}</td></tr>`).join('');
-  $('board').innerHTML = [0, 1].map(t => `<h3 class="c${t}" style="margin:6px 0;font:400 18px 'Russo One'">${TEAM_NAMES[t]} — ${S.sc[t]}</h3><table><tr><th>Боец</th><th>Убийства</th><th>Смерти</th><th>Деньги</th></tr>${rows(t)}</table>`).join('') + `<p class="note">Раунд ${S.rd} · до ${7} побед · боты: ${{ novice: 'новички', easy: 'лёгкие', normal: 'обычные', hard: 'сильные' }[S.diff] || ''}</p>`;
+    .filter(q => !q.dummy).map(q => `<tr class="${q.id === myId ? 'me' : ''} ${q.alive ? '' : 'dead'}"><td>${PROG.rankIcon(q.rk || 0, 20)} ${esc(q.name)}${q.bot ? ' <span class="note">бот</span>' : ''}${q.bomb && p && p.team === 0 ? ' 💣' : ''}</td><td>${q.k}</td><td>${q.hs || 0}</td><td>${q.d}</td><td>${S.mode === 'gungame' ? (q.gg + 1) + '/' + GG_LADDER.length : p && q.team === p.team && !MD().free ? '$' + q.money : ''}</td></tr>`).join('');
+  const M = MD(), last = S.mode === 'gungame' ? 'Уровень' : M.free ? '' : 'Деньги';
+  const foot = M.rounds ? `Раунд ${S.rd} · до ${M.winTo} побед` : S.mode === 'tdm' ? `до ${M.killsTo} убийств команды` : S.mode === 'gungame' ? `финал — убийство ножом` : '';
+  $('board').innerHTML = `<p class="note" style="margin:0 0 4px">${M.name}</p>` + [0, 1].filter(t => S.mode !== 'training' || t === 0).map(t => `<h3 class="c${t}" style="margin:6px 0;font:400 18px 'Russo One'">${TEAM_NAMES[t]} — ${S.sc[t]}</h3><table><tr><th>Боец</th><th>Убийства</th><th>В голову</th><th>Смерти</th><th>${last}</th></tr>${rows(t)}</table>`).join('') + `<p class="note">${foot} · боты: ${{ novice: 'новички', easy: 'лёгкие', normal: 'обычные', hard: 'сильные' }[S.diff] || ''}</p>`;
 }
+function onOver(e) {
+  const [, win, extra] = e, p = me();
+  if (S.mode === 'training') {
+    const st = extra || (game && game.stat) || { shots: 0, hits: 0, heads: 0 };
+    const r = PROG.onOver(true, 'training', st);
+    addCoins(Math.min(80, Math.floor(st.hits / 2)), 'тренировка');
+    overText = { h: 'Тренировка окончена', n: `Попаданий: ${st.hits} · в голову: ${st.heads} · выстрелов: ${st.shots} · точность: ${r.acc}%` + (r.rec ? ' — новый рекорд!' : ' · рекорд: ' + PROG.state().best.training.hits) };
+    showCenter('Время вышло', overText.n, 60); setTimeout(showOver, 1200); return;
+  }
+  const won = win === -1 ? null : p && p.team === win;
+  PROG.onOver(won, S.mode);
+  if (p) addCoins(won ? 150 : 40, won ? 'победа в матче' : 'за матч');
+  const who = typeof extra === 'string' && S.players.get(extra);
+  overText = { h: won === null ? 'Ничья' : won ? 'Победа!' : 'Поражение', n: (who ? 'Победил ' + who.name + ' (' + TEAM_NAMES[who.team] + '). ' : '') + 'Счёт ' + S.sc[0] + ' : ' + S.sc[1] + '.' };
+  showCenter(overText.h, (who ? 'Победил ' + who.name + ' · ' : '') + 'Матч окончен: ' + S.sc[0] + ' : ' + S.sc[1], 60); setTimeout(showOver, 1500);
+}
+let overText = null;
 function showOver() {
   $('pause').classList.remove('hidden'); paused = role === 'solo';
   const p = me(); const won = p && p.team === S.win;
-  $('pause').querySelector('h3').textContent = won ? 'Победа!' : 'Поражение';
-  $('pausenote').textContent = `Счёт ${S.sc[0]} : ${S.sc[1]}. ${role === 'client' ? 'Ждём, пока создатель комнаты начнёт новый матч.' : ''}`;
+  $('pause').querySelector('h3').textContent = overText ? overText.h : won ? 'Победа!' : 'Поражение';
+  $('pausenote').textContent = `${overText ? overText.n : 'Счёт ' + S.sc[0] + ' : ' + S.sc[1] + '.'} ${role === 'client' ? 'Ждём, пока создатель комнаты начнёт новый матч.' : ''}`;
   $('resume').textContent = role === 'client' ? 'Продолжить' : 'Новый матч';
   if (!DEBUG && !TOUCH) document.exitPointerLock();
 }
@@ -1007,6 +1175,12 @@ function updateCamera(dt) {
       if (L.swingHeavy) { v.position.z -= k * .22; v.rotation.x -= k * .5; }
       else { v.rotation.y += k * 1.1 * L.swingSide; v.rotation.z += k * .8 * L.swingSide; v.position.x -= k * .12 * L.swingSide; v.rotation.x -= k * .3; }
     }
+    if (L.insp > 0) {
+      if (mouseDown || L.reload > 0 || L.swap > 0 || L.swing > 0) L.insp = 0;
+      L.insp = Math.max(0, L.insp - dt); const k = 1 - L.insp / 2.4, e = Math.sin(Math.min(1, k * 1.25) * Math.PI), tw = Math.sin(k * Math.PI * 2);
+      v.rotation.y += e * (1.1 + .5 * tw); v.rotation.z += e * .55 * tw + e * .3; v.rotation.x += e * .25;
+      v.position.x -= e * .09; v.position.y += e * .05; v.position.z += e * .05;
+    }
     if (L.throwT > 0) { L.throwT = Math.max(0, L.throwT - dt * 1.9); const k = L.throwT > .55 ? (1 - L.throwT) / .45 : L.throwT / .55; v.position.y += k * .08; v.position.z += k * .14; v.rotation.x -= k * .9; }
     if (L.shake > 0) { L.shake = Math.max(0, L.shake - dt * 2); camera.rotation.x += (Math.random() - .5) * L.shake * .05; camera.rotation.y += (Math.random() - .5) * L.shake * .05; }
     const speed = Math.hypot(L.vx, L.vz); L.bob = (L.bob || 0) + dt * speed * 1.8;
@@ -1014,8 +1188,17 @@ function updateCamera(dt) {
     const sw = Math.min(1, (L.swap || 0) / .35);   // доставание оружия: снизу, с поворотом
     vm.rotation.set(L.kick * .08 + (L.reload > 0 ? -.5 : 0) - sw * sw * 1.1, sw * .35, sw * .5);
     v.updateMatrix(); flash.position.copy(v.userData.tip).applyMatrix4(v.matrix);
-    L.spec = null;
+    L.spec = null; if (killcam) { killcam = null; $('kcam').classList.add('hidden'); }
+  } else if (killcam && killcam.t > 0 && S.players.get(killcam.id)) {
+    killcam.t -= dt;
+    const k = S.players.get(killcam.id), kx = k.rx ?? k.x, kz = k.rz ?? k.z, ky = k.cr ? 1.15 : 1.62;
+    const back = Math.min(1, (2.8 - killcam.t) / .8);   // плавно отъезжаем за спину убийцы
+    const dx = killcam.x - kx, dz = killcam.z - kz, D = Math.hypot(dx, dz) || 1;
+    camera.position.set(kx - dx / D * 1.6 * back, ky + .45 * back, kz - dz / D * 1.6 * back);
+    camera.rotation.order = 'YXZ'; camera.lookAt(killcam.x, killcam.y - .4, killcam.z);
+    if (killcam.t <= 0) { killcam = null; $('kcam').classList.add('hidden'); }
   } else {
+    if (killcam) { killcam = null; $('kcam').classList.add('hidden'); }
     // Наблюдение за живым союзником
     const allies = [...S.players.values()].filter(q => q.alive && p && q.team === p.team && q.id !== myId);
     if (L.clicked && allies.length) { const i = allies.findIndex(q => q.id === L.spec); L.spec = allies[(i + 1) % allies.length].id; }
@@ -1044,7 +1227,7 @@ function frame(now) {
     if (role !== 'client') hostTick(dt);
     if (role === 'host') hostNetTick(dt);
     localUpdate(dt);
-    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateNadeFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
+    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateNadeFx(dt); updateFires(dt); updateBombFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
     renderer.render(scene, camera);
   } else if (!$('menu').classList.contains('hidden') || !$('lobby').classList.contains('hidden')) {
     // Фон меню — облёт карты
@@ -1075,8 +1258,21 @@ $('mapsel').onchange = () => { store.set('map', $('mapsel').value); if ($('mapse
 applyMap($('mapsel').value === 'random' ? 'desert' : $('mapsel').value);
 $('lobbymap').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby') return; game.map = setMap($('lobbymap').value); applyMap(game.map); syncFromGame(); renderLobby(); net.broadcast(game.snapshot()); };
 
+// Режим игры
+let selMode = MODES[store.get('mode', 'bomb')] ? store.get('mode', 'bomb') : 'bomb';
+function renderModes() {
+  $('modes').innerHTML = Object.entries(MODES).map(([k, m]) => `<button data-m="${k}" class="${k === selMode ? 'on' : ''}">${m.short}</button>`).join('');
+  $('modedesc').textContent = MODES[selMode].desc;
+  const tr = selMode === 'training';
+  $('mapsel').disabled = tr; $('team').disabled = tr || selMode === 'gungame' && false;
+  $('solo').textContent = tr ? 'Начать тренировку' : selMode === 'duel' ? 'Дуэль с ботом' : 'Играть с ботами';
+}
+$('modes').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; selMode = b.dataset.m; store.set('mode', selMode); renderModes(); });
+renderModes();
+$('lobbymode').innerHTML = Object.entries(MODES).filter(([k]) => k !== 'training').map(([k, m]) => `<option value="${k}">${m.name}</option>`).join('');
+$('lobbymode').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby') return; const map = game.map, fill = game.fill, pl = game.players; game = Object.assign(new Game({ diff: game.diff, fill, map, mode: $('lobbymode').value }), {}); for (const [id, p] of pl) if (!p.bot) game.players.set(id, p); syncFromGame(); renderLobby(); net.broadcast(game.snapshot()); };
 $('solo').onclick = () => {
-  game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'me'; applyMap(game.map);
+  game = new Game({ diff: $('diff').value, fill: true, map: pickMap(), mode: selMode }); myId = 'me'; applyMap(game.map);
   game.setCosmetics(game.addPlayer(myId, myName(), pickTeam(), false), myCos());
   game.startMatch(); syncFromGame(); resetLocal(); startRole('solo');
 };
@@ -1084,7 +1280,7 @@ function resetLocal() { L.sp = -1; L.sp2 = -1; L.spec = null; spotted.clear(); f
 $('host').onclick = () => {
   $('menuerr').textContent = '';
   if (!window.Peer) { $('menuerr').textContent = 'Не загрузилась сетевая библиотека.'; return; }
-  game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'host'; applyMap(game.map);
+  game = new Game({ diff: $('diff').value, fill: true, map: pickMap(), mode: selMode === 'training' ? 'bomb' : selMode }); myId = 'host'; applyMap(game.map);
   game.setCosmetics(game.addPlayer(myId, myName(), pickTeam(), false), myCos()); syncFromGame(); role = 'host';
   showLobby(true);
   const tryHost = (n) => {
@@ -1122,8 +1318,8 @@ function showLobby(isHost) {
 }
 function renderLobby() {
   for (const t of [0, 1]) $('l' + t).innerHTML = [...S.players.values()].filter(p => p.team === t && !p.bot).map(p => `<li>${esc(p.name)}${p.id === myId ? ' <span class="note">(вы)</span>' : ''}${p.id === 'host' ? ' <span class="note">создатель</span>' : ''}</li>`).join('') || '<li class="note">пока никого</li>';
-  if (role === 'host') { $('fill').checked = game.fill; $('lobbymap').value = game.map; }
-  $('lobbymapname').textContent = 'Карта: ' + (MAPS[curMapId] ? MAPS[curMapId].name : '—');
+  if (role === 'host') { $('fill').checked = game.fill; $('lobbymap').value = game.map; $('lobbymode').value = game.mode; }
+  $('lobbymapname').textContent = 'Режим: ' + MD().name + ' · карта: ' + (MAPS[curMapId] ? MAPS[curMapId].name : '—');
 }
 $('toatk').onclick = () => setTeam(0); $('todef').onclick = () => setTeam(1);
 function setTeam(t) {
@@ -1132,7 +1328,8 @@ function setTeam(t) {
 }
 $('fill').onchange = () => { if (game) game.fill = $('fill').checked; };
 $('start').onclick = () => {
-  if (!game.fill && (game.humans(0).length === 0 || game.humans(1).length === 0)) { $('lobbyerr').textContent = 'Без ботов в каждой команде нужен хотя бы один игрок.'; return; }
+  if ((!game.fill || game.mode === 'duel') && (game.humans(0).length === 0 || game.humans(1).length === 0) && !(game.mode === 'duel' && game.fill)) { $('lobbyerr').textContent = 'Без ботов в каждой команде нужен хотя бы один игрок.'; return; }
+  if (game.mode === 'duel' && (game.humans(0).length > 1 || game.humans(1).length > 1)) { $('lobbyerr').textContent = 'В дуэли — по одному игроку в команде.'; return; }
   game.startMatch(); syncFromGame(); resetLocal(); net.broadcast(game.snapshot()); startRole('host');
 };
 $('copylink').onclick = async () => {
@@ -1146,7 +1343,7 @@ $('sens').oninput = () => { settings.sens = +$('sens').value; $('sensv').textCon
 $('vol').oninput = () => { settings.vol = +$('vol').value; SND.setVolume(settings.vol); store.set('vol', settings.vol); };
 $('fov').oninput = () => { settings.fov = +$('fov').value; $('fovv').textContent = settings.fov; store.set('fov', settings.fov); };
 $('resume').onclick = () => {
-  if (S.ph === 'over' && role !== 'client') { game.startMatch(); syncFromGame(); resetLocal(); if (net) net.broadcast(game.snapshot()); $('pause').querySelector('h3').textContent = 'Пауза'; $('resume').textContent = 'Продолжить'; }
+  if (S.ph === 'over' && role !== 'client') { game.startMatch(); syncFromGame(); resetLocal(); overText = null; PROG.matchStart(S.mode, curMapId); if (net) net.broadcast(game.snapshot()); $('pause').querySelector('h3').textContent = 'Пауза'; $('resume').textContent = 'Продолжить'; }
   $('pause').classList.add('hidden'); requestLock();
 };
 $('quit').onclick = () => location.href = location.pathname;
@@ -1213,7 +1410,12 @@ $('arsgrid').addEventListener('click', e => {
 });
 
 // ---------------- Сенсорное управление ----------------
-const T = { jx: 0, jy: 0, crouch: false, ptrs: new Map() };
+const T = { jx: 0, jy: 0, crouch: false, use: false, ptrs: new Map() };
+function toggleQC() {
+  const m = $('qcmenu'); if (!m.classList.contains('hidden')) { m.classList.add('hidden'); return; }
+  m.innerHTML = QC.map((t, i) => `<button data-q="${i}"><kbd>${(i + 1) % 10}</kbd>${t}</button>`).join(''); m.classList.remove('hidden');
+}
+$('qcmenu').addEventListener('pointerdown', e => { const b = e.target.closest('[data-q]'); if (b) { e.preventDefault(); e.stopPropagation(); sendQC(+b.dataset.q); } });
 if (TOUCH) {
   $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>Панель внизу</kbd></span><span>свайп влево / вправо — сменить оружие (основное → пистолет → нож); можно и тапнуть по иконке</span><span><kbd>Гранаты</kbd></span><span>отдельная кнопка; тап ещё раз или по типу — другая граната</span><span><kbd>◎</kbd> <kbd>R</kbd></span><span>оптика (у ножа — сильный удар) / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
   $('editbtn').onclick = () => openEditor(); $('editbtn2').classList.remove('hidden'); $('editbtn2').onclick = () => openEditor();
@@ -1226,6 +1428,7 @@ if (TOUCH) {
     const btn = e.target.closest('[data-a]'), a = btn && btn.dataset.a;
     try { layer.setPointerCapture(e.pointerId); } catch (er) {}
     if (e.target.closest('#tSlots')) { T.ptrs.set(e.pointerId, { r: 'swipe', x0: e.clientX, a }); return; }
+    if (a === 'use') { T.ptrs.set(e.pointerId, { r: 'use' }); T.use = true; btn.classList.add('on'); return; }
     if (a === 'fire') { T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY, fire: true }); mouseDown = true; L.clicked = true; btn.classList.add('on'); return; }
     if (a) { btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 150); touchAct(a); return; }
     if (e.clientX < innerWidth * .45 && ![...T.ptrs.values()].some(p => p.r === 'joy')) {
@@ -1257,9 +1460,11 @@ if (TOUCH) {
     if (p.r === 'swipe') {
       const dx = e.clientX - p.x0;
       if (Math.abs(dx) > 22) swipeSlot(dx < 0 ? 1 : -1);      // свайп влево — следующее оружие
+      else if (p.a && p.a === 'slot:' + L.cur) { const now = performance.now(); if (now - (T.lastTap || 0) < 400) startInspect(); T.lastTap = now; }   // двойной тап — осмотр
       else if (p.a && p.a.startsWith('slot:')) touchAct(p.a);  // простой тап по иконке тоже работает
       renderSlots.last = null; renderSlots(); carSet(0, true);
     }
+    if (p.r === 'use') { T.use = [...T.ptrs.values()].some(q => q.r === 'use'); if (!T.use) $('tUse').classList.remove('on'); }
     if (p.r === 'joy') { T.jx = T.jy = 0; joyb.classList.remove('on'); joyk.style.transform = ''; if (TL.joyFixed) applyLayout(); }
     if (p.fire) { mouseDown = [...T.ptrs.values()].some(q => q.fire); $('tFire').classList.remove('on'); }
   };
@@ -1283,6 +1488,8 @@ const CTRL = {
   nade: { el: 'tNade', name: 'Гранаты', r: 124, b: 196, s: 56 },
   slots: { el: 'tSlots', name: 'Панель оружия', cx: true, b: 40, s: 50 },
   scope: { el: 'tScope', name: 'Оптика / сильный удар ножом', r: 188, b: 192, s: 48 },
+  use: { el: 'tUse', name: 'Бомба: заложить / обезвредить', r: 62, b: 250, s: 52 },
+  qc: { el: 'tQC', name: 'Быстрые команды', l: 175, t: 30, s: 40 },
   top: { el: 'tTop', name: 'Пауза / счёт / магазин', r: 84, t: 30, s: 44 },
   joy: { el: 'joyb', name: 'Джойстик (место — для фиксированного)', l: 150, b: 140, s: 120 },
 };
@@ -1403,6 +1610,7 @@ function touchAct(a) {
   else if (a === 'swap') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
   else if (a.startsWith('slot:')) switchW(a.slice(5));
   else if (a === 'nade') switchW('nade');
+  else if (a === 'qc') toggleQC();
   else if (a.startsWith('nt:')) { const t = a.slice(3); if (nadeCount(t) > 0) { if (L.cur !== 'nade') { L.nt = t; switchW('nade'); } else if (L.nt !== t) { L.nt = t; L.swap = .25; L.throwT = 0; } } }
   else if (a === 'scope') { if (curW() === 'knife') L.heavyReq = true; else if (WEAPONS[curW()].zoom) L.scoped = !L.scoped; }
   else if (a === 'buy') toggleBuy();
@@ -1423,4 +1631,4 @@ function aimFriction() {
   return 1;
 }
 
-if (DEBUG) window.__dbg = { S, L, get game() { return game; }, keys, THREE, camera, setMouse: v => { mouseDown = v; L.clicked = v; }, hitMark };
+if (DEBUG) window.__dbg = { S, L, models, get game() { return game; }, keys, THREE, camera, setMouse: v => { mouseDown = v; L.clicked = v; }, hitMark };

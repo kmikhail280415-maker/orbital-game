@@ -204,6 +204,27 @@ body.touch #wslots{display:none}
 .acard .btn{min-height:38px;padding:6px 10px;font-size:14px}
 @media(max-height:520px){h1{font-size:40px}.lead{font-size:13px;margin-bottom:10px}.screen{padding:14px}.menu{gap:14px}}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
+.clock.bomb #clock{color:#ff5a4a;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.55}}
+#modehud{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:var(--panel);padding:5px 14px;border-radius:8px;font-size:14px;color:#ffe7a6;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#actbar{position:absolute;left:50%;top:58%;transform:translateX(-50%);width:260px;height:12px;border-radius:6px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.3);overflow:hidden}
+#actbar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffcf4a,#ff8a3a)}
+#acttext{position:absolute;left:0;right:0;top:-22px;text-align:center;font-size:14px;text-shadow:0 1px 4px #000}
+#actbar{overflow:visible}#actbar>i{border-radius:6px}
+#bombico{position:absolute;left:16px;bottom:140px;background:rgba(255,207,74,.2);border:1px solid var(--acc);color:#ffe7a6;padding:4px 10px;border-radius:8px;font-size:13px}
+body.touch #bombico{bottom:auto;top:170px;left:12px}
+#kcam{position:absolute;left:50%;top:14%;transform:translateX(-50%);background:rgba(150,20,20,.6);border:1px solid rgba(255,120,120,.5);padding:8px 18px;border-radius:10px;text-align:center}
+#kcam b{display:block;font:400 20px "Russo One",sans-serif}#kcam span{font-size:13px;color:#ffd6d0}
+#qcmenu{position:fixed;left:16px;top:50%;transform:translateY(-50%);z-index:8;background:rgba(20,17,13,.85);border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:4px;pointer-events:auto}
+#qcmenu button{background:transparent;border:1px solid rgba(255,255,255,.12);color:var(--ink);text-align:left;padding:6px 10px;border-radius:6px;font:500 14px Rubik;cursor:pointer}
+#qcmenu button:hover{background:rgba(255,207,74,.2)}#qcmenu kbd{margin-right:6px}
+body.touch #qcmenu{left:50%;top:64px;transform:translateX(-50%);grid-template-columns:1fr 1fr 1fr 1fr 1fr;max-width:96vw}
+body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{display:none}
+#feed .qc{background:rgba(40,60,90,.75)}
+#tUse{font-size:13px;line-height:1.05}#tQC{font-size:20px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.modes button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 13px Rubik;cursor:pointer;padding:4px}
+.modes button.on{background:var(--acc);color:#1d1406;border-color:var(--acc);font-weight:600}
+#modedesc{margin:6px 0 0;min-height:32px}
 @media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
 </style>
 </head>
@@ -221,6 +242,10 @@ body.touch #wslots{display:none}
   <div id="xh"><i class="h" id="xl"></i><i class="h" id="xr"></i><i class="v" id="xt"></i><i class="v" id="xb"></i><i class="dot"></i></div>
   <div id="hitm"><i></i><i></i><i></i><i></i></div>
   <div id="center"></div>
+  <div id="modehud" class="hidden"></div>
+  <div id="actbar" class="hidden"><i></i><span id="acttext"></span></div>
+  <div id="bombico" class="hidden">💣 У вас бомба</div>
+  <div id="kcam" class="hidden"></div>
   <div id="sub" class="hidden"></div>
   <div id="buyhint"></div>
   <div class="money" id="money">$800</div>
@@ -242,6 +267,8 @@ body.touch #wslots{display:none}
   <button class="tb" id="tNade" data-a="nade" data-k="nade">Гранаты</button>
   <div id="tSlots" data-k="slots"></div>
   <button class="tb" id="tScope" data-a="scope" data-k="scope">◎</button>
+  <button class="tb" id="tUse" data-a="use" data-k="use">Бомба</button>
+  <button class="tb" id="tQC" data-a="qc" data-k="qc">📢</button>
   <div id="tTop" data-k="top"><button class="tb sm" data-a="pause">❚❚</button><button class="tb sm" data-a="board">Счёт</button><button class="tb sm" data-a="buy">$</button></div>
 </div>
 <div id="tedit" class="hidden">
@@ -251,6 +278,7 @@ body.touch #wslots{display:none}
   <div class="tebtns"><button class="btn ghost" id="tejoy">Джойстик: плавающий</button><button class="btn ghost" id="tereset">Сбросить</button><button class="btn" id="tedone">Готово</button></div>
   <p class="note" style="margin:6px 0 0">Перетаскивайте кнопки пальцем. Всё сохраняется на этом устройстве.</p>
 </div>
+<div id="qcmenu" class="hidden"></div>
 <div id="flashov"></div>
 <div id="rotate">Поверните устройство горизонтально</div>
 <div id="board" class="hidden"></div>
@@ -280,7 +308,7 @@ body.touch #wslots{display:none}
     <div>
       <a href="../" class="note" style="display:inline-block;margin-bottom:10px;color:#d7cbb8">← Все игры Lans</a>
       <h1>Рубеж <span>5×5</span></h1>
-      <p class="lead">Командный тактический шутер: террористы против спецназа. Террористы должны захватить точку A или B, спецназ — удержать их до конца раунда. Деньги за победы и убийства, оружие и гранаты покупаются в начале раунда. За бои даются кредиты — на них в «Арсенале» покупаются ножи и скины.</p>
+      <p class="lead">Командный тактический шутер: террористы против спецназа. Закладка бомбы, захват точек, бой насмерть, дуэль, гонка вооружений и стрельбище. Оружие и гранаты покупаются в начале раунда, а за бои даются опыт, звания и кредиты — на них в «Арсенале» покупаются ножи, скины, наклейки и кейсы.</p>
       <div class="card" id="keyscard">
         <h3>Управление</h3>
         <div class="keys">
@@ -289,7 +317,9 @@ body.touch #wslots{display:none}
           <span><kbd>Shift</kbd> / <kbd>C</kbd></span><span>шаг (тише и точнее) / присесть</span>
           <span><kbd>Пробел</kbd></span><span>прыжок</span>
           <span><kbd>R</kbd></span><span>перезарядка</span>
-          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>Q</kbd></span><span>основное / пистолет / сменить</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span><span>основное / пистолет / нож / гранаты (колесо мыши — по кругу)</span>
+          <span><kbd>E</kbd></span><span>удерживать: заложить или обезвредить бомбу</span>
+          <span><kbd>F</kbd> / <kbd>Z</kbd></span><span>осмотреть оружие / быстрые команды</span>
           <span><kbd>B</kbd></span><span>магазин (первые 25 секунд раунда)</span>
           <span><kbd>Tab</kbd></span><span>таблица счёта</span>
           <span><kbd>Esc</kbd></span><span>пауза и настройки</span>
@@ -306,13 +336,16 @@ body.touch #wslots{display:none}
         <div><label class="f" for="team">Команда</label>
           <select id="team"><option value="0">Террористы (атака)</option><option value="1">Спецназ (защита)</option><option value="r">Случайно</option></select></div>
       </div>
-      <label class="f" for="mapsel" style="margin-top:10px">Карта</label>
+      <label class="f" style="margin-top:10px">Режим</label>
+      <div class="modes" id="modes"></div>
+      <p class="note" id="modedesc"></p>
+      <label class="f" for="mapsel" style="margin-top:6px">Карта</label>
       <select id="mapsel"></select>
       <div class="sep"></div>
       <button class="btn ghost" id="arsbtn" style="width:100%;margin-top:12px">Арсенал: ножи и скины · <b id="menucoins">0</b> кр.</button>
       <div class="sep"></div>
       <h3>Бой с ботами</h3>
-      <button class="btn" id="solo" style="width:100%">Играть 5 на 5</button>
+      <button class="btn" id="solo" style="width:100%">Играть</button>
       <div class="sep"></div>
       <h3>Онлайн с друзьями</h3>
       <button class="btn ghost" id="host" style="width:100%">Создать комнату</button>
@@ -341,6 +374,8 @@ body.touch #wslots{display:none}
     <div class="row"><button class="btn atk" id="toatk">За террористов</button><button class="btn def" id="todef">За спецназ</button></div>
     <div id="hostopts" class="hidden">
       <div class="sep"></div>
+      <label class="f" for="lobbymode">Режим</label>
+      <select id="lobbymode"></select>
       <label class="f" for="lobbymap">Карта матча</label>
       <select id="lobbymap"></select>
       <label class="chk"><input type="checkbox" id="fill" checked> Дополнять команды ботами до 5 человек</label>

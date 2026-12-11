@@ -61,7 +61,7 @@ export function roundEnd(win) { const n = win ? [523, 659, 784] : [392, 330, 262
 function noiseBurst({ dur, f, type = 'lowpass', g = .5, dist = 0, pan = 0, q = 1, sweep = null }) {
   if (!ac) return;
   const att = 1 / (1 + dist / 12); if (att < .02) return;
-  const t = ac.currentTime, src = ac.createBufferSource(); src.buffer = noise;
+  const t = ac.currentTime, src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
   const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
   if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, t + dur);
   const gg = ac.createGain(); gg.gain.setValueAtTime(g * att, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
@@ -79,3 +79,11 @@ export function ring(sec) { if (!ac) return; const t = ac.currentTime, o = ac.cr
 export function hiss(dist = 0, pan = 0) { noiseBurst({ dur: 2.5, f: 3000, type: 'highpass', g: .25, dist, pan }); }
 export function clink(dist = 0, pan = 0) { noiseBurst({ dur: .05, f: 3500, type: 'bandpass', g: .3, dist, pan, q: 6 }); }
 export function pin() { beep(2400, .03, .08, 'square'); setTimeout(() => beep(1800, .04, .06, 'square'), 60); }
+export function fireBurst(dist = 0, pan = 0) { noiseBurst({ dur: 1.2, f: 900, type: 'lowpass', g: .35, dist, pan }); }
+export function glass(dist = 0, pan = 0) { noiseBurst({ dur: .25, f: 5000, type: 'highpass', g: .4, dist, pan }); }
+export function bombBeep(dist = 0) { if (dist > 45) return; beep(1900, .06, .16 * Math.max(.2, 1 - dist / 45), 'square'); }
+export function plantTick() { beep(1200, .04, .1, 'square'); }
+export function bigBoom(dist = 0, pan = 0) { noiseBurst({ dur: 2.2, f: 220, g: 1.3, dist: dist * .4, pan }); setTimeout(() => noiseBurst({ dur: 1.4, f: 90, g: 1, dist: dist * .4, pan }), 120); }
+export function radio() { beep(1400, .03, .08, 'square'); setTimeout(() => beep(900, .05, .06, 'square'), 50); }
+export function caseTick() { beep(1000 + Math.random() * 200, .025, .08, 'triangle'); }
+export function caseWin(t = 1) { [523, 659, 784, 1047].slice(0, 2 + t).forEach((f, i) => setTimeout(() => beep(f, .2, .16, 'triangle'), i * 110)); }
