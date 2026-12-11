@@ -1,7 +1,7 @@
 // Искусственный интеллект ботов
 import { rayWorld, findPath, walkable, moveCircle, SITES, SITE_CENTER, MID, center, toCell, solid } from './map.js';
 import { WEAPONS } from './weapons.js';
-import { RADIUS, eyeH, dirOf } from './sim.js';
+import { RADIUS, eyeH, dirOf, smokeBlocks } from './sim.js';
 
 // react — время реакции, turn — скорость поворота, err — разброс прицела, head — доля выстрелов в голову,
 // fov — угол зрения, dist — дальность обнаружения, dmg — множитель урона по живым игрокам, settle — сколько секунд доводится прицел
@@ -28,7 +28,20 @@ function buyFor(g, p) {
     } else if (p.money >= 700 && p.sec === 'pistol' && Math.random() < .4) g.buy(p, pick(['kobra', 'fiveseven', 'beretta']));
   }
   if (p.ar < 100 && p.money >= 650) g.buy(p, 'armor');
+  // Гранаты: атака любит дым и флешки, защита — осколочные
+  if (p.money >= 300 && Math.random() < .55) g.buy(p, p.team === 0 ? pick(['smoke', 'flash', 'flash', 'he']) : pick(['he', 'he', 'flash']));
 }
+// Бросок по навесной траектории в точку (tx, tz)
+function botThrow(g, p, type, tx, tz) {
+  const dx = tx - p.x, dz = tz - p.z, D = Math.max(2, Math.hypot(dx, dz)), th = .62;
+  const sp = Math.max(6, Math.min(21, Math.sqrt(D * 15 / Math.sin(2 * th)) * 1.05));
+  p.cur = 'nade'; p.nt = type;
+  const ok = g.throwNade(p, type, [p.x + dx / D * .4, eyeH(p), p.z + dz / D * .4], [dx / D * Math.cos(th) * sp, Math.sin(th) * sp, dz / D * Math.cos(th) * sp]);
+  p.cur = p.prim ? 'primary' : 'pistol';
+  if (ok) p.ai.threwT = g.time;
+  return ok;
+}
+const haveNade = (p, t) => (t === 'he' ? p.nh : t === 'flash' ? p.nf : p.ns) > 0;
 function refill(p) {
   const w = WEAPONS[g_wkey(p)];
   p.ai.mag = w.mag; p.ai.res = w.res;
@@ -59,9 +72,10 @@ export function botHear(g, s) {
     if (Math.hypot(b.x - s.x, b.z - s.z) < 34) b.ai.alert = { x: s.x, z: s.z, t: g.time };
   }
 }
-function canSee(p, x, y, z) {
+function canSee(g, p, x, y, z) {
   const ey = eyeH(p), dx = x - p.x, dy = y - ey, dz = z - p.z, L = Math.hypot(dx, dy, dz);
-  return rayWorld(p.x, ey, p.z, dx / L, dy / L, dz / L, L) >= L - .05;
+  if (rayWorld(p.x, ey, p.z, dx / L, dy / L, dz / L, L) < L - .05) return false;
+  return !(g.smokes.length && smokeBlocks(g.smokes, p.x, ey, p.z, x, y, z));
 }
 function sense(g, p, D) {
   const ai = p.ai; let best = null, bd = 1e9, bestHeadOnly = false;
@@ -71,7 +85,7 @@ function sense(g, p, D) {
     if (d > D.dist || d > bd) continue;
     const aware = d < 6 || Math.abs(angN(yawTo(dx, dz) - p.yaw)) < D.fov || ai.tgt === e.id;
     if (!aware) continue;
-    const chest = canSee(p, e.x, e.cr ? .75 : 1.15, e.z), head = canSee(p, e.x, e.cr ? 1.16 : 1.62, e.z);
+    const chest = canSee(g, p, e.x, e.cr ? .75 : 1.15, e.z), head = canSee(g, p, e.x, e.cr ? 1.16 : 1.62, e.z);
     if (!chest && !head) continue;
     best = e; bd = d; bestHeadOnly = !chest;
   }
@@ -92,7 +106,20 @@ export function updateBot(g, p, dt) {
   if (g.ph === 'end') { p.mv = 0; return; }
   const wkey = g_wkey(p), W = WEAPONS[wkey];
   ai.think -= dt; ai.fire -= dt; ai.react -= dt;
-  if (ai.think <= 0) { ai.think = .1 + Math.random() * .05; sense(g, p, D); }
+  const blind = ai.blind && g.time < ai.blind;
+  if (ai.think <= 0) { ai.think = .1 + Math.random() * .05; if (blind) { ai.vis = false; } else sense(g, p, D); }
+  if (blind) { ai.aimY += Math.sin(g.time * 3 + p.x) * dt * 1.5; p.yaw = ai.aimY; p.mv = 0; return; }   // ослеплён: стоит и крутит головой
+  // Гранаты: не чаще раза в 8 секунд
+  if (!ai.vis && g.ph === 'live' && g.time - (ai.threwT || -99) > 8 && Math.random() < dt * 1.5) {
+    const co = g.callout[p.team];
+    if (p.team === 0 && ai.site) {
+      const c = SITE_CENTER[ai.site], d = Math.hypot(c.x - p.x, c.z - p.z);
+      if (d > 9 && d < 22) { const t = ['smoke', 'flash', 'he'].find(k => haveNade(p, k)); if (t) botThrow(g, p, t, c.x + (Math.random() - .5) * 4, c.z + (Math.random() - .5) * 4); }
+    } else if (co && g.time - co.t < 3) {
+      const d = Math.hypot(co.x - p.x, co.z - p.z);
+      if (d > 7 && d < 24) { const t = ['he', 'flash'].find(k => haveNade(p, k)); if (t) botThrow(g, p, t, co.x, co.z); }
+    }
+  }
   if (ai.reload > 0) { ai.reload -= dt; if (ai.reload <= 0) { const need = W.mag - ai.mag, take = Math.min(need, ai.res); ai.mag += take; ai.res -= take; } }
   if (ai.waitT > 0) ai.waitT -= dt;
   const t = ai.tgt && g.players.get(ai.tgt);
@@ -178,3 +205,4 @@ export function updateBot(g, p, dt) {
 }
 export { solid, center };
 const g_wkey = p => p.cur === 'primary' && p.prim ? p.prim : (p.sec || 'pistol');
+export { botThrow };

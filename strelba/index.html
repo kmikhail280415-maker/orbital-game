@@ -134,7 +134,7 @@ body.touch #radar{width:110px;height:110px;top:calc(env(safe-area-inset-top,0px)
 body.touch .top{top:calc(env(safe-area-inset-top,0px) + 6px)}
 body.touch .sc{font-size:18px;padding:2px 10px}body.touch .clock{font-size:16px;padding:3px 10px;min-width:70px}
 body.touch .big{font-size:24px}body.touch .bl{left:calc(env(safe-area-inset-left,0px) + 150px);bottom:8px}
-body.touch .br{right:auto;left:50%;transform:translateX(-50%);bottom:6px;text-align:center}
+body.touch .br{display:none}
 body.touch .money{left:auto;right:calc(env(safe-area-inset-right,0px) + 170px);top:calc(env(safe-area-inset-top,0px) + 14px);bottom:auto;font-size:16px}
 body.touch #buyhint{display:none}
 body.touch #center{font-size:22px;top:18%}body.touch #center small{font-size:13px}
@@ -168,6 +168,40 @@ body.tablet #sub{font-size:16px}
 body.tablet #buy{font-size:16px}body.tablet #buy .item{min-height:54px}
 body.tablet #pause{width:min(560px,90vw)}
 body.tablet #tedit{font-size:16px}
+/* ---------- нож, гранаты, панель оружия, арсенал ---------- */
+#wslots{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:16px;align-items:flex-end;pointer-events:auto}
+#wslots .wrow{display:flex;gap:6px;align-items:flex-end}
+#wslots .ws{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:108px;height:58px;padding:2px 6px;border-radius:10px;background:rgba(20,17,13,.45);border:2px solid rgba(255,255,255,.14);color:#d8cdb8;font-size:11px;opacity:.72;cursor:pointer;transition:transform .12s,opacity .12s}
+#wslots .ws.on{opacity:1;background:rgba(255,207,74,.22);border-color:var(--acc);color:#fff;transform:translateY(-5px) scale(1.08)}
+#wslots .ws.empty{opacity:.35}
+#wslots .ws i{position:absolute;left:6px;top:3px;font-style:normal;color:#9a8f7c;font-size:10px}#wslots .ws svg{width:62px;height:24px;fill:currentColor}#wslots .ws b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100px}#wslots .ws small{font-size:10px;color:#b9ad98}
+.nchips{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px}
+.nchip{position:relative;min-width:84px;padding:6px 10px;border-radius:8px;background:rgba(20,17,13,.7);border:2px solid rgba(255,255,255,.2);color:#e8dcc6;font-size:12px;font-weight:600;text-align:center;white-space:nowrap}
+.nchip.on{border-color:var(--acc);background:rgba(255,207,74,.3);color:#fff}
+.nchip em{font-style:normal;margin-left:6px;color:var(--acc)}
+body.touch #wslots{display:none}
+#tSlots{position:absolute;display:flex;gap:calc(var(--s,50px)*.12);transform:translate(-50%,-50%)}
+#tSlots .ws{width:calc(var(--s,50px)*1.75);height:var(--s,50px);border-radius:10px;background:rgba(20,17,13,.5);border:2px solid rgba(255,255,255,.22);color:#e8dcc6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--s,50px)*.2);touch-action:none}
+#tSlots .ws.on{border-color:var(--acc);background:rgba(255,207,74,.28);color:#fff}
+#tSlots .ws i{display:none}#tSlots .ws small{font-size:calc(var(--s,50px)*.24);font-weight:700;line-height:1.05}#tSlots .ws.on small{color:var(--acc)}#tSlots .ws svg{width:72%;height:36%;fill:currentColor}#tSlots .ws b{font-weight:600;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%}
+#tNade{display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:visible}
+#tNade svg{width:70%;height:40%;fill:currentColor}#tNade span{font-size:.75em;line-height:1}#tNade em{position:absolute;top:-4px;right:-4px;background:var(--acc);color:#1d1406;border-radius:10px;padding:0 6px;font-style:normal;font-size:12px}
+#tNade .nchips{bottom:calc(100% + 12px);left:auto;right:0;transform:none;flex-direction:row}#tNade .nchip{font-size:14px;padding:9px 12px}#tNade .nchip em{position:static;background:none;color:var(--acc);padding:0;font-size:14px}
+#tNade.empty{opacity:.45!important}#tNade.empty em{display:none}
+#flashov{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7}
+#coinpop{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);color:#ffcf4a;font:400 20px "Russo One",sans-serif;text-shadow:0 2px 6px #000}
+#coinpop.pop{animation:coin 1.6s ease-out}
+@keyframes coin{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-20px)}}
+.ars{width:min(1000px,100%);max-height:94vh;overflow:auto}
+.arshead{display:flex;align-items:center;gap:14px}.arshead h3{margin:0;flex:1}.coins{font:400 20px "Russo One",sans-serif;color:#ffcf4a}
+.tabs{display:flex;gap:8px;margin:12px 0}.tab{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:400 15px "Russo One",sans-serif;cursor:pointer}.tab.on{background:var(--acc);color:#1d1406;border-color:var(--acc)}
+#arsweap{margin-bottom:10px}
+#arsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.acard{background:#0f0d0a;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.acard.eq{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.acard img{width:100%;aspect-ratio:26/15;object-fit:contain;background:radial-gradient(ellipse at center,#2c2720,#14110d);border-radius:8px}
+.acard b{font-size:15px}.acard .t1{color:#8fc46a}.acard .t2{color:#5aa8ff}.acard .t3{color:#c77dff}.acard .t4{color:#ffb020}
+.acard .btn{min-height:38px;padding:6px 10px;font-size:14px}
 @media(max-height:520px){h1{font-size:40px}.lead{font-size:13px;margin-bottom:10px}.screen{padding:14px}.menu{gap:14px}}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
 @media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
@@ -194,6 +228,8 @@ body.tablet #tedit{font-size:16px}
     <div><span class="lbl">Здоровье</span><span class="big" id="hp">100</span></div>
     <div><span class="lbl">Броня</span><span class="big" id="ar">0</span></div>
   </div>
+  <div id="wslots"></div>
+  <div id="coinpop" class="hidden"></div>
   <div class="br"><span class="lbl" id="wname">Пистолет</span><span class="big" id="ammo">12 / 48</span></div>
 </div>
 
@@ -203,7 +239,8 @@ body.tablet #tedit{font-size:16px}
   <button class="tb" id="tJump" data-a="jump" data-k="jump">Прыжок</button>
   <button class="tb" id="tCr" data-a="crouch" data-k="crouch">Присед</button>
   <button class="tb" id="tRel" data-a="reload" data-k="reload">R</button>
-  <button class="tb" id="tSwap" data-a="swap" data-k="swap">⇄</button>
+  <button class="tb" id="tNade" data-a="nade" data-k="nade">Гранаты</button>
+  <div id="tSlots" data-k="slots"></div>
   <button class="tb" id="tScope" data-a="scope" data-k="scope">◎</button>
   <div id="tTop" data-k="top"><button class="tb sm" data-a="pause">❚❚</button><button class="tb sm" data-a="board">Счёт</button><button class="tb sm" data-a="buy">$</button></div>
 </div>
@@ -214,6 +251,7 @@ body.tablet #tedit{font-size:16px}
   <div class="tebtns"><button class="btn ghost" id="tejoy">Джойстик: плавающий</button><button class="btn ghost" id="tereset">Сбросить</button><button class="btn" id="tedone">Готово</button></div>
   <p class="note" style="margin:6px 0 0">Перетаскивайте кнопки пальцем. Всё сохраняется на этом устройстве.</p>
 </div>
+<div id="flashov"></div>
 <div id="rotate">Поверните устройство горизонтально</div>
 <div id="board" class="hidden"></div>
 
@@ -242,7 +280,7 @@ body.tablet #tedit{font-size:16px}
     <div>
       <a href="../" class="note" style="display:inline-block;margin-bottom:10px;color:#d7cbb8">← Все игры Lans</a>
       <h1>Рубеж <span>5×5</span></h1>
-      <p class="lead">Командный тактический шутер. Атака должна захватить одну из точек A или B, защита — удержать их до конца раунда. Деньги за победы и убийства, оружие покупается в начале раунда. До 7 побед.</p>
+      <p class="lead">Командный тактический шутер: террористы против спецназа. Террористы должны захватить точку A или B, спецназ — удержать их до конца раунда. Деньги за победы и убийства, оружие и гранаты покупаются в начале раунда. За бои даются кредиты — на них в «Арсенале» покупаются ножи и скины.</p>
       <div class="card" id="keyscard">
         <h3>Управление</h3>
         <div class="keys">
@@ -266,10 +304,12 @@ body.tablet #tedit{font-size:16px}
         <div><label class="f" for="diff">Сложность ботов</label>
           <select id="diff"><option value="novice">Новички</option><option value="easy" selected>Лёгкие</option><option value="normal">Обычные</option><option value="hard">Сильные</option></select></div>
         <div><label class="f" for="team">Команда</label>
-          <select id="team"><option value="0">Атака</option><option value="1">Защита</option><option value="r">Случайно</option></select></div>
+          <select id="team"><option value="0">Террористы (атака)</option><option value="1">Спецназ (защита)</option><option value="r">Случайно</option></select></div>
       </div>
       <label class="f" for="mapsel" style="margin-top:10px">Карта</label>
       <select id="mapsel"></select>
+      <div class="sep"></div>
+      <button class="btn ghost" id="arsbtn" style="width:100%;margin-top:12px">Арсенал: ножи и скины · <b id="menucoins">0</b> кр.</button>
       <div class="sep"></div>
       <h3>Бой с ботами</h3>
       <button class="btn" id="solo" style="width:100%">Играть 5 на 5</button>
@@ -297,8 +337,8 @@ body.tablet #tedit{font-size:16px}
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="copylink">Скопировать ссылку для друга</button></div>
       <p class="note" id="copied"></p>
     </div>
-    <div class="teams"><div class="team t0"><h4>Атака</h4><ul id="l0"></ul></div><div class="team t1"><h4>Защита</h4><ul id="l1"></ul></div></div>
-    <div class="row"><button class="btn atk" id="toatk">В атаку</button><button class="btn def" id="todef">В защиту</button></div>
+    <div class="teams"><div class="team t0"><h4>Террористы</h4><ul id="l0"></ul></div><div class="team t1"><h4>Спецназ</h4><ul id="l1"></ul></div></div>
+    <div class="row"><button class="btn atk" id="toatk">За террористов</button><button class="btn def" id="todef">За спецназ</button></div>
     <div id="hostopts" class="hidden">
       <div class="sep"></div>
       <label class="f" for="lobbymap">Карта матча</label>
@@ -308,6 +348,17 @@ body.tablet #tedit{font-size:16px}
     </div>
     <p class="err" id="lobbyerr"></p>
     <button class="btn ghost" id="leave" style="width:100%;margin-top:6px">Выйти</button>
+  </div>
+</div>
+
+<!-- Арсенал: косметика за кредиты -->
+<div class="screen hidden" id="arsenal">
+  <div class="card ars">
+    <div class="arshead"><h3>Арсенал</h3><span class="coins"><b id="arscoins">0</b> кр.</span><button class="btn ghost" id="arsclose">Назад</button></div>
+    <div class="tabs"><button class="tab on" data-t="knives">Ножи</button><button class="tab" data-t="skins">Скины на оружие</button></div>
+    <div id="arsweap" class="hidden"><label class="f" for="arsw">Оружие</label><select id="arsw"></select></div>
+    <div id="arsgrid"></div>
+    <p class="note">Кредиты: победа в раунде +20, убийство +5 (в голову +8, ножом +20), матч +150 за победу и +40 за поражение. Покупки хранятся на этом устройстве.</p>
   </div>
 </div>
 

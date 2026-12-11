@@ -19,7 +19,15 @@ export const WEAPONS = {
   dmr:     { name: 'СВД', short: 'СВД', slot: 'primary', price: 3300, dmg: 58, head: 3, rate: .28, auto: false, mag: 15, res: 45, reload: 2.6, spread: .02, scoped: .002, zoom: 42, move: .09, rec: .035, kill: 300, snd: 'heavy', speed: 4.8, pen: .5 },
   lmg:     { name: 'Пулемёт ПКМ', short: 'ПКМ', slot: 'primary', price: 4000, dmg: 31, head: 3.5, rate: .08, auto: true, mag: 100, res: 100, reload: 4.5, spread: .016, move: .08, rec: .016, kill: 300, snd: 'lmg', speed: 4.3, pen: .3 },
   sniper:  { name: 'Снайперская СВ-98', short: 'СВ-98', slot: 'primary', price: 4600, dmg: 115, head: 2, rate: 1.4, auto: false, mag: 5, res: 20, reload: 3, spread: .08, scoped: .0015, zoom: 20, move: .14, rec: .06, kill: 100, snd: 'sniper', speed: 4.5, pen: 1, oneShot: true },
+  // Нож: ближний бой, ЛКМ — быстрый удар, ПКМ — сильный
+  knife:   { name: 'Нож', short: 'Нож', slot: 'knife', price: 0, dmg: 40, head: 1.3, rate: .5, auto: true, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 1500, snd: 'knife', speed: 5.9, pen: .9, melee: true, range: 1.9, heavy: 1.65, heavyRate: 1.05 },
+  // Гранаты (в руке у игрока; урон считает хост)
+  he:      { name: 'Осколочная граната', short: 'Граната', slot: 'nade', price: 300, max: 1, dmg: 98, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 300, snd: 'pistol', speed: 5.4, pen: .3, nade: true },
+  flash:   { name: 'Светошумовая граната', short: 'Флешка', slot: 'nade', price: 200, max: 2, dmg: 0, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 0, snd: 'pistol', speed: 5.4, nade: true },
+  smoke:   { name: 'Дымовая граната', short: 'Дым', slot: 'nade', price: 300, max: 1, dmg: 0, head: 1, rate: 1, auto: false, mag: 0, res: 0, reload: 0, spread: 0, move: 0, rec: 0, kill: 0, snd: 'pistol', speed: 5.4, nade: true },
 };
+export const NADE_TYPES = ['he', 'flash', 'smoke'];
+export const NADE_KEY = { he: 'nh', flash: 'nf', smoke: 'ns' };   // поле игрока со счётчиком
 export const ARMOR_PRICE = 650;
 export const BUY_GROUPS = [
   ['Пистолеты', ['beretta', 'fiveseven', 'kobra']],
@@ -28,5 +36,35 @@ export const BUY_GROUPS = [
   ['Винтовки', ['g36', 'rifle', 'vihr', 'scar']],
   ['Снайперские', ['dmr', 'sniper']],
   ['Пулемёты и снаряжение', ['lmg', 'armor']],
+  ['Гранаты', ['he', 'flash', 'smoke']],
 ];
+// ---- Косметика: покупается за кредиты, которые даются за победы и убийства ----
+export const KNIVES = {
+  tactical: { name: 'Тактический нож', price: 0 },
+  bayonet:  { name: 'Штык-нож', price: 600 },
+  cleaver:  { name: 'Тесак', price: 700 },
+  machete:  { name: 'Мачете', price: 900 },
+  kukri:    { name: 'Кукри', price: 1100 },
+  dagger:   { name: 'Кинжал', price: 1300 },
+  butterfly:{ name: 'Нож-бабочка', price: 1800 },
+  karambit: { name: 'Керамбит', price: 2400 },
+};
+export const SKINS = {
+  none:    { name: 'Стандарт', price: 0, tier: 0 },
+  forest:  { name: 'Лесной камуфляж', price: 150, tier: 1 },
+  desert:  { name: 'Пустынный камуфляж', price: 150, tier: 1 },
+  urban:   { name: 'Цифровой город', price: 200, tier: 1 },
+  arctic:  { name: 'Арктика', price: 250, tier: 1 },
+  carbon:  { name: 'Карбон', price: 400, tier: 2 },
+  redline: { name: 'Красная линия', price: 500, tier: 2 },
+  ocean:   { name: 'Волна', price: 600, tier: 2 },
+  tiger:   { name: 'Тигр', price: 800, tier: 3 },
+  sakura:  { name: 'Сакура', price: 900, tier: 3 },
+  neon:    { name: 'Неон', price: 1100, tier: 3 },
+  flame:   { name: 'Пламя', price: 1400, tier: 4 },
+  gold:    { name: 'Золото', price: 2500, tier: 4 },
+};
+// Какая 3D-модель у какого оружия
+export const MODEL_OF = { pistol: 'glock', beretta: 'beretta', fiveseven: 'fiveseven', kobra: 'deagle', uzi: 'uzi', smg: 'mp5', aks74u: 'aksu', p90: 'p90', shotgun: 'pump', saiga: 'saiga', g36: 'g36', rifle: 'ak', vihr: 'm4', scar: 'scar', dmr: 'svd', sniper: 'sv98', lmg: 'pkm' };
+export const SKINNABLE = [...Object.keys(MODEL_OF), 'knife'];
 export const BUY_LIST = BUY_GROUPS.flatMap(g => g[1]);

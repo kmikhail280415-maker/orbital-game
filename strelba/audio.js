@@ -58,3 +58,24 @@ export function reloadSnd() { beep(320, .05, .12, 'square'); setTimeout(() => be
 export function hurt() { beep(160, .18, .25, 'sawtooth'); }
 export function roundStart() { beep(660, .12, .15, 'triangle'); setTimeout(() => beep(990, .18, .15, 'triangle'), 140); }
 export function roundEnd(win) { const n = win ? [523, 659, 784] : [392, 330, 262]; n.forEach((f, i) => setTimeout(() => beep(f, .2, .15, 'triangle'), i * 150)); }
+function noiseBurst({ dur, f, type = 'lowpass', g = .5, dist = 0, pan = 0, q = 1, sweep = null }) {
+  if (!ac) return;
+  const att = 1 / (1 + dist / 12); if (att < .02) return;
+  const t = ac.currentTime, src = ac.createBufferSource(); src.buffer = noise;
+  const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = q;
+  if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, t + dur);
+  const gg = ac.createGain(); gg.gain.setValueAtTime(g * att, t); gg.gain.exponentialRampToValueAtTime(.001, t + dur);
+  src.connect(fl); fl.connect(gg); gg.connect(out(pan)); src.start(t, Math.random() * .3); src.stop(t + dur + .05);
+}
+export function knife(hit) { noiseBurst({ dur: .16, f: 2500, type: 'bandpass', g: .35, q: 2, sweep: 700 }); if (hit) setTimeout(() => noiseBurst({ dur: .1, f: 400, g: .5 }), 60); }
+export function explode(dist = 0, pan = 0) {
+  noiseBurst({ dur: 1.2, f: 900, g: 1, dist, pan, sweep: 80 });
+  if (!ac) return; const t = ac.currentTime, att = 1 / (1 + dist / 12), o = ac.createOscillator(), og = ac.createGain();
+  o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(25, t + .8); og.gain.setValueAtTime(.9 * att, t); og.gain.exponentialRampToValueAtTime(.001, t + .9);
+  o.connect(og); og.connect(out(pan)); o.start(t); o.stop(t + 1);
+}
+export function bang(dist = 0, pan = 0) { noiseBurst({ dur: .5, f: 4000, g: .9, dist, pan, sweep: 300 }); }
+export function ring(sec) { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = 3200; g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.001, t + sec); o.connect(g); g.connect(master); o.start(t); o.stop(t + sec); }
+export function hiss(dist = 0, pan = 0) { noiseBurst({ dur: 2.5, f: 3000, type: 'highpass', g: .25, dist, pan }); }
+export function clink(dist = 0, pan = 0) { noiseBurst({ dur: .05, f: 3500, type: 'bandpass', g: .3, dist, pan, q: 6 }); }
+export function pin() { beep(2400, .03, .08, 'square'); setTimeout(() => beep(1800, .04, .06, 'square'), 60); }

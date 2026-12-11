@@ -1,0 +1,468 @@
+// 3D-модели: оружие, ножи, гранаты, руки и бойцы. Всё собирается из простых фигур в коде.
+import * as THREE from './vendor/three.module.min.js';
+
+// ---------- Материалы ----------
+const std = (color, rough = .6, metal = .15, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+export const GM = {
+  metal: std(0x2c2e33, .42, .55), black: std(0x161718, .7, .2), polymer: std(0x232427, .8, .05), wood: std(0x7a4522, .65, 0),
+  wood2: std(0x5a3418, .7, 0), steel: std(0xb9bec4, .28, .75), olive: std(0x4d5236, .8, .05), tan: std(0xa08a62, .8, .05),
+  glass: std(0x1d3a52, .1, .4, { emissive: 0x0a1a26 }), red: new THREE.MeshBasicMaterial({ color: 0xff3020 }), brass: std(0xb08d3a, .35, .7),
+  clear: std(0x9aa0a6, .2, .1, { transparent: true, opacity: .55 }), rubber: std(0x111111, .95, 0),
+};
+
+// ---------- Текстуры скинов ----------
+const skinCache = new Map();
+function canvasTex(draw, w = 256, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function blobs(g, w, h, cols, n, r0, r1) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = cols[i % cols.length]; g.beginPath();
+    const x = Math.random() * w, y = Math.random() * h, r = r0 + Math.random() * (r1 - r0);
+    for (let a = 0; a < 7; a += .6) { const rr = r * (.6 + Math.random() * .6); g.lineTo(x + Math.cos(a) * rr * 1.4, y + Math.sin(a) * rr); }
+    g.fill();
+  }
+}
+const SKIN_DRAW = {
+  forest: (g, w, h) => { g.fillStyle = '#56603a'; g.fillRect(0, 0, w, h); blobs(g, w, h, ['#2f3a20', '#7a7c4c', '#1e2416', '#4a5530'], 46, 14, 34); },
+  desert: (g, w, h) => { g.fillStyle = '#c4a978'; g.fillRect(0, 0, w, h); blobs(g, w, h, ['#9a7c4e', '#e2d0a6', '#7b5e3a'], 40, 14, 32); },
+  urban: (g, w, h) => { g.fillStyle = '#8b8e92'; g.fillRect(0, 0, w, h); const c = ['#5d6064', '#b9bbbe', '#33363a', '#7a7d82']; for (let i = 0; i < 260; i++) { g.fillStyle = c[i % 4]; const s = 8 * (1 + (Math.random() * 3 | 0)); g.fillRect((Math.random() * 32 | 0) * 8, (Math.random() * 32 | 0) * 8, s, 8); } },
+  arctic: (g, w, h) => { g.fillStyle = '#eef2f6'; g.fillRect(0, 0, w, h); blobs(g, w, h, ['#c1ccd6', '#9babbb', '#dfe6ec'], 34, 12, 30); },
+  carbon: (g, w, h) => { g.fillStyle = '#141416'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = 0; x < w; x += 8) { g.fillStyle = ((x + y) / 8) % 2 ? '#2a2b2f' : '#1b1c1f'; g.fillRect(x, y, 8, 4); g.fillStyle = ((x + y) / 8) % 2 ? '#1b1c1f' : '#2a2b2f'; g.fillRect(x, y + 4, 8, 4); } },
+  redline: (g, w, h) => { g.fillStyle = '#18181a'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { g.fillStyle = '#22252a'; g.fillRect(x, 0, 8, h); } g.fillStyle = '#c4161c'; for (let i = 0; i < 5; i++) { g.save(); g.translate(0, 40 + i * 48); g.rotate(-.18); g.fillRect(-20, 0, w + 40, 7 + (i % 2) * 6); g.restore(); } },
+  ocean: (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b3a6e'); gr.addColorStop(1, '#1aa0c8'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(220,245,255,.75)'; g.lineWidth = 4; for (let y = 10; y < h; y += 26) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 18 + y) * 7); g.stroke(); } },
+  tiger: (g, w, h) => { g.fillStyle = '#e48a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#16110c'; for (let i = 0; i < 18; i++) { const x = i * 15 + Math.random() * 8; g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + 22, h * .5, x - 4, h); g.lineTo(x + 7, h); g.quadraticCurveTo(x + 30, h * .5, x + 9, 0); g.fill(); } },
+  sakura: (g, w, h) => { g.fillStyle = '#f5d3dd'; g.fillRect(0, 0, w, h); g.strokeStyle = '#4a2a20'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 200); g.bezierCurveTo(80, 150, 140, 220, 256, 90); g.stroke(); for (let i = 0; i < 45; i++) { const x = Math.random() * w, y = Math.random() * h; g.fillStyle = i % 3 ? '#ffffff' : '#e8789a'; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.256) * 5, y + Math.sin(k * 1.256) * 5, 4, 0, 7); g.fill(); } g.fillStyle = '#f2c94c'; g.beginPath(); g.arc(x, y, 2, 0, 7); g.fill(); } },
+  neon: (g, w, h) => { g.fillStyle = '#1a0f2e'; g.fillRect(0, 0, w, h); g.lineWidth = 4; for (let i = 0; i < 14; i++) { g.strokeStyle = i % 2 ? '#39ff9c' : '#ff3ec8'; g.shadowColor = g.strokeStyle; g.shadowBlur = 10; g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (Math.random() - .5) * 120; y += (Math.random() - .5) * 120; g.lineTo(x, y); } g.stroke(); } },
+  flame: (g, w, h) => { g.fillStyle = '#121012'; g.fillRect(0, 0, w, h); for (const [c, s] of [['#b3200e', 1], ['#f06a12', .75], ['#ffd23a', .5]]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, h - (60 + Math.random() * 140) * s - (x % 32 ? 0 : 30 * s)); g.lineTo(w, h); g.fill(); } },
+  gold: (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#b8872a'); gr.addColorStop(.35, '#ffe38a'); gr.addColorStop(.6, '#c9952e'); gr.addColorStop(1, '#fff0b0'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(120,80,10,.35)'; g.lineWidth = 1; for (let i = 0; i < 30; i++) { g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.lineTo(w, y + 30); g.stroke(); } },
+};
+export function skinMat(id) {
+  if (!id || id === 'none' || !SKIN_DRAW[id]) return null;
+  if (skinCache.has(id)) return skinCache.get(id);
+  const map = canvasTex(SKIN_DRAW[id]); map.repeat.set(2, 2);
+  const m = id === 'gold' ? std(0xffffff, .25, .55, { map, emissive: 0x2a1c00 }) : id === 'neon' ? std(0xffffff, .5, .1, { map, emissive: 0x1a0830 }) : std(0xffffff, id === 'carbon' ? .35 : .6, .15, { map });
+  skinCache.set(id, m); return m;
+}
+
+// ---------- Помощники ----------
+function B(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
+function Cz(g, m, r, len, x, y, z, seg = 12, r2 = r) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }   // ось вдоль -z: r — сзади, r2 — спереди
+function Cy(g, m, r, len, x, y, z, seg = 12, r2 = r) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), m); o.position.set(x, y, z); g.add(o); return o; }
+function Cx(g, m, r, len, x, y, z, seg = 10) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); o.rotation.z = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
+function rail(g, m, len, x, y, z, w = .03) { B(g, m, w, .012, len, x, y, z); for (let i = 0; i < len / .022; i++) B(g, m, w + .008, .008, .01, x, y + .009, z - len / 2 + .011 + i * .022); }
+// Изогнутый магазин из нескольких сегментов
+function curvedMag(g, m, x, y, z, n = 4, w = .04, segH = .05, d = .07, bend = .13) { for (let i = 0; i < n; i++) B(g, m, w, segH + .004, d, x, y - i * segH * .92, z - i * i * .007, -bend * i); }
+function scope(g, M, len, r, x, y, z, turrets = true) {
+  Cz(g, M.metal, r, len, x, y, z, 14);
+  Cz(g, M.metal, r * 1.35, .07, x, y, z - len / 2 - .02, 14); Cz(g, M.metal, r * 1.25, .06, x, y, z + len / 2 + .02, 14);
+  const lens = Cz(g, GM.glass, r * 1.2, .004, x, y, z - len / 2 - .056, 14); lens.rotation.x = Math.PI / 2;
+  if (turrets) { Cy(g, M.metal, .016, .035, x, y + r + .012, z, 10); Cx(g, M.metal, .016, .05, x + r + .01, y, z); }
+  B(g, M.black, .022, .03, .02, x, y - r - .01, z - len * .3); B(g, M.black, .022, .03, .02, x, y - r - .01, z + len * .3);
+}
+
+// ---------- Модели оружия (единицы — «вид от первого лица»; вперёд — по -z) ----------
+// M = { body, furn, metal, black } ; возвращает группу с userData.tip (дуло) и hands (где держат руки)
+const GUN = {
+  glock(M, o = {}) {
+    const g = new THREE.Group(), L = o.len || .21;
+    B(g, M.body, .046, .05, L, 0, .032, -L / 2 + .07);
+    for (let i = 0; i < 5; i++) B(g, M.black, .048, .042, .004, 0, .03, .055 - i * .009);
+    B(g, M.furn, .042, .028, L * .9, 0, -.006, -L / 2 + .075);
+    B(g, M.furn, .044, .135, .058, 0, -.085, .055, -.22);
+    for (let i = 0; i < 4; i++) B(g, M.black, .046, .006, .05, 0, -.05 - i * .025, .05 + i * .006, -.22);
+    B(g, M.furn, .012, .008, .055, 0, -.042, -.005); B(g, M.furn, .012, .03, .008, 0, -.03, -.03);
+    B(g, M.black, .006, .022, .006, 0, -.03, .0);
+    B(g, M.black, .01, .012, .012, 0, .063, -L + .08); B(g, M.black, .03, .012, .01, 0, .063, .065);
+    Cz(g, M.black, .009, .012, 0, .032, -L + .066, 10);
+    if (o.exposed) Cz(g, M.metal, .012, .05, 0, .018, -L + .05, 10);
+    B(g, M.black, .046, .012, .06, 0, -.155, .073, -.22);
+    g.userData.tip = new THREE.Vector3(0, .032, -L + .055); g.userData.hands = { r: [0, -.095, .07], l: [-.025, -.11, .06], pistol: true };
+    return g;
+  },
+  beretta(M) { const g = GUN.glock({ ...M, body: M.body === GM.polymer ? GM.metal : M.body }, { len: .23, exposed: true }); return g; },
+  fiveseven(M) { return GUN.glock(M, { len: .22 }); },
+  deagle(M) {
+    const g = new THREE.Group();
+    B(g, M.body, .056, .066, .27, 0, .036, -.07); B(g, M.body, .02, .012, .25, 0, .074, -.075);
+    for (let i = 0; i < 3; i++) B(g, M.black, .058, .01, .03, 0, .012, -.17 + i * .045, 0, 0, .3);
+    for (let i = 0; i < 6; i++) B(g, M.black, .058, .048, .004, 0, .036, .04 - i * .008);
+    B(g, M.furn, .05, .032, .2, 0, -.01, -.06);
+    B(g, M.furn, .052, .145, .066, 0, -.09, .045, -.2);
+    B(g, M.black, .014, .03, .06, 0, -.035, -.005);
+    B(g, M.black, .012, .016, .012, 0, .088, -.19); B(g, M.black, .034, .014, .012, 0, .088, .055);
+    Cz(g, M.black, .011, .01, 0, .036, -.205, 10);
+    g.userData.tip = new THREE.Vector3(0, .036, -.21); g.userData.hands = { r: [0, -.1, .06], l: [-.028, -.115, .055], pistol: true };
+    return g;
+  },
+  uzi(M) {
+    const g = new THREE.Group();
+    B(g, M.body, .06, .075, .26, 0, 0, -.05); B(g, M.black, .062, .012, .2, 0, .043, -.05);
+    B(g, M.furn, .05, .16, .055, 0, -.11, .02);
+    B(g, M.metal, .04, .08, .045, 0, -.22, .02);
+    Cz(g, M.black, .012, .06, 0, -.004, -.2, 10);
+    B(g, M.black, .012, .02, .012, 0, .055, -.16); B(g, M.black, .012, .02, .012, 0, .055, .055);
+    B(g, M.metal, .006, .02, .22, .028, .03, .15); B(g, M.metal, .006, .02, .22, -.028, .03, .15); B(g, M.metal, .062, .04, .01, 0, .03, .26);
+    B(g, M.furn, .05, .04, .06, 0, -.055, -.12);
+    g.userData.tip = new THREE.Vector3(0, -.004, -.235); g.userData.hands = { r: [0, -.1, .035], l: [0, -.08, -.12] };
+    return g;
+  },
+  mp5(M) {
+    const g = new THREE.Group();
+    Cz(g, M.body, .036, .3, 0, 0, -.02, 14); B(g, M.body, .05, .03, .26, 0, -.03, -.01);
+    Cz(g, M.furn, .038, .14, 0, -.012, -.22, 12, .03);
+    Cz(g, M.black, .012, .07, 0, 0, -.32, 10); Cz(g, M.black, .016, .025, 0, 0, -.36, 10);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.022, .005, 6, 14), M.black); ring.position.set(0, .05, -.29); g.add(ring);
+    B(g, M.black, .006, .04, .01, 0, .03, -.29);
+    B(g, M.black, .03, .03, .02, 0, .045, .1);
+    curvedMag(g, M.black, 0, -.075, -.075, 4, .028, .045, .05, .2);
+    B(g, M.furn, .045, .12, .055, 0, -.09, .08, -.22);
+    B(g, M.furn, .04, .06, .14, 0, -.01, .18);
+    B(g, M.metal, .006, .016, .2, .022, -.005, .2); B(g, M.metal, .006, .016, .2, -.022, -.005, .2); B(g, M.metal, .05, .05, .014, 0, -.01, .3);
+    g.userData.tip = new THREE.Vector3(0, 0, -.37); g.userData.hands = { r: [0, -.08, .09], l: [0, -.05, -.22] };
+    return g;
+  },
+  aksu(M) {
+    const g = GUN.ak(M, { short: true });
+    return g;
+  },
+  p90(M) {
+    const g = new THREE.Group();
+    B(g, M.body, .07, .09, .5, 0, -.01, .02); B(g, M.body, .07, .05, .14, 0, -.075, .2);
+    B(g, M.furn, .075, .1, .14, 0, -.07, -.12, .25);
+    const hole = new THREE.Mesh(new THREE.TorusGeometry(.03, .012, 6, 14), M.black); hole.rotation.y = Math.PI / 2; hole.position.set(0, -.08, -.05); g.add(hole);
+    B(g, GM.clear, .05, .03, .36, 0, .05, .02);
+    for (let i = 0; i < 10; i++) Cz(g, GM.brass, .006, .02, 0, .05, -.14 + i * .034, 6);
+    B(g, M.black, .03, .04, .1, 0, .085, .03); Cz(g, GM.glass, .012, .005, 0, .09, -.02, 10);
+    Cz(g, M.black, .013, .05, 0, -.005, -.26, 10);
+    g.userData.tip = new THREE.Vector3(0, -.005, -.29); g.userData.hands = { r: [0, -.1, -.03], l: [0, -.08, -.16] };
+    return g;
+  },
+  pump(M) {
+    const g = new THREE.Group();
+    B(g, M.metal, .06, .08, .24, 0, 0, .02);
+    Cz(g, M.metal, .019, .52, 0, .02, -.36, 12); Cz(g, M.metal, .017, .42, 0, -.022, -.31, 12);
+    B(g, M.black, .006, .012, .01, 0, .043, -.6);
+    const pump = new THREE.Group(); pump.position.set(0, -.024, -.28); g.add(pump);
+    Cz(pump, M.furn, .03, .17, 0, 0, 0, 12); for (let i = 0; i < 7; i++) Cz(pump, M.black, .031, .006, 0, 0, -.07 + i * .022, 12);
+    B(g, M.furn, .044, .1, .055, 0, -.075, .14, -.35);
+    B(g, M.furn, .05, .09, .26, 0, -.04, .27, .12); B(g, GM.rubber, .052, .11, .02, 0, -.06, .4, .12);
+    B(g, M.black, .012, .03, .05, 0, -.05, .07);
+    g.userData.tip = new THREE.Vector3(0, .02, -.62); g.userData.hands = { r: [0, -.08, .14], l: [0, -.05, -.28] }; g.userData.pump = pump;
+    return g;
+  },
+  saiga(M) { return GUN.ak(M, { saiga: true }); },
+  ak(M, o = {}) {
+    const g = new THREE.Group(), sh = o.short, sa = o.saiga;
+    B(g, M.metal, .056, .07, .36, 0, 0, .0);                                   // ствольная коробка
+    Cz(g, M.metal, .028, .3, 0, .03, .0, 12).scale.set(1, 1, .7);              // крышка
+    B(g, M.metal, .058, .004, .3, 0, .008, .0);
+    B(g, M.black, .01, .03, .04, .032, .0, -.05);                               // рукоять затвора
+    Cz(g, M.metal, .012, .005 + (sh ? .2 : .44), 0, .012, sh ? -.29 : -.4, 10);  // ствол
+    Cz(g, M.metal, .013, sh ? .09 : .26, 0, .045, sh ? -.22 : -.3, 10);          // газовая трубка
+    B(g, M.furn, .052, .045, sh ? .14 : .22, 0, -.008, sh ? -.25 : -.3);            // цевьё
+    B(g, M.furn, .044, .03, sh ? .12 : .18, 0, .045, sh ? -.24 : -.29);
+    if (sh) { Cz(g, M.metal, .02, .08, 0, .012, -.42, 12, .03); }
+    else { B(g, M.metal, .008, .04, .01, 0, .045, -.55); Cz(g, M.metal, .017, .06, 0, .012, -.62, 10); for (let i = 0; i < 2; i++) B(g, M.black, .02, .006, .012, 0, .02, -.6 - i * .02); }
+    B(g, M.black, .01, .018, .02, 0, .05, -.1);                                 // прицел
+    if (sa) B(g, M.black, .04, .14, .09, 0, -.1, -.1);                          // коробчатый магазин
+    else curvedMag(g, M.body === GM.metal ? std(0x8a4a24, .6, .05) : M.body, 0, -.075, -.08, 5, .036, .05, .075, .14);
+    B(g, M.furn, .044, .12, .055, 0, -.085, .12, -.25);                         // пистолетная рукоять
+    B(g, M.black, .012, .03, .06, 0, -.05, .06);
+    if (sh) { B(g, M.metal, .006, .018, .26, .03, .0, .3); B(g, M.metal, .006, .018, .26, -.03, .0, .3); B(g, M.metal, .066, .07, .012, 0, -.02, .43); }
+    else { const s = B(g, M.furn, .05, .085, .3, 0, -.035, .33, .12); s.scale.set(1, 1, 1); B(g, GM.rubber, .052, .1, .015, 0, -.055, .48, .12); }
+    g.userData.tip = new THREE.Vector3(0, .012, sh ? -.47 : -.65); g.userData.hands = { r: [0, -.09, .12], l: [0, -.04, sh ? -.24 : -.3] };
+    return g;
+  },
+  m4(M, o = {}) {
+    const g = new THREE.Group(), long = o.long || 1;
+    B(g, M.body, .055, .062, .3, 0, .01, .0);                                       // верхний ресивер
+    B(g, M.body, .05, .05, .22, 0, -.035, .03);                                      // нижний
+    rail(g, M.black, .3, 0, .045, .0);
+    B(g, M.body, .06, .06, .26 * long, 0, .012, -.28 * long);                         // цевьё с рельсами
+    for (let i = 0; i < 6; i++) B(g, M.black, .062, .012, .02, 0, .012, -.18 * long - i * .035 * long);
+    rail(g, M.black, .25 * long, 0, .048, -.28 * long);
+    Cz(g, M.metal, .011, .14, 0, .012, -.46 * long, 10); Cz(g, M.black, .016, .05, 0, .012, -.55 * long - .02, 8);
+    B(g, M.black, .006, .04, .012, 0, .07, -.38 * long);                               // мушка
+    // коллиматор
+    B(g, M.black, .035, .012, .06, 0, .058, .0); B(g, M.black, .006, .045, .055, .016, .085, .0); B(g, M.black, .006, .045, .055, -.016, .085, .0); B(g, M.black, .038, .008, .055, 0, .108, .0);
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(.0035, 6, 6), GM.red); dot.position.set(0, .085, -.02); g.add(dot);
+    B(g, M.black, .034, .13, .07, 0, -.11, -.08, .1);                                 // магазин
+    B(g, M.furn, .042, .11, .052, 0, -.09, .1, -.3);
+    B(g, M.black, .01, .03, .055, 0, -.068, .04);
+    Cz(g, M.black, .018, .2, 0, .0, .24, 10);                                         // буферная трубка
+    B(g, M.furn, .045, .09, .14, 0, -.02, .3); B(g, GM.rubber, .047, .1, .015, 0, -.02, .38);
+    g.userData.tip = new THREE.Vector3(0, .012, -.57 * long - .02); g.userData.hands = { r: [0, -.085, .1], l: [0, -.03, -.3 * long] };
+    return g;
+  },
+  scar(M) {
+    const g = GUN.m4(M, { long: 1.08 });
+    B(g, M.body, .064, .05, .2, 0, .02, -.24);   // угловатое цевьё
+    return g;
+  },
+  g36(M) {
+    const g = new THREE.Group();
+    B(g, M.body, .058, .085, .38, 0, -.005, -.02);
+    B(g, M.body, .05, .06, .2, 0, -.005, -.3);
+    for (let i = 0; i < 5; i++) B(g, M.black, .06, .025, .012, 0, -.02, -.24 - i * .025);
+    Cz(g, M.metal, .011, .14, 0, .0, -.45, 10); Cz(g, M.black, .016, .04, 0, .0, -.53, 8);
+    B(g, M.body, .03, .04, .26, 0, .07, -.05); B(g, M.body, .03, .03, .03, 0, .05, -.16); B(g, M.body, .03, .03, .03, 0, .05, .07);   // ручка с прицелом
+    Cz(g, M.black, .016, .08, 0, .1, -.05, 12); Cz(g, GM.glass, .015, .004, 0, .1, -.092, 12);
+    B(g, GM.clear, .034, .13, .07, 0, -.11, -.09, .14);
+    B(g, M.furn, .042, .11, .052, 0, -.1, .1, -.3);
+    B(g, M.body, .02, .07, .22, 0, -.0, .28); B(g, M.body, .045, .1, .02, 0, -.02, .39); B(g, M.body, .045, .015, .22, 0, -.06, .28);
+    g.userData.tip = new THREE.Vector3(0, .0, -.55); g.userData.hands = { r: [0, -.09, .1], l: [0, -.05, -.3] };
+    return g;
+  },
+  svd(M) {
+    const g = new THREE.Group();
+    B(g, M.metal, .052, .065, .3, 0, 0, .02);
+    Cz(g, M.metal, .011, .5, 0, .012, -.47, 10); Cz(g, M.black, .016, .07, 0, .012, -.74, 8);
+    B(g, M.furn, .05, .05, .22, 0, .005, -.24); B(g, M.black, .008, .035, .01, 0, .045, -.68);
+    B(g, M.black, .034, .1, .07, 0, -.08, -.05);
+    scope(g, M, .2, .02, 0, .08, -.02);
+    B(g, M.furn, .045, .02, .3, 0, .02, .3, .02); B(g, M.furn, .045, .02, .28, 0, -.09, .3, -.18);   // рамный приклад
+    B(g, M.furn, .045, .14, .03, 0, -.06, .44); B(g, M.furn, .045, .11, .03, 0, -.04, .17, -.4);
+    B(g, M.furn, .04, .03, .12, 0, .04, .28);
+    g.userData.tip = new THREE.Vector3(0, .012, -.78); g.userData.hands = { r: [0, -.07, .16], l: [0, -.025, -.24] };
+    return g;
+  },
+  sv98(M) {
+    const g = new THREE.Group();
+    B(g, M.metal, .05, .06, .26, 0, .0, .0);
+    Cz(g, M.metal, .016, .5, 0, .01, -.38, 12, .012); Cz(g, M.black, .025, .16, 0, .01, -.68, 12);   // ствол + глушитель
+    B(g, M.furn, .06, .07, .44, 0, -.03, -.12);                                                   // ложе
+    Cx(g, M.metal, .006, .05, .03, .02, .08); const knob = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 8), M.black); knob.position.set(.055, .02, .08); g.add(knob);
+    scope(g, M, .26, .024, 0, .08, -.02);
+    B(g, M.black, .03, .06, .06, 0, -.08, -.03);
+    B(g, M.furn, .044, .1, .05, 0, -.09, .16, -.35);
+    B(g, M.furn, .055, .09, .26, 0, -.035, .33); B(g, M.furn, .05, .03, .14, 0, .03, .3); B(g, GM.rubber, .057, .11, .02, 0, -.04, .47);
+    B(g, M.black, .01, .012, .14, .02, -.065, -.32); B(g, M.black, .01, .012, .14, -.02, -.065, -.32);   // сложенные сошки
+    g.userData.tip = new THREE.Vector3(0, .01, -.77); g.userData.hands = { r: [0, -.08, .15], l: [0, -.04, -.2] };
+    return g;
+  },
+  pkm(M) {
+    const g = new THREE.Group();
+    B(g, M.metal, .066, .085, .38, 0, 0, .0); B(g, M.metal, .07, .02, .2, 0, .05, -.02);
+    Cz(g, M.metal, .016, .52, 0, .012, -.44, 12); Cz(g, M.black, .022, .08, 0, .012, -.72, 8);
+    for (let i = 0; i < 5; i++) Cz(g, M.black, .019, .008, 0, .012, -.3 - i * .05, 12);
+    Cz(g, M.metal, .012, .3, 0, -.02, -.34, 10);
+    B(g, M.black, .01, .05, .01, 0, .05, -.64);
+    B(g, M.metal, .016, .05, .1, 0, .09, -.12); B(g, M.furn, .02, .02, .12, 0, .12, -.12);            // ручка
+    B(g, std(0x3d4a2c, .8, .2), .11, .13, .1, -.02, -.12, -.06);                                         // короб с лентой
+    for (let i = 0; i < 6; i++) B(g, GM.brass, .012, .012, .03, .04 + i * .012, -.03 - i * .01, -.06);
+    B(g, M.furn, .044, .12, .055, 0, -.09, .12, -.25);
+    B(g, M.furn, .025, .1, .3, 0, -.03, .32); B(g, M.furn, .045, .14, .03, 0, -.05, .47);
+    B(g, M.metal, .01, .14, .012, .03, -.08, -.6, .3); B(g, M.metal, .01, .14, .012, -.03, -.08, -.6, -.3);   // сошки
+    g.userData.tip = new THREE.Vector3(0, .012, -.76); g.userData.hands = { r: [0, -.09, .12], l: [0, .0, -.32] };
+    return g;
+  },
+};
+const DEFAULT_FURN = { ak: 'wood', saiga: 'polymer', aksu: 'wood', svd: 'wood', pump: 'wood', sv98: 'olive', pkm: 'wood', g36: 'polymer', glock: 'polymer', fiveseven: 'polymer', deagle: 'polymer', beretta: 'black' };
+const DEFAULT_BODY = { glock: 'polymer', fiveseven: 'tan', deagle: 'metal', beretta: 'metal', g36: 'polymer', p90: 'polymer', scar: 'tan', m4: 'black' };
+export function buildGun(model, skin) {
+  const sm = skinMat(skin), f = GUN[model] || GUN.glock;
+  const M = { body: sm || GM[DEFAULT_BODY[model] || 'metal'], furn: sm || GM[DEFAULT_FURN[model] || 'polymer'], metal: GM.metal, black: GM.black };
+  const g = f(M); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+// ---------- Ножи ----------
+function bladeMesh(pts, holes, mat, thick = .006) {
+  const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); }
+  if (holes) for (const [x, y, r] of holes) { const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); s.holes.push(h); }
+  const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 1, curveSegments: 10 });
+  geo.translate(0, 0, -thick / 2);
+  const m = new THREE.Mesh(geo, mat); m.rotation.y = Math.PI / 2; return m;   // ось x формы → -z мира
+}
+const KNIFE = {
+  tactical(M) { return { blade: [[0, .012], [.2, .016], [.25, .0], [.21, -.018], [0, -.016]], handle: [.11, .028, M.grip], guard: true }; },
+  bayonet(M) { return { blade: [[0, .014], [.16, .016], [.2, .028], [.28, .0], [.22, -.02], [0, -.018]], handle: [.12, .03, M.grip], guard: true, fuller: true }; },
+  cleaver(M) { return { blade: [[0, .03], [.2, .035], [.23, .0], [.23, -.04], [0, -.03]], handle: [.11, .03, M.wood] }; },
+  machete(M) { return { blade: [[0, .014], [.32, .022], [.4, .03, .42, .0], [.38, -.025], [0, -.018]], handle: [.12, .03, M.grip] }; },
+  kukri(M) { return { blade: [[0, .012], [.12, .02, .22, .0], [.3, -.03], [.3, -.07, .2, -.05], [.1, -.035, 0, -.02]], handle: [.11, .03, M.wood], guard: true }; },
+  dagger(M) { return { blade: [[0, .018], [.24, .006], [.27, .0], [.24, -.006], [0, -.018]], handle: [.11, .026, M.grip], guard: true, fuller: true }; },
+  butterfly(M) { return { blade: [[0, .012], [.17, .014], [.22, .0], [.18, -.016], [0, -.014]], handle: [.13, .026, M.metal], split: true }; },
+  karambit(M) { return { blade: [[0, .015], [.08, .03, .16, .0], [.2, -.05], [.12, -.03, .04, -.012], [0, -.012]], handle: [.1, .028, M.grip], ring: true, curved: true }; },
+};
+export function buildKnife(id, skin) {
+  const sm = skinMat(skin), g = new THREE.Group(), M = { grip: GM.polymer, wood: GM.wood2, metal: GM.steel };
+  const k = (KNIFE[id] || KNIFE.tactical)(M), bladeM = sm || GM.steel;
+  const [hl, hw, hm] = k.handle;
+  // рукоять (вдоль z, сзади), клинок от z = 0 вперёд
+  if (k.split) { B(g, hm, .012, hw, hl, .008, 0, hl / 2); B(g, hm, .012, hw, hl, -.008, 0, hl / 2); for (let i = 0; i < 4; i++) Cx(g, GM.black, .006, .03, 0, 0, .02 + i * .03, 6); }
+  else { const h = B(g, hm, .026, hw, hl, 0, 0, hl / 2); for (let i = 0; i < 5; i++) B(g, GM.black, .028, hw + .002, .006, 0, 0, .015 + i * .022); if (k.curved) h.rotation.x = .35; }
+  if (k.guard) B(g, GM.metal, .03, hw * 1.9, .01, 0, 0, -.003);
+  if (k.ring) { const r = new THREE.Mesh(new THREE.TorusGeometry(.02, .006, 6, 14), GM.metal); r.rotation.y = Math.PI / 2; r.position.set(0, .03, hl + .01); g.add(r); }
+  const b = bladeMesh(k.blade, null, bladeM); b.position.z = -.002; g.add(b);
+  if (k.fuller) { const f = B(g, GM.black, .008, .004, .12, 0, .002, -.07); f.material = GM.metal; }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.tip = new THREE.Vector3(0, 0, -.2); g.userData.hands = { r: [0, 0, hl * .5], l: null, knife: true };
+  return g;
+}
+
+// ---------- Гранаты ----------
+export function buildNade(type) {
+  const g = new THREE.Group();
+  if (type === 'he') {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.04, 14, 10), std(0x48552f, .7, .1)); b.scale.set(1, 1.2, 1); g.add(b);
+    for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.04, .003, 4, 16), std(0x36401f, .8, .1)); r.rotation.x = Math.PI / 2; r.position.y = -.03 + i * .02; r.scale.setScalar(Math.cos((-.03 + i * .02) / .048)); g.add(r); }
+  } else {
+    Cy(g, type === 'flash' ? std(0x6c7378, .5, .5) : std(0x3c4744, .7, .2), .032, .11, 0, 0, 0, 14);
+    Cy(g, type === 'flash' ? std(0xe0c030, .6, .1) : std(0xd8dde0, .6, .1), .0325, .02, 0, .02, 0, 14);
+    if (type === 'flash') for (let i = 0; i < 6; i++) { const h = Cy(g, GM.black, .006, .004, Math.cos(i) * .03, -.02, Math.sin(i) * .03, 6); h.rotation.z = Math.PI / 2; }
+  }
+  Cy(g, GM.metal, .014, .03, 0, .065, 0, 10);
+  B(g, GM.steel, .012, .09, .008, .02, .03, 0, 0, 0, -.12);   // скоба
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.012, .002, 5, 12), GM.steel); ring.position.set(-.02, .075, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.userData.tip = new THREE.Vector3(0, 0, -.05); g.userData.hands = { r: [0, -.02, .01], l: [-.06, -.05, .05], nade: true };
+  return g;
+}
+
+// ---------- Руки от первого лица ----------
+function limb(parent, a, b, w, m, h = w) {
+  const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), d = Bv.clone().sub(A), L = d.length();
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, L), m); o.position.copy(A).addScaledVector(d, .5);
+  o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); parent.add(o); return o;
+}
+export const TEAM_LOOK = [
+  { sleeve: std(0x6b5d3f, .9, 0), glove: std(0x3b2c1f, .85, 0), cuff: std(0x4f4430, .9, 0) },   // террористы: куртка хаки
+  { sleeve: std(0x3a4656, .9, 0), glove: std(0x1c1c1c, .8, 0), cuff: std(0x4a5140, .9, 0) },   // спецназ: тёмная форма
+];
+export function addArms(g, team) {
+  const h = g.userData.hands || {}, L = TEAM_LOOK[team] || TEAM_LOOK[1];
+  const hand = (p, side) => {
+    const [x, y, z] = p, sx = side;
+    B(g, L.glove, .05, .055, .07, x + .002 * sx, y, z);                           // кисть
+    B(g, L.glove, .052, .02, .05, x, y + .03, z - .03);                            // пальцы
+    const wrist = [x + .03 * sx, y - .05, z + .06], elbow = [x + .14 * sx, y - .22, z + .42];
+    limb(g, [x + .01 * sx, y - .02, z + .03], wrist, .05, L.cuff);
+    limb(g, wrist, elbow, .075, L.sleeve, .085);
+    limb(g, elbow, [x + .26 * sx, y - .4, z + .9], .09, L.sleeve, .1);
+  };
+  if (h.r) hand(h.r, 1);
+  if (h.l) hand(h.l, -1);
+  return g;
+}
+
+// ---------- Бойцы (вид со стороны) ----------
+const charMat = new Map();
+const cm = (c, r = .85) => { if (!charMat.has(c + ':' + r)) charMat.set(c + ':' + r, new THREE.MeshLambertMaterial({ color: c })); return charMat.get(c + ':' + r); };
+let shemaghTex = null, spetsTex = null;
+function shemagh() {
+  if (!shemaghTex) shemaghTex = canvasTex((g, w, h) => { g.fillStyle = '#e8e2d4'; g.fillRect(0, 0, w, h); g.fillStyle = '#9b1e1e'; for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 16) if ((x + y) / 16 % 2 === 0) g.fillRect(x + 3, y + 3, 10, 10); g.strokeStyle = 'rgba(80,20,20,.5)'; for (let i = 0; i < w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); } }, 128, 128);
+  return new THREE.MeshLambertMaterial({ map: shemaghTex });
+}
+function spetsPatch() {
+  if (!spetsTex) spetsTex = canvasTex((g, w, h) => { g.fillStyle = '#1b1f26'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8e8e8'; g.font = 'bold 44px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('СПЕЦНАЗ', w / 2, h / 2 + 2); }, 256, 64);
+  return new THREE.MeshLambertMaterial({ map: spetsTex });
+}
+function cbox(w, h, d, m, x, y, z, parent, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; parent.add(b); return b; }
+function ccyl(r, h, m, x, y, z, parent, seg = 10, r2 = r) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; }
+// variant — число, по которому выбирается внешность (у каждого бойца своя)
+export function makeChar(team, variant = 0) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const T = team === 1, v = Math.abs(variant | 0);
+  const skin = cm([0xd9a77e, 0xc48a5f, 0x9b6a46, 0xe2b894][v % 4]);
+  // Цвета
+  const pantsC = T ? 0x34404f : [0x3a4a66, 0x5a5a3c, 0x2a2a2a, 0x6e6450][v % 4];
+  const topC = T ? 0x3c4858 : [0x5b5b3a, 0x8a7650, 0x4a3426, 0x55565c][(v >> 1) % 4];
+  const vestC = T ? 0x4a5140 : 0x3b2f22, bootC = T ? 0x161616 : [0x3a2a1c, 0xcfc8b8, 0x222222][v % 3];
+  const pants = cm(pantsC), top = cm(topC), vest = cm(vestC), boot = cm(bootC), dark = cm(0x1a1a1a), pad = cm(T ? 0x23262a : 0x2a2a2a), pouch = cm(T ? 0x5a6249 : 0x4a3b28);
+  // Ноги
+  const legs = [-.12, .12].map((x, i) => {
+    const g = new THREE.Group(); g.position.set(x, .82, 0);
+    cbox(.18, .44, .22, pants, 0, -.22, 0, g); cbox(.165, .4, .2, pants, 0, -.6, 0, g);
+    cbox(.19, .12, .06, pad, 0, -.45, -.11, g);                                   // наколенник
+    cbox(.19, .14, .3, boot, 0, -.76, -.04, g); cbox(.2, .03, .31, dark, 0, -.825, -.04, g);
+    if (T && i === 1) { cbox(.07, .16, .12, dark, .11, -.25, 0, g); cbox(.04, .06, .06, dark, .12, -.16, -.03, g); }   // кобура на бедре
+    if (!T && i === 0) cbox(.06, .12, .14, pouch, -.1, -.28, .02, g);                                                    // карман
+    body.add(g); return g;
+  });
+  const torso = new THREE.Group(); torso.position.y = .82; body.add(torso);
+  cbox(.46, .2, .28, pants, 0, .05, 0, torso);                                     // таз
+  cbox(.48, .05, .3, dark, 0, .14, 0, torso);                                      // ремень
+  cbox(.07, .07, .04, cm(0x8a8a8a), 0, .14, -.155, torso);                         // пряжка
+  cbox(.46, .5, .27, top, 0, .4, 0, torso);                                        // корпус
+  if (T) {
+    // Бронежилет-плитник с подсумками
+    cbox(.42, .42, .07, vest, 0, .42, -.16, torso); cbox(.42, .42, .07, vest, 0, .42, .16, torso);
+    cbox(.07, .3, .3, vest, .23, .37, 0, torso); cbox(.07, .3, .3, vest, -.23, .37, 0, torso);
+    cbox(.08, .06, .3, vest, .15, .66, 0, torso); cbox(.08, .06, .3, vest, -.15, .66, 0, torso);
+    for (let i = 0; i < 3; i++) { cbox(.1, .14, .05, pouch, -.13 + i * .13, .3, -.215, torso); cbox(.1, .03, .055, dark, -.13 + i * .13, .37, -.215, torso); }
+    cbox(.12, .08, .05, pouch, .12, .53, -.21, torso); cbox(.09, .1, .05, pouch, -.12, .53, -.21, torso);
+    cbox(.36, .09, .01, spetsPatch(), 0, .5, .2, torso);                           // надпись на спине
+    cbox(.14, .2, .08, pouch, .12, .36, .23, torso); ccyl(.006, .4, dark, .16, .62, .24, torso, 5);   // рация с антенной
+  } else {
+    // Разгрузка с подсумками под магазины
+    cbox(.4, .2, .06, vest, 0, .32, -.16, torso);
+    for (let i = 0; i < 3; i++) { cbox(.1, .17, .06, pouch, -.12 + i * .12, .32, -.2, torso); cbox(.1, .03, .065, vest, -.12 + i * .12, .41, -.2, torso); }
+    cbox(.06, .06, .3, vest, .14, .58, -.02, torso, .35); cbox(.06, .06, .3, vest, -.14, .58, -.02, torso, .35);
+    cbox(.46, .08, .28, top, 0, .63, 0, torso);
+    if (v % 3 === 0) cbox(.3, .32, .14, cm(0x3c3a2e), 0, .42, .2, torso);        // рюкзак
+  }
+  // Голова
+  const head = new THREE.Group(); head.position.y = .82; torso.add(head);
+  ccyl(.075, .12, T ? dark : skin, 0, -.1, 0, head, 8);
+  if (T) {
+    cbox(.25, .27, .26, cm(0x26292e), 0, 0, 0, head);                              // балаклава
+    cbox(.2, .05, .02, skin, 0, .035, -.132, head);                                // кожа вокруг глаз
+    if (v % 2 === 0) {
+      cbox(.22, .06, .04, cm(0x0c0c0c), 0, .035, -.145, head);                     // очки
+      const lens = cbox(.08, .04, .01, cm(0x2a4a6a), .05, .035, -.166, head); cbox(.08, .04, .01, lens.material, -.05, .035, -.166, head);
+    } else {
+      // противогаз / респиратор
+      cbox(.16, .1, .05, cm(0x2b2b2b), 0, -.06, -.14, head); ccyl(.04, .05, cm(0x3a3a3a), .07, -.07, -.18, head, 10).rotation.x = Math.PI / 2; ccyl(.04, .05, cm(0x3a3a3a), -.07, -.07, -.18, head, 10).rotation.x = Math.PI / 2;
+    }
+    // Шлем
+    const helmM = cm(v % 3 === 2 ? 0x5a5e44 : 0x3a4048);
+    const hel = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), helmM); hel.scale.set(1, .85, 1.08); hel.position.y = .07; hel.castShadow = true; head.add(hel);
+    cbox(.04, .03, .16, dark, .16, .06, 0, head); cbox(.04, .03, .16, dark, -.16, .06, 0, head);   // рельсы
+    cbox(.08, .05, .03, dark, 0, .12, -.17, head);                                                // крепление ПНВ
+    ccyl(.045, .06, cm(0x303030), .13, -.01, 0, head, 10).rotation.z = Math.PI / 2; ccyl(.045, .06, cm(0x303030), -.13, -.01, 0, head, 10).rotation.z = Math.PI / 2;   // наушники
+  } else {
+    cbox(.24, .26, .25, skin, 0, 0, 0, head);
+    const look = v % 3;
+    if (look === 0) {   // балаклава с прорезью
+      cbox(.255, .27, .26, dark, 0, .005, 0, head); cbox(.2, .05, .02, skin, 0, .03, -.132, head);
+      cbox(.04, .015, .01, cm(0xffffff), .05, .03, -.143, head); cbox(.04, .015, .01, cm(0xffffff), -.05, .03, -.143, head);
+    } else if (look === 1) {   // арафатка
+      const sh = shemagh();
+      cbox(.27, .2, .27, sh, 0, .06, 0, head); cbox(.26, .12, .27, sh, 0, -.08, -.005, head); cbox(.24, .04, .02, skin, 0, .02, -.135, head);
+      cbox(.2, .16, .06, sh, 0, -.12, .12, head, .3);
+      cbox(.09, .035, .01, cm(0x111111), .05, .022, -.142, head); cbox(.09, .035, .01, cm(0x111111), -.05, .022, -.142, head);
+    } else {   // шапка + бандана
+      cbox(.255, .1, .26, cm(0x2a2a2a), 0, .12, 0, head); cbox(.26, .03, .27, cm(0x3a3a3a), 0, .07, 0, head);
+      cbox(.25, .12, .26, cm([0x7a1a1a, 0x1a2a4a, 0x2a4a2a][v % 3]), 0, -.08, -.005, head);
+      cbox(.2, .04, .02, cm(0x111111), 0, .025, -.135, head);
+    }
+  }
+  // Руки (группа поворачивается вверх-вниз вместе с прицелом)
+  const arms = new THREE.Group(); arms.position.set(0, .55, 0); torso.add(arms);
+  const hold = new THREE.Group(); arms.add(hold);
+  root.userData = { body, legs, torso, arms, head, hold, phase: 0, team, fall: 0, sleeve: top, glove: T ? cm(0x141414) : skin, holdKey: '' };
+  const marker = new THREE.Mesh(new THREE.ConeGeometry(.12, .22, 4), new THREE.MeshBasicMaterial({ color: T ? 0x2f6fd2 : 0xd2602f, fog: false }));
+  marker.rotation.x = Math.PI; marker.position.y = 2.25; root.add(marker); root.userData.marker = marker;
+  return root;
+}
+// Оружие в руках бойца (вид со стороны): item — готовая модель из buildGun/buildKnife/buildNade
+export function setHeld(ch, item) {
+  const u = ch.userData, hold = u.hold;
+  for (const o of [...hold.children]) { hold.remove(o); o.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); }); }
+  const S = item.userData.hands && (item.userData.hands.knife || item.userData.hands.nade) ? 1 : 1.12;
+  const g = new THREE.Group(); g.add(item); item.scale.setScalar(S);
+  const h = item.userData.hands || {}, off = h.knife ? [.2, -.28, -.28] : h.nade ? [.2, -.2, -.25] : h.pistol ? [.04, -.02, -.42] : [.1, -.08, -.2];
+  g.position.set(...off); hold.add(g);
+  // руки от плеч к хватам
+  const toArm = p => [p[0] * S + off[0], p[1] * S + off[1], p[2] * S + off[2]];
+  const R = h.r ? toArm(h.r) : [.2, -.35, -.1], Lh = h.l ? toArm(h.l) : [-.2, -.4, -.05];
+  for (const [sh, hand] of [[[.25, 0, 0], R], [[-.25, 0, 0], Lh]]) {
+    const el = [(sh[0] + hand[0]) / 2 + Math.sign(sh[0]) * .05, (sh[1] + hand[1]) / 2 - .12, (sh[2] + hand[2]) / 2 + .02];
+    limb(hold, sh, el, .12, u.sleeve, .13); limb(hold, el, hand, .1, u.sleeve, .11);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(.09, .1, .1), u.glove); gl.position.set(...hand); hold.add(gl);
+  }
+  hold.traverse(o => { if (o.isMesh) o.castShadow = true; });
+}
+export { GUN };

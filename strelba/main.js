@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
-import { WEAPONS, ARMOR_PRICE, BUY_LIST, BUY_GROUPS } from './weapons.js';
-import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS } from './sim.js';
+import { WEAPONS, ARMOR_PRICE, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE } from './weapons.js';
+import * as MDL from './models.js';
+import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS, stepNade, SMOKE_TIME } from './sim.js';
 import { HostNet, ClientNet, randomCode } from './net.js';
 import * as SND from './audio.js';
 
@@ -16,7 +17,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('rubezh-' + k);
 let role = null;          // 'solo' | 'host' | 'client'
 let game = null, net = null, myId = 'me';
 const S = { ph: 'lobby', tm: 0, rd: 0, sc: [0, 0], cap: [0, 0], win: -1, players: new Map(), fill: true, diff: 'normal' };
-const L = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
+const L = { nt: 'he', prevGun: 'primary', swing: 0, throwT: 0, shake: 0, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
 const keys = {}; let mouseDown = false, locked = false, paused = false, inGame = false;
 const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80) };
 
@@ -28,6 +29,15 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('view').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
+// Отражения для металла оружия (простое «небо» вокруг)
+function makeEnv(r) {
+  const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec3 p;void main(){vec3 n=normalize(p);float h=n.y;vec3 c=mix(vec3(.28,.24,.2),vec3(1.,.96,.88),smoothstep(-.25,.5,h));c+=vec3(1.2)*smoothstep(.93,.99,dot(n,normalize(vec3(.5,.7,.3))));gl_FragColor=vec4(c,1.);}' })));
+  const t = pm.fromScene(es, .03).texture; pm.dispose(); return t;
+}
+scene.environment = makeEnv(renderer);
 scene.fog = new THREE.Fog(0xd9c7a8, 45, 140);
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, .03, 400);
 scene.add(camera);
@@ -324,55 +334,57 @@ const MAPS_KEY = () => curMapId;
 let curMapId = 'desert';
 function applyMap(id) { curMapId = setMap(id); buildMap(); }
 
-// Модели бойцов
-const TEAMC = [0xd2602f, 0x2f6fd2];
-const skinM = new THREE.MeshLambertMaterial({ color: 0xd9a77e }), darkM = new THREE.MeshLambertMaterial({ color: 0x2b2a28 }), gunM = new THREE.MeshLambertMaterial({ color: 0x1d1d1d });
-const pantsM = [new THREE.MeshLambertMaterial({ color: 0x5b4a36 }), new THREE.MeshLambertMaterial({ color: 0x2f3b4d })];
-const bodyM = TEAMC.map(c => new THREE.MeshLambertMaterial({ color: c }));
-const helmM = [new THREE.MeshLambertMaterial({ color: 0x7a5a30 }), new THREE.MeshLambertMaterial({ color: 0x223a5c })];
-function box(w, h, d, m, x, y, z, parent) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; }
-function makeChar(team) {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const legs = [-.12, .12].map(x => { const g = new THREE.Group(); g.position.set(x, .82, 0); box(.17, .82, .22, pantsM[team], 0, -.41, 0, g); box(.19, .12, .3, darkM, 0, -.78, -.04, g); body.add(g); return g; });
-  const torso = new THREE.Group(); torso.position.y = .82; body.add(torso);
-  box(.5, .62, .3, bodyM[team], 0, .32, 0, torso);
-  box(.42, .4, .14, darkM, 0, .35, .2, torso);
-  const head = new THREE.Group(); head.position.y = .82; torso.add(head);
-  box(.26, .27, .27, skinM, 0, 0, 0, head);
-  box(.31, .13, .31, helmM[team], 0, .15, 0, head);
-  box(.24, .06, .02, darkM, 0, .03, -.14, head);
-  const arms = new THREE.Group(); arms.position.set(0, .55, 0); torso.add(arms);
-  box(.13, .13, .5, bodyM[team], -.2, -.05, -.2, arms); box(.13, .13, .45, bodyM[team], .16, -.06, -.3, arms);
-  box(.07, .12, .7, gunM, .02, 0, -.55, arms);
-  const marker = new THREE.Mesh(new THREE.ConeGeometry(.12, .22, 4), new THREE.MeshBasicMaterial({ color: TEAMC[team], fog: false }));
-  marker.rotation.x = Math.PI; marker.position.y = 2.25; root.add(marker);
-  root.userData = { body, legs, torso, arms, head, marker, phase: 0, team, fall: 0 };
-  scene.add(root); return root;
+// ---------------- Косметика игрока: кредиты, ножи, скины ----------------
+const inv = Object.assign({ coins: 300, knives: ['tactical'], knife: 'tactical', owned: {}, eq: {} }, store.get('inv', {}));
+if (!KNIVES[inv.knife]) inv.knife = 'tactical';
+function saveInv() { store.set('inv', inv); }
+const myCos = () => ({ kn: inv.knife, eq: inv.eq });
+const mySkin = wk => inv.eq[wk] || 'none';
+let coinT = 0;
+function addCoins(n, why) {
+  inv.coins += n; saveInv();
+  const el = $('coinpop'); if (!el) return;
+  el.textContent = '+' + n + ' кр.' + (why ? ' · ' + why : ''); el.classList.remove('hidden'); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); coinT = 1.6;
 }
-const models = new Map();
 
-// Оружие в руках (вид от первого лица)
+// ---------------- Модели бойцов ----------------
+const models = new Map();
+const hashId = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
+function makeChar(team, variant) { const c = MDL.makeChar(team, variant); scene.add(c); return c; }
+const wkOf = p => p.cur === 'knife' ? 'knife' : p.cur === 'nade' ? (p.nt || 'he') : (p.cur === 'primary' && p.prim) ? p.prim : (p.sec || 'pistol');
+const skinOf = (p, wk) => p.eq ? (p.eq[wk] || 'none') : (p.sk || 'none');
+function buildItem(wk, skin, kn) {
+  if (wk === 'knife') return MDL.buildKnife(kn || 'tactical', skin);
+  if (WEAPONS[wk] && WEAPONS[wk].nade) return MDL.buildNade(wk);
+  return MDL.buildGun(MODEL_OF[wk] || 'glock', skin);
+}
+
+// ---------------- Оружие в руках (вид от первого лица) ----------------
 const vm = new THREE.Group(); camera.add(vm);
-const vmM = { dark: new THREE.MeshLambertMaterial({ color: 0x3a3c42, emissive: 0x15161a }), wood: new THREE.MeshLambertMaterial({ color: 0x7a4e2a }), accent: new THREE.MeshLambertMaterial({ color: 0x5b6b3a }), glove: new THREE.MeshLambertMaterial({ color: 0x3a3a34 }) };
-const VMS = {};
-function vbox(g, w, h, d, m, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; }
-{
-  let g = new THREE.Group(); vbox(g, .045, .07, .2, vmM.dark, 0, 0, 0); vbox(g, .04, .1, .05, vmM.dark, 0, -.07, .06); vbox(g, .06, .07, .08, vmM.glove, 0, -.1, .08); g.userData.tip = new THREE.Vector3(0, .01, -.11); VMS.pistol = g;
-  g = new THREE.Group(); vbox(g, .06, .08, .34, vmM.dark, 0, 0, 0); vbox(g, .03, .03, .14, vmM.dark, 0, .01, -.24); vbox(g, .035, .14, .05, vmM.dark, 0, -.1, -.02); vbox(g, .05, .06, .12, vmM.dark, 0, -.01, .22); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .12); g.userData.tip = new THREE.Vector3(0, .01, -.31); VMS.smg = g;
-  g = new THREE.Group(); vbox(g, .06, .09, .5, vmM.accent, 0, 0, 0); vbox(g, .03, .03, .22, vmM.dark, 0, .01, -.36); vbox(g, .045, .16, .06, vmM.dark, 0, -.11, -.06); vbox(g, .06, .1, .2, vmM.wood, 0, -.02, .32); vbox(g, .025, .04, .12, vmM.dark, 0, .07, 0); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .16); g.userData.tip = new THREE.Vector3(0, .01, -.47); VMS.rifle = g;
-  g = new THREE.Group(); vbox(g, .06, .08, .6, vmM.wood, 0, 0, 0); vbox(g, .03, .03, .36, vmM.dark, 0, .01, -.45); const sc = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .24, 10), vmM.dark); sc.rotation.x = Math.PI / 2; sc.position.set(0, .08, -.02); g.add(sc); vbox(g, .06, .07, .08, vmM.glove, 0, -.08, .14); g.userData.tip = new THREE.Vector3(0, .01, -.64); VMS.sniper = g;
-  g = new THREE.Group(); vbox(g, .055, .085, .26, vmM.dark, 0, 0, 0); vbox(g, .045, .03, .08, vmM.dark, 0, .01, -.16); vbox(g, .05, .12, .06, vmM.wood, 0, -.09, .07); vbox(g, .06, .07, .08, vmM.glove, 0, -.12, .09); g.userData.tip = new THREE.Vector3(0, .01, -.2); VMS.kobra = g;
-  g = new THREE.Group(); vbox(g, .07, .08, .3, vmM.dark, 0, 0, 0); vbox(g, .045, .045, .36, vmM.dark, 0, .015, -.32); vbox(g, .05, .04, .22, vmM.wood, 0, -.035, -.3); vbox(g, .06, .1, .24, vmM.wood, 0, -.02, .25); vbox(g, .06, .07, .08, vmM.glove, 0, -.08, .1); g.userData.tip = new THREE.Vector3(0, .015, -.5); VMS.shotgun = g;
-  g = new THREE.Group(); vbox(g, .06, .085, .44, vmM.dark, 0, 0, 0); vbox(g, .028, .028, .2, vmM.dark, 0, .01, -.32); vbox(g, .045, .15, .06, vmM.accent, 0, -.1, -.05); vbox(g, .055, .09, .18, vmM.dark, 0, -.01, .3); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .15); g.userData.tip = new THREE.Vector3(0, .01, -.42); VMS.vihr = g;
-  g = new THREE.Group(); vbox(g, .06, .09, .52, vmM.accent, 0, 0, 0); vbox(g, .03, .03, .26, vmM.dark, 0, .01, -.39); vbox(g, .045, .11, .06, vmM.dark, 0, -.09, -.04); vbox(g, .06, .1, .2, vmM.accent, 0, -.02, .33); const sc2 = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .16, 10), vmM.dark); sc2.rotation.x = Math.PI / 2; sc2.position.set(0, .075, -.02); g.add(sc2); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .16); g.userData.tip = new THREE.Vector3(0, .01, -.52); VMS.dmr = g;
-  g = new THREE.Group(); vbox(g, .08, .11, .5, vmM.dark, 0, 0, 0); vbox(g, .04, .04, .3, vmM.dark, 0, .01, -.4); vbox(g, .1, .1, .12, vmM.accent, -.02, -.09, -.02); vbox(g, .06, .1, .2, vmM.dark, 0, -.02, .33); vbox(g, .015, .1, .015, vmM.dark, -.02, -.07, -.42); vbox(g, .015, .1, .015, vmM.dark, .02, -.07, -.42); vbox(g, .06, .07, .08, vmM.glove, 0, -.1, .16); g.userData.tip = new THREE.Vector3(0, .01, -.56); VMS.lmg = g;
-  for (const k in VMS) { VMS[k].visible = false; vm.add(VMS[k]); VMS[k].traverse(o => o.renderOrder = 10); }
+const vmCache = new Map(); let vmCur = null;
+const myTeam = () => (me() ? me().team : 1);
+// Положение модели в руках: нож и граната держатся иначе, чем ствол
+const VM_POSE = { knife: { p: [.02, .02, -.02], r: [.35, .3, -.2], s: 1.7 }, nade: { p: [.03, .04, -.06], r: [.1, .2, 0], s: 1.6 }, pistol: { p: [-.02, .05, -.02], r: [.02, -.08, 0], s: 1.3 }, gun: { p: [0, 0, 0], r: [.02, -.09, 0], s: 1 } };
+function getVM() {
+  const wk = curW(), skin = wk === 'knife' ? mySkin('knife') : mySkin(wk), key = wk + '|' + skin + '|' + (wk === 'knife' ? inv.knife : '') + '|' + myTeam();
+  if (vmCur && vmCur.userData.key === key) return vmCur;
+  let g = vmCache.get(key);
+  if (!g) {
+    g = buildItem(wk, skin, inv.knife); MDL.addArms(g, myTeam());
+    const h = g.userData.hands || {}, pose = VM_POSE[h.knife ? 'knife' : h.nade ? 'nade' : h.pistol ? 'pistol' : 'gun'];
+    g.userData.key = key; g.userData.pose = pose; g.position.set(...pose.p); g.rotation.set(...pose.r); g.scale.setScalar(pose.s);
+    g.traverse(o => { o.renderOrder = 10; if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    g.visible = false; vm.add(g); vmCache.set(key, g);
+  }
+  if (vmCur && vmCur !== g) vmCur.visible = false;
+  vmCur = g; return g;
 }
 const flashTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.3, 'rgba(255,200,80,.9)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
 flash.scale.set(.22, .22, 1); flash.visible = false; flash.renderOrder = 11; vm.add(flash);
 const flashLight = new THREE.PointLight(0xffc070, 0, 8, 2); camera.add(flashLight); flashLight.position.set(0, 0, -.6);
-const vmBase = new THREE.Vector3(.17, -.16, -.36); vm.scale.setScalar(.6);
+const vmBase = new THREE.Vector3(.2, -.2, -.52); vm.scale.setScalar(.5);
+const vmTip = () => { const v = getVM(), t = v.userData.tip.clone(); v.localToWorld(t); return t; };
 
 // Трассеры и следы
 const tracers = [];
@@ -392,8 +404,8 @@ function muzzleAt(pos) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ m
 
 // ---------------- Игровой процесс ----------------
 const me = () => S.players.get(myId);
-const vmOf = k => VMS[k] ? k : (WEAPONS[k] && WEAPONS[k].vm) || 'pistol';
-const curW = () => (L.cur === 'primary' && L.prim) ? L.prim : (L.sec || 'pistol');
+const curW = () => L.cur === 'knife' ? 'knife' : L.cur === 'nade' ? L.nt : (L.cur === 'primary' && L.prim) ? L.prim : (L.sec || 'pistol');
+const nadeCount = t => { const p = me(); return p ? (p[NADE_KEY[t]] || 0) : 0; };
 function refill(slot) { const k = slot === 'pistol' ? (L.sec || 'pistol') : L.prim; if (!k) return; const w = WEAPONS[k]; L.ammo[slot] = [w.mag, w.res]; }
 
 function startRole(r) {
@@ -425,7 +437,9 @@ addEventListener('keydown', e => {
   if (k === 'KeyR') startReload();
   if (k === 'Digit1' && L.prim) switchW('primary');
   if (k === 'Digit2') switchW('pistol');
-  if (k === 'KeyQ') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
+  if (k === 'Digit3') switchW('knife');
+  if (k === 'Digit4' || k === 'KeyG') switchW('nade');
+  if (k === 'KeyQ') switchW(L.cur === 'primary' ? 'pistol' : L.prim ? 'primary' : 'knife');
   if (k === 'Space') { e.preventDefault(); jump(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') $('board').classList.add('hidden'); });
@@ -439,7 +453,13 @@ addEventListener('mousedown', e => {
   if (!inGame || !locked) return;
   if (e.button === 0) { mouseDown = true; L.clicked = true; }
   if (e.button === 2 && WEAPONS[curW()].zoom) { L.scoped = !L.scoped; }
+  if (e.button === 2 && curW() === 'knife') L.heavyReq = true;
 });
+addEventListener('wheel', e => {
+  if (!inGame || !locked || paused || !$('buy').classList.contains('hidden')) return;
+  const order = ['primary', 'pistol', 'knife'].filter(s => s !== 'primary' || L.prim), i = order.indexOf(L.cur);
+  switchW(order[(i + (e.deltaY > 0 ? 1 : order.length - 1) + (i < 0 ? 1 : 0)) % order.length]);
+}, { passive: true });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
 addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
 
@@ -447,10 +467,18 @@ function jump() { if (L.y <= 0 && canMove() && me() && me().alive) L.vy = 4.4; }
 function canMove() { const p = me(); return p && p.alive && (S.ph === 'live' || S.ph === 'end'); }
 function switchW(slot) {
   if (slot === 'primary' && !L.prim) return;
+  if (slot === 'nade') {
+    const avail = NADE_TYPES.filter(t => nadeCount(t) > 0);
+    if (!avail.length) { showSub('Гранат нет — купите в магазине (B)', 1.3); return; }
+    if (L.cur === 'nade') { L.nt = avail[(avail.indexOf(L.nt) + 1) % avail.length]; L.swap = .25; L.throwT = 0; return; }   // повторное нажатие — следующая граната
+    if (!avail.includes(L.nt)) L.nt = avail[0];
+  }
   if (slot === L.cur) return;
-  L.prevCur = L.cur; L.cur = slot; L.reload = 0; L.scoped = false; L.fire = Math.max(L.fire, .35); L.swap = .35;
+  if (L.cur === 'primary' || L.cur === 'pistol') L.prevGun = L.cur;
+  L.prevCur = L.cur; L.cur = slot; L.reload = 0; L.scoped = false; L.fire = Math.max(L.fire, slot === 'knife' ? .2 : .35); L.swap = .35; L.swing = 0; L.throwT = 0;
 }
 function startReload() {
+  if (L.cur === 'knife' || L.cur === 'nade') return;
   const k = curW(), w = WEAPONS[k], a = L.ammo[L.cur === 'primary' ? 'primary' : 'pistol'];
   if (L.reload > 0 || a[0] >= w.mag || a[1] <= 0) return;
   L.reload = w.reload; L.scoped = false; SND.reloadSnd();
@@ -501,7 +529,8 @@ function localUpdate(dt) {
   const slot = L.cur === 'primary' ? 'primary' : 'pistol', am = L.ammo[slot];
   if (L.reload > 0) { L.reload -= dt; if (L.reload <= 0) { const need = w.mag - am[0], take = Math.min(need, am[1]); am[0] += take; am[1] -= take; } }
   const want = w.auto ? mouseDown : L.clicked;
-  if (want && S.ph === 'live' && locked && !paused && L.fire <= 0 && L.reload <= 0 && $('buy').classList.contains('hidden')) {
+  if (w.melee || w.nade) specialAttack(p, w);
+  else if (want && S.ph === 'live' && locked && !paused && L.fire <= 0 && L.reload <= 0 && $('buy').classList.contains('hidden')) {
     if (am[0] <= 0) { if (am[1] > 0) startReload(); else if (L.clicked) SND.beep(200, .05, .1); }
     else {
       am[0]--; L.fire = w.rate;
@@ -512,7 +541,7 @@ function localUpdate(dt) {
       const ey = L.y + 1.62 - .47 * L.crH, o = [L.x, ey, L.z];
       const targets = [...S.players.values()].map(q => ({ id: q.id, team: q.team, alive: q.alive, cr: q.cr, x: q.id === myId ? q.x : (q.rx ?? q.x), z: q.id === myId ? q.z : (q.rz ?? q.z) }));
       const tmap = new Map(targets.map(t => [t.id, t]));
-      const tipW = VMS[vmOf(curW())].userData.tip.clone(); VMS[vmOf(curW())].localToWorld(tipW);
+      const tipW = vmTip();
       let anyHit = false, anyHead = false;
       for (let i = 0; i < (w.pellets || 1); i++) {
         const ps = w.pellets ? w.spread : 0;
@@ -533,7 +562,7 @@ function localUpdate(dt) {
       if (am[0] === 0 && am[1] > 0) setTimeout(() => startReload(), 150);
     }
   }
-  L.clicked = false;
+  L.clicked = false; L.heavyReq = false;
   if (!mouseDown || !w.auto) { L.recP *= Math.pow(.004, dt); L.recY *= Math.pow(.004, dt); }
   L.spr *= Math.pow(.02, dt);
   // Отдаём своё состояние
@@ -541,10 +570,41 @@ function localUpdate(dt) {
   if (role === 'client') {
     p.x = L.x; p.z = L.z; p.yaw = L.yaw; p.pitch = L.pitch;
     L.lastSend -= dt;
-    if (L.lastSend <= 0) { L.lastSend = .05; net.send({ t: 'i', x: +L.x.toFixed(2), z: +L.z.toFixed(2), yaw: +L.yaw.toFixed(3), pitch: +L.pitch.toFixed(3), cr: L.cr ? 1 : 0, cur: L.cur, mv: +speed.toFixed(1) }); }
+    if (L.lastSend <= 0) { L.lastSend = .05; net.send({ t: 'i', x: +L.x.toFixed(2), z: +L.z.toFixed(2), yaw: +L.yaw.toFixed(3), pitch: +L.pitch.toFixed(3), cr: L.cr ? 1 : 0, cur: L.cur, nt: L.nt, mv: +speed.toFixed(1) }); }
   } else {
-    const gp = game.players.get(myId); gp.x = L.x; gp.z = L.z; gp.yaw = L.yaw; gp.pitch = L.pitch; gp.cr = L.cr; gp.cur = L.cur === 'primary' && gp.prim ? 'primary' : 'pistol'; gp.mv = speed;
+    const gp = game.players.get(myId); gp.x = L.x; gp.z = L.z; gp.yaw = L.yaw; gp.pitch = L.pitch; gp.cr = L.cr; gp.cur = L.cur === 'primary' && !gp.prim ? 'pistol' : L.cur; gp.nt = L.nt; gp.mv = speed;
   }
+}
+
+// Нож и гранаты
+function specialAttack(p, w) {
+  const ready = S.ph === 'live' && locked && !paused && L.fire <= 0 && (L.swap || 0) <= 0 && $('buy').classList.contains('hidden');
+  if (w.melee) {
+    const heavy = !!L.heavyReq;
+    if (!ready || !(mouseDown || heavy)) return;
+    L.fire = heavy ? w.heavyRate : w.rate; L.swing = 1; L.swingHeavy = heavy; L.swingSide = -(L.swingSide || 1);
+    const ey = L.y + 1.62 - .47 * L.crH, o = [L.x, ey, L.z];
+    const tmap = new Map([...S.players.values()].map(q => [q.id, { id: q.id, team: q.team, alive: q.alive, cr: q.cr, x: q.id === myId ? q.x : (q.rx ?? q.x), z: q.id === myId ? q.z : (q.rz ?? q.z) }]));
+    let r = null;
+    for (const da of [0, .14, -.14, .28, -.28]) { const rr = hitscan(tmap, { id: myId, team: p.team }, o, dirOf(L.yaw + da, L.pitch), w.range); if (rr.hit) { r = rr; break; } }
+    SND.knife(!!r);
+    const msg = { w: 'knife', hit: r ? r.hit.id : null, head: r ? r.head : false, heavy: heavy ? 1 : 0 };
+    if (role === 'client') net.send({ t: 'shot', ...msg }); else game.remoteShot(game.players.get(myId), msg);
+    if (r) { hitMark(r.head); const q = tmap.get(r.hit.id); puff([q.x, r.head ? 1.6 : 1.1, q.z], 0xb01818, .5); }
+    return;
+  }
+  // граната: замах и бросок
+  if (!ready || !L.clicked || L.throwT > 0) return;
+  const type = L.nt;
+  if (nadeCount(type) <= 0) { switchW(L.prevGun === 'primary' && L.prim ? 'primary' : 'pistol'); return; }
+  L.throwT = 1; L.fire = 1; SND.pin();
+  setTimeout(() => {
+    const q = me(); if (!q || !q.alive || L.cur !== 'nade') { L.throwT = 0; return; }
+    const ey = L.y + 1.62 - .47 * L.crH, d = dirOf(L.yaw, L.pitch + .12), sp = L.cr ? 11 : 16;
+    const o = [L.x + d[0] * .4, ey - .1, L.z + d[2] * .4], v = [d[0] * sp + L.vx * .6, d[1] * sp + 1.5, d[2] * sp + L.vz * .6];
+    if (role === 'client') net.send({ t: 'nade', type, o, v }); else game.throwNade(game.players.get(myId), type, o, v);
+    setTimeout(() => { L.throwT = 0; if (L.cur === 'nade') switchW(L.prevGun === 'primary' && L.prim ? 'primary' : 'pistol'); }, 280);
+  }, 230);
 }
 
 // ---------------- Хост ----------------
@@ -578,7 +638,7 @@ function onHostData(id, m) {
     const hu = [0, 1].map(t => game.humans(t).length);
     let team = m.team === 0 || m.team === 1 ? m.team : (hu[0] <= hu[1] ? 0 : 1);
     if (game.humans(team).length >= 5) team = 1 - team;
-    p = game.addPlayer(id, name, team, false);
+    p = game.addPlayer(id, name, team, false); game.setCosmetics(p, m.cos);
     if (game.ph !== 'lobby') { p.alive = false; p.sp = 1; }
     game.events.push(['msg', name + ' подключился']);
     net.send(id, game.snapshot());
@@ -591,7 +651,12 @@ function onHostData(id, m) {
       const d = Math.hypot(m.x - p.x, m.z - p.z);
       if (d < 3) { p.x = m.x; p.z = m.z; }
     }
-    p.cr = !!m.cr; p.cur = m.cur === 'primary' && p.prim ? 'primary' : 'pistol'; p.mv = +m.mv || 0;
+    p.cr = !!m.cr; p.cur = m.cur === 'primary' && p.prim ? 'primary' : m.cur === 'knife' || m.cur === 'nade' ? m.cur : 'pistol'; p.mv = +m.mv || 0;
+    if (NADE_TYPES.includes(m.nt)) p.nt = m.nt;
+  } else if (m.t === 'nade') {
+    if (NADE_TYPES.includes(m.type) && Array.isArray(m.o) && Array.isArray(m.v) && m.o.length === 3 && m.v.length === 3) game.throwNade(p, m.type, m.o.map(Number), m.v.map(Number));
+  } else if (m.t === 'shot' && m.w === 'knife') {
+    game.remoteShot(p, { w: 'knife', hit: typeof m.hit === 'string' ? m.hit : null, head: !!m.head, heavy: !!m.heavy });
   } else if (m.t === 'shot') {
     if (Array.isArray(m.o) && Array.isArray(m.d) && m.o.length === 3 && m.d.length === 3 && [...m.o, ...m.d, m.dist].every(Number.isFinite)) {
       game.remoteShot(p, { o: m.o, d: m.d, t: Math.min(140, Math.max(0, m.dist)), hit: m.hit, head: m.head, legs: m.legs, w: m.w });
@@ -655,12 +720,15 @@ function handleEvent(e) {
     d.innerHTML = `<span class="c${pteam(kid)}">${esc(pname(kid))}</span> ${esc(wShort(wk))}${head ? ' ✕ в голову' : ''} <span class="c${pteam(vid)}">${esc(pname(vid))}</span>`;
     $('feed').prepend(d); setTimeout(() => d.remove(), 6000);
     while ($('feed').children.length > 6) $('feed').lastChild.remove();
-    if (kid === myId) { SND.beep(1300, .07, .15, 'sine'); showSub('Убит ' + pname(vid) + (head ? ' — в голову!' : ''), 1.6); }
+    if (kid === myId && vid !== myId) { SND.beep(1300, .07, .15, 'sine'); showSub('Убит ' + pname(vid) + (head ? ' — в голову!' : wk === 'knife' ? ' — ножом!' : ''), 1.6); addCoins(wk === 'knife' ? 20 : head ? 8 : 5, wk === 'knife' ? 'убийство ножом' : head ? 'в голову' : 'убийство'); }
     if (vid === myId) { L.deathInfo = 'Вас убил ' + pname(kid) + ' (' + wShort(wk) + (head ? ', в голову' : '') + ')'; }
-  } else if (type === 'rs') { SND.roundStart(); showCenter('Раунд ' + e[1], p ? (p.team === 0 ? 'Атака: захватите точку A или B' : 'Защита: удержите точки A и B') : '', 3); if (canBuyNow()) $('buyhint').textContent = 'B — магазин'; }
+  } else if (type === 'rs') { SND.roundStart(); clearNadeFx(); showCenter('Раунд ' + e[1], p ? (p.team === 0 ? 'Террористы: захватите точку A или B' : 'Спецназ: удержите точки A и B') : '', 3); if (canBuyNow()) $('buyhint').textContent = 'B — магазин'; }
+  else if (type === 'nt') { const [, id, nt, x, y, z, vx, vy, vz, owner] = e; spawnNadeFx(id, nt, x, y, z, vx, vy, vz); if (owner !== myId) { const d = Math.hypot(x - L.x, z - L.z); if (d < 14) SND.pin(); } }
+  else if (type === 'nb') { const [, id, nt, x, y, z] = e; nadeBoom(id, nt, x, y, z); }
+  else if (type === 'sl') { if (e[1] !== myId) { const q = S.players.get(e[1]); if (q && Math.hypot((q.rx ?? q.x) - L.x, (q.rz ?? q.z) - L.z) < 12) SND.knife(false); } }
   else if (type === 'go') { showCenter('Вперёд!', '', 1.2); }
-  else if (type === 'end') { const [, win, why] = e; SND.roundEnd(p && p.team === win); showCenter((win === 0 ? 'Атака' : 'Защита') + ' побеждает в раунде', why, 4); closeBuy(); }
-  else if (type === 'over') { const win = e[1]; showCenter(p && p.team === win ? 'Победа!' : 'Поражение', 'Матч окончен: ' + S.sc[0] + ' : ' + S.sc[1], 60); setTimeout(showOver, 1500); }
+  else if (type === 'end') { const [, win, why] = e; SND.roundEnd(p && p.team === win); showCenter((win === 0 ? 'Террористы побеждают' : 'Спецназ побеждает') + ' в раунде', why, 4); closeBuy(); if (p && p.team === win) addCoins(20, 'победа в раунде'); }
+  else if (type === 'over') { const win = e[1]; if (p) addCoins(p.team === win ? 150 : 40, p.team === win ? 'победа в матче' : 'за матч'); showCenter(p && p.team === win ? 'Победа!' : 'Поражение', 'Матч окончен: ' + S.sc[0] + ' : ' + S.sc[1], 60); setTimeout(showOver, 1500); }
   else if (type === 'msg') { showSub(e[1], 2.5); }
 }
 const wShort = k => (WEAPONS[k] ? WEAPONS[k].short : k);
@@ -668,6 +736,98 @@ function panOf(x, z) { const a = Math.atan2(-(x - L.x), -(z - L.z)) - L.yaw; ret
 let hitT = 0; function hitMark(head) { const h = $('hitm'); h.className = ''; void h.offsetWidth; h.className = 'on' + (head ? ' head' : ''); hitT = head ? .32 : .2; SND.hitTick(head); }
 let centerT = 0; function showCenter(t, s, sec = 2) { $('center').innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); centerT = sec; }
 let subT = 0; function showSub(t, sec = 2) { $('sub').textContent = t; $('sub').classList.remove('hidden'); subT = sec; }
+
+// ---------------- Гранаты: полёт, взрыв, дым, ослепление ----------------
+const nadeVis = new Map(), smokeFx = [], boomFx = [];
+const smokeMat = new THREE.SpriteMaterial({ map: puffTex, color: 0xb9bcc0, transparent: true, depthWrite: false, opacity: 0 });
+let flashT = 0, flashMax = 1;
+function spawnNadeFx(id, type, x, y, z, vx, vy, vz) {
+  const mesh = MDL.buildNade(type); mesh.scale.setScalar(1.7); mesh.position.set(x, y, z); scene.add(mesh);
+  nadeVis.set(id, { n: { x, y, z, vx, vy, vz, b: 0 }, mesh });
+}
+function clearNadeFx() {
+  for (const v of nadeVis.values()) scene.remove(v.mesh); nadeVis.clear();
+  for (const s of smokeFx) scene.remove(s.g); smokeFx.length = 0;
+}
+function nadeBoom(id, type, x, y, z) {
+  const v = nadeVis.get(id); if (v) { scene.remove(v.mesh); nadeVis.delete(id); }
+  const d = Math.hypot(x - L.x, y - (L.y + 1.6), z - L.z), pan = panOf(x, z);
+  if (type === 'he') {
+    SND.explode(d, pan);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(x, y + .5, z); s.scale.set(7, 7, 1); scene.add(s);
+    const light = new THREE.PointLight(0xffa040, 60, 18, 2); light.position.set(x, y + 1, z); scene.add(light);
+    boomFx.push({ o: s, l: light, t: .25 });
+    for (let i = 0; i < 12; i++) puff([x + (Math.random() - .5) * 2.5, y + .3 + Math.random() * 2, z + (Math.random() - .5) * 2.5], i % 3 ? 0x3a3530 : 0xd07a30, 1.6 + Math.random() * 1.6);
+    if (d < 20) L.shake = Math.max(L.shake, 1.2 * (1 - d / 20));
+  } else if (type === 'flash') {
+    SND.bang(d, pan);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.set(x, y + .2, z); s.scale.set(5, 5, 1); scene.add(s);
+    boomFx.push({ o: s, t: .15 });
+    const p = me();
+    if (p && p.alive && d < 30) {
+      const ey = L.y + 1.62 - .47 * L.crH, dx = x - L.x, dy = y - ey, dz = z - L.z, D = Math.hypot(dx, dy, dz) || .01;
+      if (rayWorld(L.x, ey, L.z, dx / D, dy / D, dz / D, D) >= D - .3) {
+        const f = dirOf(L.yaw, L.pitch), dot = (f[0] * dx + f[1] * dy + f[2] * dz) / D;
+        const k = (dot > .5 ? 1 : dot > 0 ? .55 : .15) * Math.min(1, 1.25 - D / 30);
+        if (k > .05) { flashT = Math.max(flashT, 4.2 * k); flashMax = flashT; SND.ring(flashT); }
+      }
+    }
+  } else if (type === 'smoke') {
+    SND.hiss(d, pan);
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    for (let i = 0; i < 30; i++) {
+      const sp = new THREE.Sprite(smokeMat.clone()); const a = Math.random() * 7, r = Math.random() * 2.6;
+      sp.position.set(Math.cos(a) * r, .5 + Math.random() * 2.4, Math.sin(a) * r); sp.userData.s = 3 + Math.random() * 2.5; sp.scale.setScalar(.5); g.add(sp);
+    }
+    smokeFx.push({ g, t: 0 });
+  }
+}
+function updateNadeFx(dt) {
+  for (const v of nadeVis.values()) { stepNade(v.n, dt); v.mesh.position.set(v.n.x, v.n.y, v.n.z); v.mesh.rotation.x += dt * 8 * Math.min(1, Math.hypot(v.n.vx, v.n.vz) / 4); if (v.n.b) { v.n.b = 0; SND.clink(Math.hypot(v.n.x - L.x, v.n.z - L.z), panOf(v.n.x, v.n.z)); } }
+  for (let i = smokeFx.length - 1; i >= 0; i--) {
+    const s = smokeFx[i]; s.t += dt;
+    const grow = Math.min(1, s.t / 1.3), fade = Math.min(1, Math.max(0, (SMOKE_TIME - s.t) / 2.5));
+    s.g.children.forEach((sp, j) => { sp.scale.setScalar(sp.userData.s * (.3 + .7 * grow)); sp.material.opacity = .93 * grow * fade; sp.position.y += Math.sin(s.t * .5 + j) * dt * .05; });
+    if (s.t > SMOKE_TIME) { scene.remove(s.g); smokeFx.splice(i, 1); }
+  }
+  for (let i = boomFx.length - 1; i >= 0; i--) { const b = boomFx[i]; b.t -= dt; b.o.material.opacity = Math.max(0, b.t * 4); if (b.l) b.l.intensity = Math.max(0, b.t * 240); if (b.t <= 0) { scene.remove(b.o); if (b.l) scene.remove(b.l); boomFx.splice(i, 1); } }
+  if (flashT > 0) { flashT = Math.max(0, flashT - dt); $('flashov').style.opacity = Math.min(1, flashT / Math.max(.6, flashMax * .45)); } else if ($('flashov').style.opacity !== '0') $('flashov').style.opacity = 0;
+  if (coinT > 0) { coinT -= dt; if (coinT <= 0) $('coinpop').classList.add('hidden'); }
+}
+
+// ---------------- Панель оружия (как в мобильных шутерах: тап по иконке) ----------------
+const ICON = {
+  pistol: 'M6 6h34v7H20l-3 13H8l3-13H6z', smg: 'M2 7h44v7H30v10h-6V14h-7l-3 10H8l3-10H2z',
+  rifle: 'M0 9h12l3-3h33v4h14v3H48v3H34l-3 8h-6l2-8h-6l-5 9h-6l4-9H0z', sniper: 'M0 10h14l4-3h20V3h12v4h14v3H40v4H28l-3 9h-6l2-9h-7l-6 4H0z',
+  shotgun: 'M0 10h10l4-3h48v3H36v3H22l-5 9h-7l4-9H0z', lmg: 'M0 9h12l3-3h33v4h16v3H48v3H40v7h-9v-7h-3l-3 8h-6l2-8H0z',
+  knife: 'M2 11h18l3-3h26l13 5-13 4H23l-3-3H2z', nade: 'M24 4h8v4h-8zM28 8a10 10 0 1 1-0.1 0z',
+};
+const iconKind = wk => { if (wk === 'knife') return 'knife'; if (WEAPONS[wk] && WEAPONS[wk].nade) return 'nade'; const m = MODEL_OF[wk]; return ['glock', 'beretta', 'fiveseven', 'deagle'].includes(m) ? 'pistol' : ['uzi', 'mp5', 'aksu', 'p90'].includes(m) ? 'smg' : ['svd', 'sv98'].includes(m) ? 'sniper' : ['pump', 'saiga'].includes(m) ? 'shotgun' : m === 'pkm' ? 'lmg' : 'rifle'; };
+const svgIcon = wk => `<svg viewBox="0 0 64 28"><path d="${ICON[iconKind(wk)]}"/></svg>`;
+function renderSlots() {
+  const p = me(); if (!p) return;
+  const items = [['primary', L.prim], ['pistol', L.sec || 'pistol'], ['knife', 'knife']].filter(x => x[1]);
+  const html = items.map(([slot, wk], i) => {
+    const W = WEAPONS[wk], am = slot === 'knife' ? '' : L.cur === slot && L.reload > 0 ? 'перезарядка' : (L.ammo[slot] ? L.ammo[slot][0] + '/' + L.ammo[slot][1] : '');
+    return `<div class="ws${L.cur === slot ? ' on' : ''}" data-a="slot:${slot}"><i>${i + 1}</i>${svgIcon(wk)}<b>${slot === 'knife' ? KNIVES[inv.knife].name : W.short}</b><small>${am}</small></div>`;
+  }).join('');
+  const nades = NADE_TYPES.map(t => [t, nadeCount(t)]).filter(x => x[1] > 0);
+  const cnt = nades.reduce((a, x) => a + x[1], 0), nOn = L.cur === 'nade';
+  // Гранаты — отдельная кнопка; в режиме гранаты над ней всплывают типы
+  const chips = nOn && nades.length > 1 ? `<div class="nchips">${nades.map(([t, c]) => `<div class="nchip${L.nt === t ? ' on' : ''}" data-a="nt:${t}">${WEAPONS[t].short}<em>${c}</em></div>`).join('')}</div>` : '';
+  const nh = `<div class="ws nd${nOn ? ' on' : ''}${cnt ? '' : ' empty'}" data-a="nade"><i>4</i>${svgIcon('he')}<b>${nOn ? WEAPONS[L.nt].short : 'Гранаты'}</b><small>${cnt ? cnt + ' шт.' : 'нет'}</small>${chips}</div>`;
+  const key = html + nh;
+  if (renderSlots.last !== key) {
+    renderSlots.last = key;
+    $('wslots').innerHTML = `<div class="wrow">${html}</div>${nh}`;
+    if (TOUCH) {
+      $('tSlots').innerHTML = html;
+      $('tNade').innerHTML = `${svgIcon('he')}<span>${nOn ? WEAPONS[L.nt].short : 'Гранаты'}</span>${cnt ? `<em>${cnt}</em>` : ''}${chips}`;
+      $('tNade').classList.toggle('lit', nOn); $('tNade').classList.toggle('empty', !cnt);
+    }
+  }
+}
+$('wslots').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) touchAct(b.dataset.a); });
 
 // ---------------- Магазин ----------------
 function canBuyNow() { const p = me(); return p && p.alive && (S.ph === 'freeze' || (S.ph === 'live' && ROUND_TIME - S.tm < BUY_TIME)); }
@@ -680,11 +840,11 @@ function doBuy(item) {
 }
 function renderBuy() {
   const p = me(); if (!p) return;
-  const INFO = { smg: 'Быстрый, дешёвый, мало отдачи', uzi: 'Самый дешёвый автомат, сильно сыпет', aks74u: 'Укороченный автомат, бьёт сильнее ПП', p90: 'Магазин на 50, пробивает броню', shotgun: 'Помповый: вблизи убивает, издалека слабый', saiga: 'Самозарядный дробовик, стреляет быстро', g36: 'Дешёвая и точная винтовка', vihr: 'Точная винтовка, отдача меньше, чем у АК', rifle: 'Мощный автомат: в голову — насмерть даже в броне', scar: 'Тяжёлая винтовка: урон 40, магазин 20', dmr: 'Самозарядная снайперская, приближение (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ): голова или тело — насмерть', kobra: 'Самый мощный пистолет', beretta: 'Дешёвый пистолет на 15 патронов', fiveseven: 'Пистолет на 20 патронов, пробивает броню' };
+  const INFO = { he: 'До 98 урона в радиусе 7 м, не сквозь стены', flash: 'Ослепляет всех, кто смотрит на вспышку (до 2 шт.)', smoke: 'Завеса на 16 секунд — через неё не видно', smg: 'Быстрый, дешёвый, мало отдачи', uzi: 'Самый дешёвый автомат, сильно сыпет', aks74u: 'Укороченный автомат, бьёт сильнее ПП', p90: 'Магазин на 50, пробивает броню', shotgun: 'Помповый: вблизи убивает, издалека слабый', saiga: 'Самозарядный дробовик, стреляет быстро', g36: 'Дешёвая и точная винтовка', vihr: 'Точная винтовка, отдача меньше, чем у АК', rifle: 'Мощный автомат: в голову — насмерть даже в броне', scar: 'Тяжёлая винтовка: урон 40, магазин 20', dmr: 'Самозарядная снайперская, приближение (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ): голова или тело — насмерть', kobra: 'Самый мощный пистолет', beretta: 'Дешёвый пистолет на 15 патронов', fiveseven: 'Пистолет на 20 патронов, пробивает броню' };
   const item = k => {
     const isA = k === 'armor', W = WEAPONS[k], price = isA ? ARMOR_PRICE : W.price, name = isA ? 'Бронежилет' : W.name;
-    const owned = isA ? p.ar >= 100 : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
-    const info = isA ? 'Снижает урон на 40%' : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
+    const owned = isA ? p.ar >= 100 : W.nade ? (p[NADE_KEY[k]] || 0) >= W.max : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
+    const info = isA ? 'Снижает урон на 40%' : W.nade ? `${INFO[k]} · есть: ${p[NADE_KEY[k]] || 0}` : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
     return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>$${price}</b></button>`;
   };
   const html = BUY_GROUPS.map(([t, ks]) => `<section><h4>${t}</h4>${ks.map(item).join('')}</section>`).join('');
@@ -755,9 +915,10 @@ function updateHud(dt) {
   $('hp').textContent = Math.max(0, Math.ceil(p.hp)); $('ar').textContent = Math.ceil(p.ar);
   $('hp').style.color = p.hp < 30 ? 'var(--bad)' : '';
   $('money').textContent = '$' + p.money;
-  const slot = L.cur === 'primary' && L.prim ? 'primary' : 'pistol';
-  $('wname').textContent = WEAPONS[curW()].name + (L.reload > 0 ? ' · перезарядка' : '');
-  $('ammo').textContent = L.ammo[slot][0] + ' / ' + L.ammo[slot][1];
+  const slot = L.cur === 'primary' && L.prim ? 'primary' : 'pistol', W = WEAPONS[curW()];
+  $('wname').textContent = (W.melee ? KNIVES[inv.knife].name : W.name) + (L.reload > 0 ? ' · перезарядка' : '');
+  $('ammo').textContent = W.melee ? 'ЛКМ / ПКМ' : W.nade ? nadeCount(curW()) + ' шт.' : L.ammo[slot][0] + ' / ' + L.ammo[slot][1];
+  renderSlots();
   $('buyhint').textContent = canBuyNow() && p.alive ? 'B — магазин (' + Math.ceil(S.ph === 'freeze' ? BUY_TIME : BUY_TIME - (ROUND_TIME - S.tm)) + ' с)' : '';
   if (!$('buy').classList.contains('hidden')) { if (!canBuyNow()) closeBuy(); else renderBuy(); }
   if (!p.alive && S.ph !== 'over') {
@@ -786,7 +947,8 @@ function dropModel(id) { const m = models.get(id); if (m) { scene.remove(m); mod
 function updateModels(dt) {
   for (const [id, p] of S.players) {
     let m = models.get(id);
-    if (!m || m.userData.team !== p.team) { dropModel(id); m = makeChar(p.team); models.set(id, m); }
+    if (!m || m.userData.team !== p.team) { dropModel(id); m = makeChar(p.team, hashId(p.id)); models.set(id, m); }
+    if (id !== myId) { const wk = wkOf(p), sk = skinOf(p, wk), hk = wk + '|' + sk + '|' + (p.kn || ''); if (m.userData.holdKey !== hk) { m.userData.holdKey = hk; MDL.setHeld(m, buildItem(wk, sk, p.kn)); } }
     if (p.rx === undefined) { p.rx = p.x; p.rz = p.z; p.ryaw = p.yaw; }
     const k = role === 'client' ? Math.min(1, dt * 14) : 1;
     if (Math.hypot(p.x - p.rx, p.z - p.rz) > 4) { p.rx = p.x; p.rz = p.z; }
@@ -814,18 +976,27 @@ function updateModels(dt) {
 function updateCamera(dt) {
   const p = me();
   camera.fov += ((L.scoped ? (WEAPONS[curW()].zoom || 20) : settings.fov) - camera.fov) * Math.min(1, dt * 20); camera.updateProjectionMatrix();
-  for (const k in VMS) VMS[k].visible = false;
+  if (vmCur) vmCur.visible = false;
   if (p && p.alive) {
     const ey = L.y + 1.62 - .47 * L.crH;
     camera.position.set(L.x, ey, L.z);
     camera.rotation.set(0, 0, 0, 'YXZ'); camera.rotation.order = 'YXZ';
     camera.rotation.y = L.yaw + L.recY; camera.rotation.x = L.pitch + L.recP;
-    const v = VMS[vmOf(curW())]; v.visible = !L.scoped;
+    const v = getVM(); v.visible = !L.scoped;
     L.kick = Math.max(0, (L.kick || 0) - dt * 12);
+    // Анимации: удар ножом и бросок гранаты
+    const ps = v.userData.pose; v.position.set(...ps.p); v.rotation.set(...ps.r);
+    if (L.swing > 0) {
+      L.swing = Math.max(0, L.swing - dt / (L.swingHeavy ? .55 : .32)); const k = Math.sin((1 - L.swing) * Math.PI);
+      if (L.swingHeavy) { v.position.z -= k * .22; v.rotation.x -= k * .5; }
+      else { v.rotation.y += k * 1.1 * L.swingSide; v.rotation.z += k * .8 * L.swingSide; v.position.x -= k * .12 * L.swingSide; v.rotation.x -= k * .3; }
+    }
+    if (L.throwT > 0) { L.throwT = Math.max(0, L.throwT - dt * 1.9); const k = L.throwT > .55 ? (1 - L.throwT) / .45 : L.throwT / .55; v.position.y += k * .08; v.position.z += k * .14; v.rotation.x -= k * .9; }
+    if (L.shake > 0) { L.shake = Math.max(0, L.shake - dt * 2); camera.rotation.x += (Math.random() - .5) * L.shake * .05; camera.rotation.y += (Math.random() - .5) * L.shake * .05; }
     const speed = Math.hypot(L.vx, L.vz); L.bob = (L.bob || 0) + dt * speed * 1.8;
     vm.position.set(vmBase.x + Math.sin(L.bob) * .012 * Math.min(1, speed / 4), vmBase.y + Math.abs(Math.cos(L.bob)) * .012 * Math.min(1, speed / 4) - (L.reload > 0 ? .15 : 0) - (L.swap || 0) * .4, vmBase.z + L.kick * .05);
     vm.rotation.set(L.kick * .08 + (L.reload > 0 ? -.5 : 0), 0, 0);
-    flash.position.copy(v.userData.tip).add(v.position);
+    v.updateMatrix(); flash.position.copy(v.userData.tip).applyMatrix4(v.matrix);
     L.spec = null;
   } else {
     // Наблюдение за живым союзником
@@ -856,13 +1027,13 @@ function frame(now) {
     if (role !== 'client') hostTick(dt);
     if (role === 'host') hostNetTick(dt);
     localUpdate(dt);
-    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
+    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateNadeFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
     renderer.render(scene, camera);
   } else if (!$('menu').classList.contains('hidden') || !$('lobby').classList.contains('hidden')) {
     // Фон меню — облёт карты
     const t = now / 14000; camera.position.set(GW + Math.sin(t) * 34, 26, GH + Math.cos(t) * 34); camera.lookAt(GW, 0, GH);
     camera.userData.sky.position.copy(camera.position); if (mapAnim) mapAnim(dt);
-    for (const k in VMS) VMS[k].visible = false;
+    if (vmCur) vmCur.visible = false;
     renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
@@ -889,7 +1060,7 @@ $('lobbymap').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby
 
 $('solo').onclick = () => {
   game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'me'; applyMap(game.map);
-  game.addPlayer(myId, myName(), pickTeam(), false);
+  game.setCosmetics(game.addPlayer(myId, myName(), pickTeam(), false), myCos());
   game.startMatch(); syncFromGame(); resetLocal(); startRole('solo');
 };
 function resetLocal() { L.sp = -1; L.sp2 = -1; L.spec = null; spotted.clear(); for (const id of [...models.keys()]) dropModel(id); $('feed').innerHTML = ''; }
@@ -897,7 +1068,7 @@ $('host').onclick = () => {
   $('menuerr').textContent = '';
   if (!window.Peer) { $('menuerr').textContent = 'Не загрузилась сетевая библиотека.'; return; }
   game = new Game({ diff: $('diff').value, fill: true, map: pickMap() }); myId = 'host'; applyMap(game.map);
-  game.addPlayer(myId, myName(), pickTeam(), false); syncFromGame(); role = 'host';
+  game.setCosmetics(game.addPlayer(myId, myName(), pickTeam(), false), myCos()); syncFromGame(); role = 'host';
   showLobby(true);
   const tryHost = (n) => {
     const code = randomCode();
@@ -918,7 +1089,7 @@ $('join').onclick = () => {
   role = 'client'; game = null; S.players = new Map(); showLobby(false); $('lobbystatus').textContent = 'Подключаемся к комнате ' + code + '…';
   const team = $('team').value;
   net = new ClientNet(code, {
-    open: id => { myId = id; resetLocal(); net.send({ t: 'hello', name: myName(), team: team === 'r' ? null : +team }); $('lobbystatus').textContent = 'Вы в комнате ' + code + '. Ждём, пока создатель начнёт матч.'; },
+    open: id => { myId = id; resetLocal(); net.send({ t: 'hello', name: myName(), team: team === 'r' ? null : +team, cos: myCos() }); $('lobbystatus').textContent = 'Вы в комнате ' + code + '. Ждём, пока создатель начнёт матч.'; },
     data: onClientData,
     error: msg => { $('lobbyerr').textContent = msg; },
     closed: () => { if (inGame) { showCenter('Соединение потеряно', 'Создатель комнаты вышел или пропала сеть', 30); } else $('lobbyerr').textContent = 'Соединение закрыто.'; },
@@ -964,10 +1135,70 @@ $('resume').onclick = () => {
 $('quit').onclick = () => location.href = location.pathname;
 
 
+// ---------------- Арсенал ----------------
+let prevR = null, prevScene = null, prevCam = null; const prevCache = new Map();
+function preview(key, build) {
+  if (prevCache.has(key)) return prevCache.get(key);
+  if (!prevR) {
+    prevR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); prevR.setSize(260, 150); prevR.setPixelRatio(1);
+    prevR.outputColorSpace = THREE.SRGBColorSpace; prevR.toneMapping = THREE.ACESFilmicToneMapping;
+    prevScene = new THREE.Scene(); prevScene.environment = makeEnv(prevR); prevScene.add(new THREE.HemisphereLight(0xffffff, 0x50463a, 1.4));
+    const dl = new THREE.DirectionalLight(0xffffff, 2.6); dl.position.set(3, 4, 1); prevScene.add(dl);
+    prevCam = new THREE.PerspectiveCamera(28, 260 / 150, .01, 30);
+  }
+  const obj = build(); prevScene.add(obj);
+  const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const D = Math.max(sz.z * 1.05, sz.y * 1.9) * 1.55;
+  prevCam.position.set(c.x + D, c.y + D * .18, c.z - D * .12); prevCam.lookAt(c);
+  prevR.render(prevScene, prevCam); const url = prevR.domElement.toDataURL('image/png');
+  prevScene.remove(obj); obj.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
+  prevCache.set(key, url); return url;
+}
+let arsTab = 'knives';
+function openArsenal() { $('menu').classList.add('hidden'); $('arsenal').classList.remove('hidden'); renderArsenal(); }
+function closeArsenal() { $('arsenal').classList.add('hidden'); $('menu').classList.remove('hidden'); $('menucoins').textContent = inv.coins; }
+$('arsbtn').onclick = openArsenal; $('arsclose').onclick = closeArsenal;
+$('menucoins').textContent = inv.coins;
+document.querySelectorAll('#arsenal .tab').forEach(b => b.onclick = () => { arsTab = b.dataset.t; document.querySelectorAll('#arsenal .tab').forEach(x => x.classList.toggle('on', x === b)); renderArsenal(); });
+$('arsw').innerHTML = SKINNABLE.map(k => `<option value="${k}">${k === 'knife' ? 'Нож (' + KNIVES[inv.knife].name + ')' : WEAPONS[k].name}</option>`).join('');
+$('arsw').value = 'rifle'; $('arsw').onchange = renderArsenal;
+function renderArsenal() {
+  $('arscoins').textContent = inv.coins; $('arsweap').classList.toggle('hidden', arsTab !== 'skins');
+  const grid = $('arsgrid'); let html = '';
+  if (arsTab === 'knives') {
+    for (const [id, k] of Object.entries(KNIVES)) {
+      const own = inv.knives.includes(id), eq = inv.knife === id;
+      const img = preview('k:' + id + ':' + mySkin('knife'), () => MDL.buildKnife(id, mySkin('knife')));
+      html += `<div class="acard${eq ? ' eq' : ''}"><img src="${img}" alt=""><b>${k.name}</b><span class="note">${own ? (eq ? 'Выбран' : 'Куплен') : k.price + ' кр.'}</span>
+        <button class="btn${own ? ' ghost' : ''}" data-act="${own ? 'eqk' : 'buyk'}" data-id="${id}" ${eq || (!own && inv.coins < k.price) ? 'disabled' : ''}>${eq ? 'Выбран' : own ? 'Взять' : 'Купить'}</button></div>`;
+    }
+  } else {
+    const wk = $('arsw').value;
+    for (const [id, sk] of Object.entries(SKINS)) {
+      const own = id === 'none' || inv.owned[wk + ':' + id], eq = mySkin(wk) === id;
+      const img = preview('s:' + wk + ':' + id + ':' + (wk === 'knife' ? inv.knife : ''), () => wk === 'knife' ? MDL.buildKnife(inv.knife, id) : MDL.buildGun(MODEL_OF[wk], id));
+      html += `<div class="acard${eq ? ' eq' : ''}"><img src="${img}" alt=""><b class="t${sk.tier}">${sk.name}</b><span class="note">${own ? (eq ? 'Надет' : 'Куплен') : sk.price + ' кр.'}</span>
+        <button class="btn${own ? ' ghost' : ''}" data-act="${own ? 'eqs' : 'buys'}" data-id="${id}" ${eq || (!own && inv.coins < sk.price) ? 'disabled' : ''}>${eq ? 'Надет' : own ? 'Надеть' : 'Купить'}</button></div>`;
+    }
+  }
+  grid.innerHTML = html;
+}
+$('arsgrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const id = b.dataset.id, act = b.dataset.act, wk = $('arsw').value;
+  if (act === 'buyk') { const pr = KNIVES[id].price; if (inv.coins < pr) return; inv.coins -= pr; inv.knives.push(id); inv.knife = id; }
+  else if (act === 'eqk') inv.knife = id;
+  else if (act === 'buys') { const pr = SKINS[id].price; if (inv.coins < pr) return; inv.coins -= pr; inv.owned[wk + ':' + id] = true; inv.eq[wk] = id; }
+  else if (act === 'eqs') { if (id === 'none') delete inv.eq[wk]; else inv.eq[wk] = id; }
+  saveInv(); SND.initAudio(); SND.beep(act.startsWith('buy') ? 900 : 600, .06, .12, 'triangle');
+  $('arsw').options[SKINNABLE.indexOf('knife')].textContent = 'Нож (' + KNIVES[inv.knife].name + ')';
+  renderArsenal();
+});
+
 // ---------------- Сенсорное управление ----------------
 const T = { jx: 0, jy: 0, crouch: false, ptrs: new Map() };
 if (TOUCH) {
-  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>◎</kbd> <kbd>⇄</kbd> <kbd>R</kbd></span><span>оптика / сменить оружие / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
+  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>Панель внизу</kbd></span><span>тап по иконке — сменить оружие (основное / пистолет / нож)</span><span><kbd>Гранаты</kbd></span><span>отдельная кнопка; тап ещё раз или по типу — другая граната</span><span><kbd>◎</kbd> <kbd>R</kbd></span><span>оптика (у ножа — сильный удар) / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
   $('editbtn').onclick = () => openEditor(); $('editbtn2').classList.remove('hidden'); $('editbtn2').onclick = () => openEditor();
   document.querySelector('.menu').prepend(document.querySelector('.menu > .card'));
   const layer = $('touch'), joyb = $('joyb'), joyk = $('joyk');
@@ -1024,8 +1255,9 @@ const CTRL = {
   jump: { el: 'tJump', name: 'Прыжок', r: 157, b: 59, s: 58 },
   crouch: { el: 'tCr', name: 'Присед', r: 157, b: 129, s: 58 },
   reload: { el: 'tRel', name: 'Перезарядка', r: 60, b: 192, s: 48 },
-  swap: { el: 'tSwap', name: 'Смена оружия', r: 124, b: 194, s: 48 },
-  scope: { el: 'tScope', name: 'Оптика', r: 188, b: 192, s: 48 },
+  nade: { el: 'tNade', name: 'Гранаты', r: 124, b: 196, s: 56 },
+  slots: { el: 'tSlots', name: 'Панель оружия', cx: true, b: 40, s: 50 },
+  scope: { el: 'tScope', name: 'Оптика / сильный удар ножом', r: 188, b: 192, s: 48 },
   top: { el: 'tTop', name: 'Пауза / счёт / магазин', r: 84, t: 30, s: 44 },
   joy: { el: 'joyb', name: 'Джойстик (место — для фиксированного)', l: 150, b: 140, s: 120 },
 };
@@ -1043,7 +1275,7 @@ function readSafe() {
 const uiScale = () => Math.max(1, Math.min(1.45, Math.min(innerWidth, innerHeight) / 430));
 function defPos(k) {
   const c = CTRL[k], s = uiScale(), W = innerWidth, H = innerHeight;
-  const x = c.l != null ? safe.l + c.l * s : W - safe.r - c.r * s;
+  const x = c.cx ? W / 2 : c.l != null ? safe.l + c.l * s : W - safe.r - c.r * s;
   const y = c.t != null ? safe.t + c.t * s : H - safe.b - c.b * s;
   return { x: x / W, y: y / H };
 }
@@ -1051,7 +1283,7 @@ function ctrlSize(k) { const v = TL.c[k]; return v && v.s ? v.s : Math.round(CTR
 function ctrlOp(k) { const v = TL.c[k]; return v && v.o ? v.o : 1; }
 function ctrlPos(k) {
   const v = TL.c[k], f = v && v.x != null ? v : defPos(k);
-  const sz = ctrlSize(k), half = k === 'top' ? sz * 1.7 : sz / 2;
+  const sz = ctrlSize(k), half = k === 'top' ? sz * 1.7 : k === 'slots' ? sz * 2.7 : sz / 2;
   return { x: Math.max(half, Math.min(innerWidth - half, f.x * innerWidth)), y: Math.max(sz / 2, Math.min(innerHeight - sz / 2, f.y * innerHeight)) };
 }
 function applyLayout() {
@@ -1069,6 +1301,7 @@ function applyLayout() {
       continue;
     }
     el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.right = el.style.bottom = 'auto';
+    if (k === 'slots') { el.style.setProperty('--s', s + 'px'); continue; }
     if (k === 'top') {
       for (const b of el.children) { b.style.width = b.style.height = s + 'px'; b.style.fontSize = Math.round(s * .3) + 'px'; }
       el.style.gap = Math.round(s * .18) + 'px';
@@ -1085,6 +1318,7 @@ function openEditor() {
   editing = true; eFromPause = inGame && !$('pause').classList.contains('hidden');
   $('pause').classList.add('hidden'); $('menu').classList.add('hidden');
   document.body.classList.add('touch', 'tedit'); $('touch').classList.remove('hidden'); $('tedit').classList.remove('hidden');
+  if (!$('tSlots').children.length) $('tSlots').innerHTML = [['rifle', 'Основное'], ['pistol', 'Пистолет'], ['knife', 'Нож']].map(([k, n]) => `<div class="ws">${svgIcon(k)}<b>${n}</b></div>`).join('');
   selectCtrl(null); $('tejoy').textContent = 'Джойстик: ' + (TL.joyFixed ? 'фиксированный' : 'плавающий');
   applyLayout();
 }
@@ -1142,7 +1376,10 @@ function touchAct(a) {
   else if (a === 'crouch') { T.crouch = !T.crouch; $('tCr').classList.toggle('lit', T.crouch); }
   else if (a === 'reload') startReload();
   else if (a === 'swap') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
-  else if (a === 'scope') { if (WEAPONS[curW()].zoom) L.scoped = !L.scoped; }
+  else if (a.startsWith('slot:')) switchW(a.slice(5));
+  else if (a === 'nade') switchW('nade');
+  else if (a.startsWith('nt:')) { const t = a.slice(3); if (nadeCount(t) > 0) { if (L.cur !== 'nade') { L.nt = t; switchW('nade'); } else if (L.nt !== t) { L.nt = t; L.swap = .25; L.throwT = 0; } } }
+  else if (a === 'scope') { if (curW() === 'knife') L.heavyReq = true; else if (WEAPONS[curW()].zoom) L.scoped = !L.scoped; }
   else if (a === 'buy') toggleBuy();
   else if (a === 'board') { const b = $('board'); b.classList.toggle('hidden'); if (!b.classList.contains('hidden')) renderBoard(); }
   else if (a === 'pause') { paused = true; locked = false; $('pause').classList.remove('hidden'); $('pausenote').textContent = role === 'solo' ? 'Игра на паузе.' : 'Онлайн-игра не останавливается.'; }
