@@ -9,6 +9,7 @@ import * as SND from './audio.js';
 const $ = id => document.getElementById(id);
 const QS = new URLSearchParams(location.search);
 const DEBUG = QS.has('debug');
+const TOUCH = QS.has('touch') || (matchMedia('(pointer: coarse)').matches && 'ontouchstart' in window);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('rubezh-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('rubezh-' + k, JSON.stringify(v)); } catch (e) {} } };
 
@@ -21,8 +22,8 @@ const keys = {}; let mouseDown = false, locked = false, paused = false, inGame =
 const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80) };
 
 // ---------------- Рендер ----------------
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.75));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -45,7 +46,7 @@ addEventListener('resize', resize); resize();
 scene.add(new THREE.HemisphereLight(0xcfe3ff, 0xa88a62, 1.1));
 const sun = new THREE.DirectionalLight(0xfff0d2, 2.4);
 sun.position.set(GW * CS / 2 + 30, 70, GH * CS / 2 + 18); sun.target.position.set(GW * CS / 2, 0, GH * CS / 2);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = true; sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 180 });
 sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
@@ -197,8 +198,12 @@ function startRole(r) {
   $('menu').classList.add('hidden'); $('lobby').classList.add('hidden'); $('hud').classList.remove('hidden');
   SND.initAudio(); SND.setVolume(settings.vol);
   showCenter('', ''); requestLock();
+  if (TOUCH) {
+    $('touch').classList.remove('hidden'); document.body.classList.add('touch');
+    try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+  }
 }
-function requestLock() { if (DEBUG) { locked = true; paused = false; $('pause').classList.add('hidden'); return; } const c = renderer.domElement; try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+function requestLock() { if (DEBUG || TOUCH) { locked = true; paused = false; $('pause').classList.add('hidden'); return; } const c = renderer.domElement; try { const r = c.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === renderer.domElement;
   if (!inGame) return;
@@ -219,7 +224,7 @@ addEventListener('keydown', e => {
   if (k === 'Digit1' && L.prim) switchW('primary');
   if (k === 'Digit2') switchW('pistol');
   if (k === 'KeyQ') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
-  if (k === 'Space') { e.preventDefault(); if (L.y <= 0 && canMove()) L.vy = 4.4; }
+  if (k === 'Space') { e.preventDefault(); jump(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Tab') $('board').classList.add('hidden'); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseDown = false; });
@@ -236,6 +241,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
 addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
 
+function jump() { if (L.y <= 0 && canMove() && me() && me().alive) L.vy = 4.4; }
 function canMove() { const p = me(); return p && p.alive && (S.ph === 'live' || S.ph === 'end'); }
 function switchW(slot) {
   if (slot === 'primary' && !L.prim) return;
@@ -261,14 +267,15 @@ function localUpdate(dt) {
   const w = WEAPONS[curW()];
   // Движение
   const move = canMove() && locked && !paused;
-  L.cr = move && !!keys.KeyC;
+  L.cr = move && (!!keys.KeyC || T.crouch);
   L.crH += ((L.cr ? 1 : 0) - L.crH) * Math.min(1, dt * 12);
   let fx = 0, fz = 0;
   if (move) {
-    const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    let f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    if (T.jx || T.jy) { f = -T.jy; s = T.jx; }
     const sy = Math.sin(L.yaw), cy = Math.cos(L.yaw);
     fx = -sy * f + cy * s; fz = -cy * f - sy * s;
-    const m = Math.hypot(fx, fz); if (m > 0) { fx /= m; fz /= m; }
+    const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
   }
   const walk = keys.ShiftLeft || keys.ShiftRight;
   const top = { pistol: 5.4, smg: 5.3, rifle: 5, sniper: 4.5 }[curW()] * (L.cr ? .42 : walk ? .5 : 1) * (L.scoped ? .55 : 1);
@@ -449,7 +456,7 @@ let subT = 0; function showSub(t, sec = 2) { $('sub').textContent = t; $('sub').
 
 // ---------------- Магазин ----------------
 function canBuyNow() { const p = me(); return p && p.alive && (S.ph === 'freeze' || (S.ph === 'live' && ROUND_TIME - S.tm < BUY_TIME)); }
-function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); if (!canBuyNow()) { showSub('Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG) document.exitPointerLock(); }
+function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); if (!canBuyNow()) { showSub('Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG && !TOUCH) document.exitPointerLock(); }
 function closeBuy() { if ($('buy').classList.contains('hidden')) return; $('buy').classList.add('hidden'); if (inGame) requestLock(); }
 function doBuy(item) {
   if (!canBuyNow()) return;
@@ -553,7 +560,7 @@ function showOver() {
   $('pause').querySelector('h3').textContent = won ? 'Победа!' : 'Поражение';
   $('pausenote').textContent = `Счёт ${S.sc[0]} : ${S.sc[1]}. ${role === 'client' ? 'Ждём, пока создатель комнаты начнёт новый матч.' : ''}`;
   $('resume').textContent = role === 'client' ? 'Продолжить' : 'Новый матч';
-  if (!DEBUG) document.exitPointerLock();
+  if (!DEBUG && !TOUCH) document.exitPointerLock();
 }
 
 // ---------------- Камера и модели ----------------
@@ -728,5 +735,73 @@ $('resume').onclick = () => {
   $('pause').classList.add('hidden'); requestLock();
 };
 $('quit').onclick = () => location.href = location.pathname;
+
+
+// ---------------- Сенсорное управление ----------------
+const T = { jx: 0, jy: 0, crouch: false, ptrs: new Map() };
+if (TOUCH) {
+  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>◎</kbd> <kbd>⇄</kbd> <kbd>R</kbd></span><span>оптика / сменить оружие / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите телефон горизонтально. Игра откроется на весь экран.</p>';
+  document.querySelector('.menu').prepend(document.querySelector('.menu > .card'));
+  const layer = $('touch'), joyb = $('joyb'), joyk = $('joyk'), R = 55;
+  const lookSens = () => .0055 * settings.sens * (L.scoped ? .3 : 1) * aimFriction();
+  layer.addEventListener('pointerdown', e => {
+    if (!inGame || paused) return;
+    e.preventDefault(); SND.initAudio();
+    const btn = e.target.closest('[data-a]'), a = btn && btn.dataset.a;
+    try { layer.setPointerCapture(e.pointerId); } catch (er) {}
+    if (a === 'fire') { T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY, fire: true }); mouseDown = true; L.clicked = true; btn.classList.add('on'); return; }
+    if (a) { btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 150); touchAct(a); return; }
+    if (e.clientX < innerWidth * .42 && ![...T.ptrs.values()].some(p => p.r === 'joy')) {
+      T.ptrs.set(e.pointerId, { r: 'joy', x: e.clientX, y: e.clientY });
+      joyb.style.left = e.clientX + 'px'; joyb.style.top = e.clientY + 'px'; joyb.classList.add('on'); joyk.style.transform = '';
+    } else {
+      T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY });
+      if (me() && !me().alive) L.clicked = true;
+    }
+  }, { passive: false });
+  layer.addEventListener('pointermove', e => {
+    const p = T.ptrs.get(e.pointerId); if (!p) return; e.preventDefault();
+    if (p.r === 'joy') {
+      let dx = e.clientX - p.x, dy = e.clientY - p.y; const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      T.jx = dx / R; T.jy = dy / R; if (Math.hypot(T.jx, T.jy) < .15) T.jx = T.jy = 0;
+      joyk.style.transform = `translate(${dx}px,${dy}px)`;
+    } else {
+      const s = lookSens();
+      L.yaw -= (e.clientX - p.x) * s; L.pitch = Math.max(-1.5, Math.min(1.5, L.pitch - (e.clientY - p.y) * s));
+      p.x = e.clientX; p.y = e.clientY;
+    }
+  }, { passive: false });
+  const up = e => {
+    const p = T.ptrs.get(e.pointerId); if (!p) return; T.ptrs.delete(e.pointerId);
+    if (p.r === 'joy') { T.jx = T.jy = 0; joyb.classList.remove('on'); }
+    if (p.fire) { mouseDown = [...T.ptrs.values()].some(q => q.fire); $('tFire').classList.remove('on'); }
+  };
+  layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
+  addEventListener('contextmenu', e => e.preventDefault());
+}
+function touchAct(a) {
+  if (a === 'jump') jump();
+  else if (a === 'crouch') { T.crouch = !T.crouch; $('tCr').classList.toggle('lit', T.crouch); }
+  else if (a === 'reload') startReload();
+  else if (a === 'swap') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
+  else if (a === 'scope') { if (curW() === 'sniper') L.scoped = !L.scoped; }
+  else if (a === 'buy') toggleBuy();
+  else if (a === 'board') { const b = $('board'); b.classList.toggle('hidden'); if (!b.classList.contains('hidden')) renderBoard(); }
+  else if (a === 'pause') { paused = true; locked = false; $('pause').classList.remove('hidden'); $('pausenote').textContent = role === 'solo' ? 'Игра на паузе.' : 'Онлайн-игра не останавливается.'; }
+}
+// Лёгкая помощь в прицеливании на телефоне: у противника прицел «притормаживает»
+function aimFriction() {
+  const p = me(); if (!p) return 1;
+  const ey = L.y + 1.62 - .47 * L.crH, d = dirOf(L.yaw, L.pitch);
+  for (const q of S.players.values()) {
+    if (!q.alive || q.team === p.team) continue;
+    const x = (q.rx ?? q.x) - L.x, y = 1.2 - ey, z = (q.rz ?? q.z) - L.z, D = Math.hypot(x, y, z);
+    if (D > 60) continue;
+    const dot = (x * d[0] + y * d[1] + z * d[2]) / D;
+    if (dot > Math.cos(Math.max(.035, .9 / D))) return .45;
+  }
+  return 1;
+}
 
 if (DEBUG) window.__dbg = { S, L, get game() { return game; }, keys, THREE, camera, setMouse: v => { mouseDown = v; L.clicked = v; } };

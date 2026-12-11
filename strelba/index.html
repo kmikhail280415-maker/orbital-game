@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Рубеж 5×5 — тактический шутер</title>
 <meta name="description" content="Командный 3D-шутер от первого лица в браузере: раунды 5 на 5 против ботов или с друзьями онлайн по коду комнаты.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -106,6 +106,37 @@ kbd{font:500 12px Rubik,sans-serif;background:#2b241b;border:1px solid #4a3f30;b
 #pause{width:min(460px,94vw);pointer-events:auto;text-align:center}
 #pause .row{margin-top:10px}
 input[type=range]{width:100%}
+/* ---------- телефон ---------- */
+#touch{position:fixed;inset:0;z-index:6;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.tb{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,17,13,.42);color:#fff;font:700 12px Rubik,sans-serif;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
+.tb.on,.tb.lit{background:rgba(255,207,74,.55);color:#1d1406}
+#tFire{width:86px;height:86px;right:calc(env(safe-area-inset-right,0px) + 26px);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);background:rgba(224,57,43,.5);font-size:14px}
+#tJump{right:calc(env(safe-area-inset-right,0px) + 128px);bottom:calc(env(safe-area-inset-bottom,0px) + 30px)}
+#tCr{right:calc(env(safe-area-inset-right,0px) + 128px);bottom:calc(env(safe-area-inset-bottom,0px) + 100px)}
+#tRel{right:calc(env(safe-area-inset-right,0px) + 36px);bottom:calc(env(safe-area-inset-bottom,0px) + 168px);width:48px;height:48px}
+#tSwap{right:calc(env(safe-area-inset-right,0px) + 100px);bottom:calc(env(safe-area-inset-bottom,0px) + 170px);width:48px;height:48px;font-size:18px}
+#tScope{right:calc(env(safe-area-inset-right,0px) + 164px);bottom:calc(env(safe-area-inset-bottom,0px) + 168px);width:48px;height:48px;font-size:20px}
+#tTop{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 10px);display:flex;gap:8px}
+#tTop .tb{position:static;width:44px;height:44px;border-radius:12px}
+#joyb{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(20,17,13,.25);display:none;pointer-events:none}
+#joyb.on{display:block}
+#joyk{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,255,255,.55)}
+#rotate{display:none;position:fixed;inset:0;z-index:30;background:#15120ef2;place-items:center;text-align:center;font:400 22px "Russo One",sans-serif;padding:30px}
+@media(orientation:portrait){body.touch #rotate{display:grid}}
+body.touch #feed{top:60px;font-size:12px}
+body.touch #radar{width:110px;height:110px;top:calc(env(safe-area-inset-top,0px) + 6px);left:calc(env(safe-area-inset-left,0px) + 6px)}
+body.touch .top{top:calc(env(safe-area-inset-top,0px) + 6px)}
+body.touch .sc{font-size:18px;padding:2px 10px}body.touch .clock{font-size:16px;padding:3px 10px;min-width:70px}
+body.touch .big{font-size:24px}body.touch .bl{left:calc(env(safe-area-inset-left,0px) + 150px);bottom:8px}
+body.touch .br{right:auto;left:50%;transform:translateX(-50%);bottom:6px;text-align:center}
+body.touch .money{left:auto;right:calc(env(safe-area-inset-right,0px) + 170px);top:calc(env(safe-area-inset-top,0px) + 14px);bottom:auto;font-size:16px}
+body.touch #buyhint{display:none}
+body.touch #center{font-size:22px;top:18%}body.touch #center small{font-size:13px}
+body.touch #sub{bottom:64px;font-size:13px}
+body.touch #caps{top:50px}
+body.touch #buy,body.touch #pause,body.touch #board{max-height:92vh;overflow:auto;z-index:9}
+body.touch #buy .item{min-height:44px;padding:4px 10px}
+@media(max-height:520px){h1{font-size:40px}.lead{font-size:13px;margin-bottom:10px}.screen{padding:14px}.menu{gap:14px}}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
 @media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
 </style>
@@ -134,6 +165,17 @@ input[type=range]{width:100%}
   <div class="br"><span class="lbl" id="wname">Пистолет</span><span class="big" id="ammo">12 / 48</span></div>
 </div>
 
+<div id="touch" class="hidden">
+  <div id="joyb"><i id="joyk"></i></div>
+  <button class="tb" id="tFire" data-a="fire">Огонь</button>
+  <button class="tb" id="tJump" data-a="jump">Прыжок</button>
+  <button class="tb" id="tCr" data-a="crouch">Присед</button>
+  <button class="tb" id="tRel" data-a="reload">R</button>
+  <button class="tb" id="tSwap" data-a="swap">⇄</button>
+  <button class="tb" id="tScope" data-a="scope">◎</button>
+  <div id="tTop"><button class="tb sm" data-a="pause">❚❚</button><button class="tb sm" data-a="board">Счёт</button><button class="tb sm" data-a="buy">$</button></div>
+</div>
+<div id="rotate">Поверните телефон горизонтально</div>
 <div id="board" class="hidden"></div>
 
 <div id="buy" class="hidden">
@@ -161,7 +203,7 @@ input[type=range]{width:100%}
       <a href="../" class="note" style="display:inline-block;margin-bottom:10px;color:#d7cbb8">← Все игры Lans</a>
       <h1>Рубеж <span>5×5</span></h1>
       <p class="lead">Командный тактический шутер. Атака должна захватить одну из точек A или B, защита — удержать их до конца раунда. Деньги за победы и убийства, оружие покупается в начале раунда. До 7 побед.</p>
-      <div class="card">
+      <div class="card" id="keyscard">
         <h3>Управление</h3>
         <div class="keys">
           <span><kbd>W A S D</kbd></span><span>движение</span>
@@ -174,7 +216,7 @@ input[type=range]{width:100%}
           <span><kbd>Tab</kbd></span><span>таблица счёта</span>
           <span><kbd>Esc</kbd></span><span>пауза и настройки</span>
         </div>
-        <p class="note" style="margin:12px 0 0">Нужны клавиатура и мышь. На телефоне игра не работает.</p>
+        <p class="note" id="mobnote" style="margin:12px 0 0">Можно играть с клавиатурой и мышью или на телефоне с сенсорным управлением.</p>
       </div>
     </div>
     <div class="card">
