@@ -142,6 +142,32 @@ body.touch #sub{bottom:64px;font-size:13px}
 body.touch #caps{top:50px}
 body.touch #buy,body.touch #pause,body.touch #board{max-height:92vh;overflow:auto;z-index:9}
 body.touch #buy .item{min-height:44px;padding:4px 10px}
+/* ---------- редактор кнопок и планшет ---------- */
+#tTop{transform:translate(-50%,-50%)}
+body.tedit #touch{z-index:40;background:rgba(10,9,7,.55) repeating-linear-gradient(0deg,transparent 0 47px,rgba(255,255,255,.06) 47px 48px),repeating-linear-gradient(90deg,transparent 0 47px,rgba(255,255,255,.06) 47px 48px)}
+body.tedit #touch [data-k]{cursor:move;outline:2px dashed rgba(255,255,255,.4);outline-offset:3px}
+body.tedit #touch [data-k].sel{outline:3px solid var(--acc)}
+body.tedit #joyb{display:block;pointer-events:auto}
+body.tedit #rotate{z-index:60}
+#joyb.fix{display:block}
+#tedit{position:fixed;z-index:45;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);width:min(560px,62vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px}
+#tedit.low{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
+.tehead{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.temin{min-height:34px;padding:2px 12px}
+.terow{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin-top:6px}
+.tebtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.tebtns .btn{min-height:40px;padding:6px 12px;font-size:14px;flex:1}
+@media(max-height:430px){#tedit{padding:6px 10px}#tedit .note{display:none}.terow{margin-top:2px}}
+body.tablet #radar{width:170px;height:170px}
+body.tablet .big{font-size:32px}body.tablet .lbl{font-size:14px}
+body.tablet.touch .bl{left:calc(env(safe-area-inset-left,0px) + 200px);bottom:12px}
+body.tablet.touch .money{right:calc(env(safe-area-inset-right,0px) + 250px);font-size:20px}
+body.tablet #feed{top:80px;font-size:15px}
+body.tablet .sc{font-size:24px}body.tablet .clock{font-size:20px}
+body.tablet #center{font-size:32px}body.tablet #center small{font-size:17px}
+body.tablet #sub{font-size:16px}
+body.tablet #buy{font-size:16px}body.tablet #buy .item{min-height:54px}
+body.tablet #pause{width:min(560px,90vw)}
+body.tablet #tedit{font-size:16px}
 @media(max-height:520px){h1{font-size:40px}.lead{font-size:13px;margin-bottom:10px}.screen{padding:14px}.menu{gap:14px}}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
 @media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
@@ -172,16 +198,23 @@ body.touch #buy .item{min-height:44px;padding:4px 10px}
 </div>
 
 <div id="touch" class="hidden">
-  <div id="joyb"><i id="joyk"></i></div>
-  <button class="tb" id="tFire" data-a="fire">Огонь</button>
-  <button class="tb" id="tJump" data-a="jump">Прыжок</button>
-  <button class="tb" id="tCr" data-a="crouch">Присед</button>
-  <button class="tb" id="tRel" data-a="reload">R</button>
-  <button class="tb" id="tSwap" data-a="swap">⇄</button>
-  <button class="tb" id="tScope" data-a="scope">◎</button>
-  <div id="tTop"><button class="tb sm" data-a="pause">❚❚</button><button class="tb sm" data-a="board">Счёт</button><button class="tb sm" data-a="buy">$</button></div>
+  <div id="joyb" data-k="joy"><i id="joyk"></i></div>
+  <button class="tb" id="tFire" data-a="fire" data-k="fire">Огонь</button>
+  <button class="tb" id="tJump" data-a="jump" data-k="jump">Прыжок</button>
+  <button class="tb" id="tCr" data-a="crouch" data-k="crouch">Присед</button>
+  <button class="tb" id="tRel" data-a="reload" data-k="reload">R</button>
+  <button class="tb" id="tSwap" data-a="swap" data-k="swap">⇄</button>
+  <button class="tb" id="tScope" data-a="scope" data-k="scope">◎</button>
+  <div id="tTop" data-k="top"><button class="tb sm" data-a="pause">❚❚</button><button class="tb sm" data-a="board">Счёт</button><button class="tb sm" data-a="buy">$</button></div>
 </div>
-<div id="rotate">Поверните телефон горизонтально</div>
+<div id="tedit" class="hidden">
+  <div class="tehead"><b id="tename">Нажмите на кнопку, чтобы выбрать</b><button class="btn ghost temin" id="temove" title="Переместить панель">⇅</button></div>
+  <div class="terow"><label>Размер <b id="tesv">—</b></label><input type="range" id="tesize" min="30" max="200" step="1" disabled></div>
+  <div class="terow"><label>Прозрачность <b id="teov">—</b></label><input type="range" id="teop" min="0" max="90" step="5" disabled></div>
+  <div class="tebtns"><button class="btn ghost" id="tejoy">Джойстик: плавающий</button><button class="btn ghost" id="tereset">Сбросить</button><button class="btn" id="tedone">Готово</button></div>
+  <p class="note" style="margin:6px 0 0">Перетаскивайте кнопки пальцем. Всё сохраняется на этом устройстве.</p>
+</div>
+<div id="rotate">Поверните устройство горизонтально</div>
 <div id="board" class="hidden"></div>
 
 <div id="buy" class="hidden">
@@ -200,6 +233,7 @@ body.touch #buy .item{min-height:44px;padding:4px 10px}
   <label class="f">Угол обзора: <b id="fovv">80</b>°</label>
   <input type="range" id="fov" min="65" max="105" step="1" value="80">
   <div class="row"><button class="btn" id="resume">Продолжить</button><button class="btn ghost" id="quit">Выйти в меню</button></div>
+  <button class="btn ghost tonly hidden" id="editbtn2" style="width:100%;margin-top:10px">Настроить кнопки</button>
 </div>
 
 <!-- Главное меню -->

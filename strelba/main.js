@@ -205,7 +205,7 @@ function startRole(r) {
   SND.initAudio(); SND.setVolume(settings.vol);
   showCenter('', ''); requestLock();
   if (TOUCH) {
-    $('touch').classList.remove('hidden'); document.body.classList.add('touch');
+    $('touch').classList.remove('hidden'); document.body.classList.add('touch'); applyLayout();
     try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen({ navigationUI: 'hide' }); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
   }
 }
@@ -760,9 +760,10 @@ $('quit').onclick = () => location.href = location.pathname;
 // ---------------- Сенсорное управление ----------------
 const T = { jx: 0, jy: 0, crouch: false, ptrs: new Map() };
 if (TOUCH) {
-  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>◎</kbd> <kbd>⇄</kbd> <kbd>R</kbd></span><span>оптика / сменить оружие / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите телефон горизонтально. Игра откроется на весь экран.</p>';
+  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>◎</kbd> <kbd>⇄</kbd> <kbd>R</kbd></span><span>оптика / сменить оружие / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
+  $('editbtn').onclick = () => openEditor(); $('editbtn2').classList.remove('hidden'); $('editbtn2').onclick = () => openEditor();
   document.querySelector('.menu').prepend(document.querySelector('.menu > .card'));
-  const layer = $('touch'), joyb = $('joyb'), joyk = $('joyk'), R = 55;
+  const layer = $('touch'), joyb = $('joyb'), joyk = $('joyk');
   const lookSens = () => .0055 * settings.sens * (L.scoped ? .3 : 1) * aimFriction();
   layer.addEventListener('pointerdown', e => {
     if (!inGame || paused) return;
@@ -771,9 +772,15 @@ if (TOUCH) {
     try { layer.setPointerCapture(e.pointerId); } catch (er) {}
     if (a === 'fire') { T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY, fire: true }); mouseDown = true; L.clicked = true; btn.classList.add('on'); return; }
     if (a) { btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 150); touchAct(a); return; }
-    if (e.clientX < innerWidth * .42 && ![...T.ptrs.values()].some(p => p.r === 'joy')) {
-      T.ptrs.set(e.pointerId, { r: 'joy', x: e.clientX, y: e.clientY });
-      joyb.style.left = e.clientX + 'px'; joyb.style.top = e.clientY + 'px'; joyb.classList.add('on'); joyk.style.transform = '';
+    if (e.clientX < innerWidth * .45 && ![...T.ptrs.values()].some(p => p.r === 'joy')) {
+      if (TL.joyFixed) {
+        const h = ctrlPos('joy');
+        T.ptrs.set(e.pointerId, { r: 'joy', x: h.x, y: h.y }); joyMove(e.clientX - h.x, e.clientY - h.y);
+      } else {
+        T.ptrs.set(e.pointerId, { r: 'joy', x: e.clientX, y: e.clientY });
+        joyb.style.left = e.clientX + 'px'; joyb.style.top = e.clientY + 'px'; joyk.style.transform = '';
+      }
+      joyb.classList.add('on');
     } else {
       T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY });
       if (me() && !me().alive) L.clicked = true;
@@ -781,12 +788,8 @@ if (TOUCH) {
   }, { passive: false });
   layer.addEventListener('pointermove', e => {
     const p = T.ptrs.get(e.pointerId); if (!p) return; e.preventDefault();
-    if (p.r === 'joy') {
-      let dx = e.clientX - p.x, dy = e.clientY - p.y; const d = Math.hypot(dx, dy);
-      if (d > R) { dx *= R / d; dy *= R / d; }
-      T.jx = dx / R; T.jy = dy / R; if (Math.hypot(T.jx, T.jy) < .15) T.jx = T.jy = 0;
-      joyk.style.transform = `translate(${dx}px,${dy}px)`;
-    } else {
+    if (p.r === 'joy') joyMove(e.clientX - p.x, e.clientY - p.y);
+    else {
       const s = lookSens();
       L.yaw -= (e.clientX - p.x) * s; L.pitch = Math.max(-1.5, Math.min(1.5, L.pitch - (e.clientY - p.y) * s));
       p.x = e.clientX; p.y = e.clientY;
@@ -794,12 +797,139 @@ if (TOUCH) {
   }, { passive: false });
   const up = e => {
     const p = T.ptrs.get(e.pointerId); if (!p) return; T.ptrs.delete(e.pointerId);
-    if (p.r === 'joy') { T.jx = T.jy = 0; joyb.classList.remove('on'); }
+    if (p.r === 'joy') { T.jx = T.jy = 0; joyb.classList.remove('on'); joyk.style.transform = ''; if (TL.joyFixed) applyLayout(); }
     if (p.fire) { mouseDown = [...T.ptrs.values()].some(q => q.fire); $('tFire').classList.remove('on'); }
   };
   layer.addEventListener('pointerup', up); layer.addEventListener('pointercancel', up);
   addEventListener('contextmenu', e => e.preventDefault());
 }
+function joyMove(dx, dy) {
+  const R = ctrlSize('joy') * .46, d = Math.hypot(dx, dy);
+  if (d > R) { dx *= R / d; dy *= R / d; }
+  T.jx = dx / R; T.jy = dy / R; if (Math.hypot(T.jx, T.jy) < .15) T.jx = T.jy = 0;
+  $('joyk').style.transform = `translate(${dx}px,${dy}px)`;
+}
+
+// ---------------- Раскладка сенсорных кнопок + редактор ----------------
+// Положение хранится в долях экрана (центр кнопки), размер — в пикселях, прозрачность 0.1–1.
+const CTRL = {
+  fire: { el: 'tFire', name: 'Огонь', r: 69, b: 113, s: 86 },
+  jump: { el: 'tJump', name: 'Прыжок', r: 157, b: 59, s: 58 },
+  crouch: { el: 'tCr', name: 'Присед', r: 157, b: 129, s: 58 },
+  reload: { el: 'tRel', name: 'Перезарядка', r: 60, b: 192, s: 48 },
+  swap: { el: 'tSwap', name: 'Смена оружия', r: 124, b: 194, s: 48 },
+  scope: { el: 'tScope', name: 'Оптика', r: 188, b: 192, s: 48 },
+  top: { el: 'tTop', name: 'Пауза / счёт / магазин', r: 84, t: 30, s: 44 },
+  joy: { el: 'joyb', name: 'Джойстик (место — для фиксированного)', l: 150, b: 140, s: 120 },
+};
+const TL = Object.assign({ joyFixed: false, c: {} }, store.get('touchLayout', {}));
+if (!TL.c || typeof TL.c !== 'object') TL.c = {};
+let safe = { t: 0, r: 0, b: 0, l: 0 };
+function readSafe() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+  document.body.appendChild(d); const c = getComputedStyle(d);
+  safe = { t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0 };
+  d.remove();
+}
+// Масштаб «по умолчанию»: на планшетах кнопки крупнее
+const uiScale = () => Math.max(1, Math.min(1.45, Math.min(innerWidth, innerHeight) / 430));
+function defPos(k) {
+  const c = CTRL[k], s = uiScale(), W = innerWidth, H = innerHeight;
+  const x = c.l != null ? safe.l + c.l * s : W - safe.r - c.r * s;
+  const y = c.t != null ? safe.t + c.t * s : H - safe.b - c.b * s;
+  return { x: x / W, y: y / H };
+}
+function ctrlSize(k) { const v = TL.c[k]; return v && v.s ? v.s : Math.round(CTRL[k].s * uiScale()); }
+function ctrlOp(k) { const v = TL.c[k]; return v && v.o ? v.o : 1; }
+function ctrlPos(k) {
+  const v = TL.c[k], f = v && v.x != null ? v : defPos(k);
+  const sz = ctrlSize(k), half = k === 'top' ? sz * 1.7 : sz / 2;
+  return { x: Math.max(half, Math.min(innerWidth - half, f.x * innerWidth)), y: Math.max(sz / 2, Math.min(innerHeight - sz / 2, f.y * innerHeight)) };
+}
+function applyLayout() {
+  if (!TOUCH) return;
+  readSafe();
+  for (const k in CTRL) {
+    const el = $(CTRL[k].el), s = ctrlSize(k), p = ctrlPos(k);
+    el.style.opacity = ctrlOp(k);
+    if (k === 'joy') {
+      if (T.ptrs && [...T.ptrs.values()].some(q => q.r === 'joy') && !TL.joyFixed) continue;
+      el.style.width = el.style.height = s + 'px'; el.style.margin = (-s / 2) + 'px 0 0 ' + (-s / 2) + 'px';
+      const ks = Math.round(s * .43); $('joyk').style.width = $('joyk').style.height = ks + 'px'; $('joyk').style.margin = (-ks / 2) + 'px';
+      el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+      el.classList.toggle('fix', !!TL.joyFixed);
+      continue;
+    }
+    el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.style.right = el.style.bottom = 'auto';
+    if (k === 'top') {
+      for (const b of el.children) { b.style.width = b.style.height = s + 'px'; b.style.fontSize = Math.round(s * .3) + 'px'; }
+      el.style.gap = Math.round(s * .18) + 'px';
+    } else {
+      el.style.width = el.style.height = s + 'px'; el.style.margin = (-s / 2) + 'px 0 0 ' + (-s / 2) + 'px';
+      el.style.fontSize = Math.round(s * (el.textContent.length > 2 ? .19 : .38)) + 'px';
+    }
+  }
+}
+function saveLayout() { store.set('touchLayout', TL); }
+
+let editing = false, eSel = null, eDrag = null, eFromPause = false;
+function openEditor() {
+  editing = true; eFromPause = inGame && !$('pause').classList.contains('hidden');
+  $('pause').classList.add('hidden'); $('menu').classList.add('hidden');
+  document.body.classList.add('touch', 'tedit'); $('touch').classList.remove('hidden'); $('tedit').classList.remove('hidden');
+  selectCtrl(null); $('tejoy').textContent = 'Джойстик: ' + (TL.joyFixed ? 'фиксированный' : 'плавающий');
+  applyLayout();
+}
+function closeEditor() {
+  editing = false; saveLayout(); selectCtrl(null);
+  document.body.classList.remove('tedit'); $('tedit').classList.add('hidden');
+  if (inGame) { if (eFromPause) $('pause').classList.remove('hidden'); }
+  else { $('touch').classList.add('hidden'); document.body.classList.remove('touch'); $('menu').classList.remove('hidden'); }
+  applyLayout();
+}
+function selectCtrl(k) {
+  eSel = k;
+  document.querySelectorAll('#touch [data-k]').forEach(e => e.classList.toggle('sel', e.dataset.k === k));
+  const on = !!k; $('tesize').disabled = $('teop').disabled = !on;
+  $('tename').textContent = on ? CTRL[k].name : 'Нажмите на кнопку, чтобы выбрать';
+  if (on) { $('tesize').value = ctrlSize(k); $('teop').value = Math.round((1 - ctrlOp(k)) * 100); }
+  $('tesv').textContent = on ? ctrlSize(k) + ' px' : '—'; $('teov').textContent = on ? Math.round((1 - ctrlOp(k)) * 100) + '%' : '—';
+}
+function editCtrl(k, patch) {
+  const cur = TL.c[k] || {}, p = cur.x != null ? { x: cur.x, y: cur.y } : defPos(k);
+  TL.c[k] = Object.assign({ x: p.x, y: p.y, s: ctrlSize(k), o: ctrlOp(k) }, cur, patch);
+  applyLayout();
+}
+if (TOUCH) {
+  const layer = $('touch');
+  layer.addEventListener('pointerdown', e => {
+    if (!editing) return; e.preventDefault(); e.stopImmediatePropagation();
+    const el = e.target.closest('[data-k]');
+    if (!el) { selectCtrl(null); return; }
+    const k = el.dataset.k, p = ctrlPos(k); selectCtrl(k);
+    eDrag = { id: e.pointerId, k, dx: e.clientX - p.x, dy: e.clientY - p.y };
+    try { layer.setPointerCapture(e.pointerId); } catch (er) {}
+  }, { passive: false, capture: true });
+  layer.addEventListener('pointermove', e => {
+    if (!editing || !eDrag || eDrag.id !== e.pointerId) return; e.preventDefault(); e.stopImmediatePropagation();
+    editCtrl(eDrag.k, { x: Math.max(0, Math.min(1, (e.clientX - eDrag.dx) / innerWidth)), y: Math.max(0, Math.min(1, (e.clientY - eDrag.dy) / innerHeight)) });
+  }, { passive: false, capture: true });
+  const eUp = e => { if (eDrag && eDrag.id === e.pointerId) { eDrag = null; saveLayout(); } };
+  layer.addEventListener('pointerup', eUp, true); layer.addEventListener('pointercancel', eUp, true);
+  $('tesize').oninput = () => { if (eSel) { editCtrl(eSel, { s: +$('tesize').value }); $('tesv').textContent = $('tesize').value + ' px'; } };
+  $('teop').oninput = () => { if (eSel) { editCtrl(eSel, { o: 1 - $('teop').value / 100 }); $('teov').textContent = $('teop').value + '%'; } };
+  $('tesize').onchange = $('teop').onchange = saveLayout;
+  $('tejoy').onclick = () => { TL.joyFixed = !TL.joyFixed; $('tejoy').textContent = 'Джойстик: ' + (TL.joyFixed ? 'фиксированный' : 'плавающий'); saveLayout(); applyLayout(); };
+  $('tereset').onclick = () => { if (!confirm('Вернуть все кнопки на места по умолчанию?')) return; TL.c = {}; TL.joyFixed = false; saveLayout(); $('tejoy').textContent = 'Джойстик: плавающий'; selectCtrl(null); applyLayout(); };
+  $('tedone').onclick = closeEditor;
+  $('temove').onclick = () => $('tedit').classList.toggle('low');
+  const tabletCheck = () => document.body.classList.toggle('tablet', Math.min(innerWidth, innerHeight) >= 600);
+  addEventListener('resize', () => { tabletCheck(); applyLayout(); });
+  addEventListener('orientationchange', () => setTimeout(() => { tabletCheck(); applyLayout(); }, 300));
+  tabletCheck(); applyLayout();
+}
+
 function touchAct(a) {
   if (a === 'jump') jump();
   else if (a === 'crouch') { T.crouch = !T.crouch; $('tCr').classList.toggle('lit', T.crouch); }
