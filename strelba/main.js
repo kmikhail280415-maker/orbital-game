@@ -307,8 +307,8 @@ function localUpdate(dt) {
       const r = hitscan(tmap, { id: myId, team: p.team }, o, d);
       const end = [o[0] + d[0] * r.t, o[1] + d[1] * r.t, o[2] + d[2] * r.t];
       if (DEBUG) L.lastShot = { hit: r.hit && r.hit.id, t: r.t, o, d, n: targets.length };
-      if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, w: slot });
-      else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW());
+      if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, legs: r.legs, w: slot });
+      else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW(), 1, r.legs);
       // Эффекты
       SND.shot(w.snd, 0, 0); flash.visible = true; flash.userData.t = .045; flashLight.intensity = 6;
       L.kick = 1; L.recP += w.rec * (.8 + Math.random() * .4); L.recY += (Math.random() - .5) * w.rec * .8; L.spr = Math.min(.08, L.spr + w.rec * .3);
@@ -380,7 +380,7 @@ function onHostData(id, m) {
     p.cr = !!m.cr; p.cur = m.cur === 'primary' && p.prim ? 'primary' : 'pistol'; p.mv = +m.mv || 0;
   } else if (m.t === 'shot') {
     if (Array.isArray(m.o) && Array.isArray(m.d) && m.o.length === 3 && m.d.length === 3 && [...m.o, ...m.d, m.dist].every(Number.isFinite)) {
-      game.remoteShot(p, { o: m.o, d: m.d, t: Math.min(140, Math.max(0, m.dist)), hit: m.hit, head: m.head, w: m.w });
+      game.remoteShot(p, { o: m.o, d: m.d, t: Math.min(140, Math.max(0, m.dist)), hit: m.hit, head: m.head, legs: m.legs, w: m.w });
     }
   } else if (m.t === 'buy') game.buy(p, String(m.item));
   else if (m.t === 'team' && game.ph === 'lobby' && (m.team === 0 || m.team === 1) && game.humans(m.team).length < 5) p.team = m.team;
@@ -450,7 +450,7 @@ function handleEvent(e) {
 }
 const wShort = k => ({ pistol: 'Оса', smg: 'Шершень', rifle: 'Гроза', sniper: 'Сокол' }[k] || k);
 function panOf(x, z) { const a = Math.atan2(-(x - L.x), -(z - L.z)) - L.yaw; return -Math.sin(a); }
-let hitT = 0; function hitMark(head) { const h = $('hitm'); h.className = 'on' + (head ? ' head' : ''); hitT = .12; SND.hitTick(head); }
+let hitT = 0; function hitMark(head) { const h = $('hitm'); h.className = ''; void h.offsetWidth; h.className = 'on' + (head ? ' head' : ''); hitT = head ? .32 : .2; SND.hitTick(head); }
 let centerT = 0; function showCenter(t, s, sec = 2) { $('center').innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); centerT = sec; }
 let subT = 0; function showSub(t, sec = 2) { $('sub').textContent = t; $('sub').classList.remove('hidden'); subT = sec; }
 
@@ -520,7 +520,7 @@ function drawRadar() {
 let hudT = 0;
 function updateHud(dt) {
   const p = me(); if (!p) return;
-  hitT -= dt; if (hitT <= 0) $('hitm').className = '';
+  hitT -= dt; if (hitT <= 0 && $('hitm').classList.contains('on')) $('hitm').classList.remove('on');
   if (centerT > 0) { centerT -= dt; if (centerT <= 0) $('center').innerHTML = ''; }
   if (subT > 0) { subT -= dt; if (subT <= 0) $('sub').classList.add('hidden'); }
   // Прицел
@@ -804,4 +804,4 @@ function aimFriction() {
   return 1;
 }
 
-if (DEBUG) window.__dbg = { S, L, get game() { return game; }, keys, THREE, camera, setMouse: v => { mouseDown = v; L.clicked = v; } };
+if (DEBUG) window.__dbg = { S, L, get game() { return game; }, keys, THREE, camera, setMouse: v => { mouseDown = v; L.clicked = v; }, hitMark };

@@ -32,16 +32,16 @@ function rayCyl(o, d, cx, cz, r, top) {
 }
 // Попадание луча: ближайшее из стены и противников
 export function hitscan(players, shooter, o, d, maxT = 140) {
-  let best = rayWorld(o[0], o[1], o[2], d[0], d[1], d[2], maxT), hit = null, head = false;
+  let best = rayWorld(o[0], o[1], o[2], d[0], d[1], d[2], maxT), hit = null, head = false, legs = false;
   for (const p of players.values()) {
     if (!p.alive || p.id === shooter.id || p.team === shooter.team) continue;
     const top = p.cr ? .98 : 1.42, hy = p.cr ? 1.16 : 1.62;
     let t = raySphere(o, d, p.x, hy, p.z, .22);
-    if (t !== null && t < best) { best = t; hit = p; head = true; }
+    if (t !== null && t < best) { best = t; hit = p; head = true; legs = false; }
     t = rayCyl(o, d, p.x, p.z, RADIUS, top);
-    if (t !== null && t < best) { best = t; hit = p; head = false; }
+    if (t !== null && t < best) { best = t; hit = p; head = false; legs = o[1] + d[1] * t < (p.cr ? .5 : .8); }
   }
-  return { t: best, hit, head };
+  return { t: best, hit, head, legs };
 }
 
 export class Game {
@@ -130,20 +130,20 @@ export class Game {
   // Выстрел, посчитанный здесь (боты и игрок-хост)
   fire(p, o, d, wkey, mul = 1) {
     const r = hitscan(this.players, p, o, d);
-    this.shotResult(p, o, d, r.t, r.hit, r.head, wkey, r.hit && !r.hit.bot ? mul : 1);
+    this.shotResult(p, o, d, r.t, r.hit, r.head, wkey, r.hit && !r.hit.bot ? mul : 1, r.legs);
   }
   // Выстрел игрока, у которого попадание посчитал его собственный компьютер
   remoteShot(p, m) {
     if (!p || !p.alive || this.ph !== 'live') return;
     const wkey = m.w === 'pistol' ? 'pistol' : p.prim; if (!wkey) return;
     const v = m.hit ? this.players.get(m.hit) : null;
-    this.shotResult(p, m.o, m.d, m.t, v && v.alive && v.team !== p.team ? v : null, !!m.head, wkey);
+    this.shotResult(p, m.o, m.d, m.t, v && v.alive && v.team !== p.team ? v : null, !!m.head, wkey, 1, !m.head && !!m.legs);
   }
-  shotResult(p, o, d, t, hit, head, wkey, mul = 1) {
+  shotResult(p, o, d, t, hit, head, wkey, mul = 1, legs = false) {
     const e = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
     this.events.push(['tr', p.id, +o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), +e[0].toFixed(2), +e[1].toFixed(2), +e[2].toFixed(2), wkey, hit ? 1 : 0]);
     botHear(this, p);
-    if (hit) { const w = WEAPONS[wkey]; this.damage(hit, p, w.dmg * (head ? w.head : 1) * mul, head, wkey); }
+    if (hit) { const w = WEAPONS[wkey]; this.damage(hit, p, w.dmg * (head ? w.head : legs ? .75 : 1) * mul, head, wkey); }  // голова сильнее, ноги слабее
   }
   damage(v, a, dmg, head, wkey) {
     if (!v.alive) return;

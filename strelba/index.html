@@ -73,11 +73,14 @@ kbd{font:500 12px Rubik,sans-serif;background:#2b241b;border:1px solid #4a3f30;b
 #xh i{position:absolute;background:#9dff9d;box-shadow:0 0 2px #000}
 #xh .h{height:2px;width:9px;top:-1px}#xh .v{width:2px;height:9px;left:-1px}
 #xh .dot{width:2px;height:2px;left:-1px;top:-1px}
-#hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .15s}
+/* отметка попадания: четыре чёрточки вокруг прицела; белые — тело и ноги, красные — голова */
+#hitm{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;transition:opacity .2s}
 #hitm.on{opacity:1;transition:none}
-#hitm::before,#hitm::after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#fff;transform:rotate(45deg);box-shadow:0 0 2px #000}
-#hitm::after{transform:rotate(-45deg)}
-#hitm.head::before,#hitm.head::after{background:var(--bad)}
+#hitm i{position:absolute;left:-1.5px;top:-24px;width:3px;height:11px;border-radius:2px;background:#fff;box-shadow:0 0 3px #000;transform-origin:1.5px 24px}
+#hitm i:nth-child(1){transform:rotate(45deg)}#hitm i:nth-child(2){transform:rotate(135deg)}#hitm i:nth-child(3){transform:rotate(225deg)}#hitm i:nth-child(4){transform:rotate(315deg)}
+#hitm.head i{background:#ff3326;box-shadow:0 0 6px #ff3326,0 0 2px #000;height:14px;top:-28px;transform-origin:1.5px 28px}
+#hitm.on.head{animation:hpop .32s ease-out}
+@keyframes hpop{from{transform:scale(1.5)}to{transform:scale(1)}}
 #dmg{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,transparent 55%,rgba(200,0,0,.45))}
 #dmg.on{opacity:1;transition:none}
 #dmgdir{position:absolute;left:50%;top:50%;width:0;height:0}
@@ -153,7 +156,7 @@ body.touch #buy .item{min-height:44px;padding:4px 10px}
   <div id="dmgdir"><i></i></div>
   <div id="scope" class="hidden"></div>
   <div id="xh"><i class="h" id="xl"></i><i class="h" id="xr"></i><i class="v" id="xt"></i><i class="v" id="xb"></i><i class="dot"></i></div>
-  <div id="hitm"></div>
+  <div id="hitm"><i></i><i></i><i></i><i></i></div>
   <div id="center"></div>
   <div id="sub" class="hidden"></div>
   <div id="buyhint"></div>
