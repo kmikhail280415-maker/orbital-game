@@ -552,7 +552,7 @@ function updateHud(dt) {
 function renderBoard() {
   const p = me(); const rows = t => [...S.players.values()].filter(q => q.team === t).sort((a, b) => b.k - a.k)
     .map(q => `<tr class="${q.id === myId ? 'me' : ''} ${q.alive ? '' : 'dead'}"><td>${esc(q.name)}${q.bot ? ' <span class="note">бот</span>' : ''}</td><td>${q.k}</td><td>${q.d}</td><td>${p && q.team === p.team ? '$' + q.money : ''}</td></tr>`).join('');
-  $('board').innerHTML = [0, 1].map(t => `<h3 class="c${t}" style="margin:6px 0;font:400 18px 'Russo One'">${TEAM_NAMES[t]} — ${S.sc[t]}</h3><table><tr><th>Боец</th><th>Убийства</th><th>Смерти</th><th>Деньги</th></tr>${rows(t)}</table>`).join('') + `<p class="note">Раунд ${S.rd} · до ${7} побед · боты: ${{ easy: 'лёгкие', normal: 'обычные', hard: 'сильные' }[S.diff] || ''}</p>`;
+  $('board').innerHTML = [0, 1].map(t => `<h3 class="c${t}" style="margin:6px 0;font:400 18px 'Russo One'">${TEAM_NAMES[t]} — ${S.sc[t]}</h3><table><tr><th>Боец</th><th>Убийства</th><th>Смерти</th><th>Деньги</th></tr>${rows(t)}</table>`).join('') + `<p class="note">Раунд ${S.rd} · до ${7} побед · боты: ${{ novice: 'новички', easy: 'лёгкие', normal: 'обычные', hard: 'сильные' }[S.diff] || ''}</p>`;
 }
 function showOver() {
   $('pause').classList.remove('hidden'); paused = role === 'solo';
@@ -655,11 +655,11 @@ setInterval(() => { if (document.hidden && inGame && role === 'host') { const no
 
 // ---------------- Меню и лобби ----------------
 $('name').value = store.get('name', '') || (QS.get('name') || '').slice(0, 16);
-$('diff').value = store.get('diff', 'normal');
+$('diff').value = store.get('diff2', 'easy');
 if (QS.get('join')) $('code').value = QS.get('join').toUpperCase().slice(0, 5);
 const myName = () => { const n = $('name').value.trim().slice(0, 16) || 'Игрок'; store.set('name', n); return n; };
 const pickTeam = () => { const v = $('team').value; return v === 'r' ? (Math.random() < .5 ? 0 : 1) : +v; };
-$('diff').onchange = () => store.set('diff', $('diff').value);
+$('diff').onchange = () => store.set('diff2', $('diff').value);
 
 $('solo').onclick = () => {
   game = new Game({ diff: $('diff').value, fill: true }); myId = 'me';

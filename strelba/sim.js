@@ -128,9 +128,9 @@ export class Game {
     this.events.push(['end', win, why]);
   }
   // Выстрел, посчитанный здесь (боты и игрок-хост)
-  fire(p, o, d, wkey) {
+  fire(p, o, d, wkey, mul = 1) {
     const r = hitscan(this.players, p, o, d);
-    this.shotResult(p, o, d, r.t, r.hit, r.head, wkey);
+    this.shotResult(p, o, d, r.t, r.hit, r.head, wkey, r.hit && !r.hit.bot ? mul : 1);
   }
   // Выстрел игрока, у которого попадание посчитал его собственный компьютер
   remoteShot(p, m) {
@@ -139,11 +139,11 @@ export class Game {
     const v = m.hit ? this.players.get(m.hit) : null;
     this.shotResult(p, m.o, m.d, m.t, v && v.alive && v.team !== p.team ? v : null, !!m.head, wkey);
   }
-  shotResult(p, o, d, t, hit, head, wkey) {
+  shotResult(p, o, d, t, hit, head, wkey, mul = 1) {
     const e = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
     this.events.push(['tr', p.id, +o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), +e[0].toFixed(2), +e[1].toFixed(2), +e[2].toFixed(2), wkey, hit ? 1 : 0]);
     botHear(this, p);
-    if (hit) { const w = WEAPONS[wkey]; this.damage(hit, p, w.dmg * (head ? w.head : 1), head, wkey); }
+    if (hit) { const w = WEAPONS[wkey]; this.damage(hit, p, w.dmg * (head ? w.head : 1) * mul, head, wkey); }
   }
   damage(v, a, dmg, head, wkey) {
     if (!v.alive) return;

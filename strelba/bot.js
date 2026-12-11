@@ -3,10 +3,13 @@ import { rayWorld, findPath, walkable, moveCircle, SITES, SITE_CENTER, center, t
 import { WEAPONS } from './weapons.js';
 import { RADIUS, eyeH, dirOf } from './sim.js';
 
+// react — время реакции, turn — скорость поворота, err — разброс прицела, head — доля выстрелов в голову,
+// fov — угол зрения, dist — дальность обнаружения, dmg — множитель урона по живым игрокам, settle — сколько секунд доводится прицел
 export const DIFF = {
-  easy:   { react: .8,  turn: 3.2, err: .05,  head: .12, fov: 1.0,  strafe: 0 },
-  normal: { react: .45, turn: 5.5, err: .028, head: .3,  fov: 1.15, strafe: .6 },
-  hard:   { react: .26, turn: 9,   err: .016, head: .5,  fov: 1.35, strafe: 1 },
+  novice: { react: 1.4,  turn: 1.6, err: .12,  head: 0,   fov: .75, strafe: 0,  dist: 35, dmg: .5,  settle: 1.6, tap: 2.4 },
+  easy:   { react: 1.05, turn: 2.3, err: .085, head: .05, fov: .85, strafe: 0,  dist: 45, dmg: .7,  settle: 1.2, tap: 1.8 },
+  normal: { react: .65,  turn: 4,   err: .05,  head: .15, fov: 1.0, strafe: .5, dist: 65, dmg: .85, settle: .8,  tap: 1.3 },
+  hard:   { react: .32,  turn: 7.5, err: .022, head: .38, fov: 1.25, strafe: 1, dist: 85, dmg: 1,   settle: .45, tap: 1 },
 };
 const MID = [[19, 13], [20, 13], [21, 14], [18, 17], [21, 18]];
 const pick = a => a[Math.random() * a.length | 0];
@@ -60,7 +63,7 @@ function sense(g, p, D) {
   for (const e of g.players.values()) {
     if (!e.alive || e.team === p.team) continue;
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
-    if (d > 85 || d > bd) continue;
+    if (d > D.dist || d > bd) continue;
     const aware = d < 6 || Math.abs(angN(yawTo(dx, dz) - p.yaw)) < D.fov || ai.tgt === e.id;
     if (!aware) continue;
     const chest = canSee(p, e.x, e.cr ? .75 : 1.15, e.z), head = canSee(p, e.x, e.cr ? 1.16 : 1.62, e.z);
@@ -71,6 +74,7 @@ function sense(g, p, D) {
     if (ai.tgt !== best.id || !ai.vis) {
       const posture = ai.hold && p.team === 1 ? .6 : p.team === 0 ? 1.15 : 1;   // защитник на позиции уже держит угол
       ai.react = D.react * (.75 + Math.random() * .6) * (ai.tgt === best.id ? .5 : 1) * posture; ai.head = Math.random() < D.head;
+      if (ai.tgt !== best.id) ai.track = 0;
     }
     ai.tgt = best.id; ai.vis = true; ai.last = { x: best.x, z: best.z }; ai.lastT = g.time;
     g.callout[p.team] = { x: best.x, z: best.z, t: g.time };
@@ -98,7 +102,7 @@ export function updateBot(g, p, dt) {
     if (s && ai.site !== s && (p.team === 1 || Math.random() < .5)) { ai.site = s; setGoal(p, pick(SITES[s])); }
   }
   if (t && t.alive && ai.vis) {
-    fighting = true;
+    fighting = true; ai.track = (ai.track || 0) + dt;
     const ty = ai.head ? (t.cr ? 1.16 : 1.62) : (t.cr ? .75 : 1.1);
     const dx = t.x - p.x, dz = t.z - p.z, dh = Math.hypot(dx, dz);
     wantYaw = yawTo(dx, dz); wantPitch = Math.atan2(ty - eyeH(p), dh);
@@ -111,11 +115,12 @@ export function updateBot(g, p, dt) {
     if (ai.react <= 0 && err < .08 && ai.fire <= 0 && ai.reload <= 0) {
       if (ai.mag > 0) {
         const mvPen = (Math.hypot(mx, mz) > 0 ? W.move * .5 : 0);
-        const sp = W.spread * (wkey === 'sniper' ? .05 : 1) + mvPen + D.err * Math.min(1.6, .55 + dh / 40);
+        const settle = 1 + 1.8 * Math.max(0, 1 - (ai.track || 0) / D.settle);   // первые выстрелы после обнаружения неточные
+        const sp = (W.spread * (wkey === 'sniper' ? .05 : 1) + mvPen + D.err * Math.min(1.6, .55 + dh / 40)) * settle;
         const d = dirOf(ai.aimY + gauss() * sp, ai.aimP + gauss() * sp);
-        g.fire(p, [p.x, eyeH(p), p.z], d, wkey);
+        g.fire(p, [p.x, eyeH(p), p.z], d, wkey, D.dmg);
         ai.mag--;
-        ai.fire = W.auto ? W.rate * (dh > 22 ? 2.6 + Math.random() * 1.5 : 1.15) : W.rate * (1.4 + Math.random() * .8);
+        ai.fire = (W.auto ? W.rate * (dh > 22 ? 2.6 + Math.random() * 1.5 : 1.15) : W.rate * (1.4 + Math.random() * .8)) * D.tap;
         if (ai.mag <= 0 && ai.res > 0) ai.reload = W.reload;
         if (ai.mag <= 0 && ai.res <= 0 && p.cur === 'primary') { p.cur = 'pistol'; refill(p); }
       }
