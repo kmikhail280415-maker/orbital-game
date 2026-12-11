@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
-import { WEAPONS, ARMOR_PRICE, GEAR, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE } from './weapons.js';
+import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf, blockH, cellAt } from './map.js';
+import { WEAPONS, ARMOR_PRICE, GEAR, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE, STICKERS, CASES } from './weapons.js';
 import * as MDL from './models.js';
 import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS, stepNade, SMOKE_TIME, MODES, GG_LADDER, FIRE_TIME, FIRE_R, HEAD_Y } from './sim.js';
 import { HostNet, ClientNet, randomCode } from './net.js';
@@ -21,7 +21,8 @@ const S = { ph: 'lobby', tm: 0, rd: 0, sc: [0, 0], cap: [0, 0], win: -1, players
 const MD = () => MODES[S.mode] || MODES.bomb;
 const L = { insp: 0, use: false, nt: 'he', prevGun: 'primary', swing: 0, throwT: 0, shake: 0, x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
 const keys = {}; let mouseDown = false, locked = false, paused = false, inGame = false;
-const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80) };
+const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80), blood: store.get('blood', true) };
+const HITC = () => settings.blood ? 0xb01818 : 0xe8d9a8;
 
 // ---------------- Рендер ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: !TOUCH, powerPreference: 'high-performance' });
@@ -336,13 +337,16 @@ function addThemeProps(th, inst) {
 }
 const MAPS_KEY = () => curMapId;
 let curMapId = 'desert';
-function applyMap(id) { curMapId = setMap(id); buildMap(); }
+function applyMap(id) { curMapId = setMap(id); buildMap(); buildCrates(); }
 
 // ---------------- Косметика игрока: кредиты, ножи, скины ----------------
-const inv = Object.assign({ coins: 300, knives: ['tactical'], knife: 'tactical', owned: {}, eq: {} }, store.get('inv', {}));
+const inv = Object.assign({ coins: 300, knives: ['tactical'], knife: 'tactical', owned: {}, eq: {}, stk: {}, st: {}, looks: {}, look: [-1, -1] }, store.get('inv', {}));
 if (!KNIVES[inv.knife]) inv.knife = 'tactical';
+if (!Array.isArray(inv.look)) inv.look = [-1, -1];
 function saveInv() { store.set('inv', inv); }
-const myCos = () => ({ kn: inv.knife, eq: inv.eq });
+const myCos = () => ({ kn: inv.knife, eq: inv.eq, st: inv.st, lk: (inv.look[0] + 1) + 7 * (inv.look[1] + 1), rk: PROG.rankOf() });
+// Внешность бойца из закодированного p.lk: по варианту на каждую команду (−1 — случайный)
+const lookOf = p => { const l = p.lk | 0; if (l <= 0) return -1; return p.team === 0 ? (l % 7) - 1 : ((l / 7) | 0) - 1; };
 const mySkin = wk => inv.eq[wk] || 'none';
 let coinT = 0;
 function addCoins(n, why) {
@@ -356,13 +360,13 @@ PROG.hooks({ coins: (n, why) => addCoins(n, why), note: (t, big) => { if (inGame
 // ---------------- Модели бойцов ----------------
 const models = new Map();
 const hashId = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
-function makeChar(team, variant) { const c = MDL.makeChar(team, variant); scene.add(c); return c; }
+function makeChar(team, variant, look) { const c = MDL.makeChar(team, variant, look); scene.add(c); return c; }
 const wkOf = p => p.cur === 'knife' ? 'knife' : p.cur === 'nade' ? (p.nt || 'he') : (p.cur === 'primary' && p.prim) ? p.prim : (p.sec || 'pistol');
 const skinOf = (p, wk) => p.eq ? (p.eq[wk] || 'none') : (p.sk || 'none');
-function buildItem(wk, skin, kn) {
+function buildItem(wk, skin, kn, stk) {
   if (wk === 'knife') return MDL.buildKnife(kn || 'tactical', skin);
   if (WEAPONS[wk] && WEAPONS[wk].nade) return MDL.buildNade(wk);
-  return MDL.buildGun(MODEL_OF[wk] || 'glock', skin);
+  return MDL.buildGun(MODEL_OF[wk] || 'glock', skin, STICKERS[stk] ? stk : null);
 }
 
 // ---------------- Оружие в руках (вид от первого лица) ----------------
@@ -372,11 +376,11 @@ const myTeam = () => (me() ? me().team : 1);
 // Положение модели в руках: нож и граната держатся иначе, чем ствол
 const VM_POSE = { knife: { p: [.02, .02, -.02], r: [.35, .3, -.2], s: 1.7 }, nade: { p: [.03, .04, -.06], r: [.1, .2, 0], s: 1.6 }, pistol: { p: [-.02, .05, -.02], r: [.02, -.08, 0], s: 1.3 }, gun: { p: [0, 0, 0], r: [.02, -.09, 0], s: 1 } };
 function getVM() {
-  const wk = curW(), skin = wk === 'knife' ? mySkin('knife') : mySkin(wk), key = wk + '|' + skin + '|' + (wk === 'knife' ? inv.knife : '') + '|' + myTeam();
+  const wk = curW(), skin = wk === 'knife' ? mySkin('knife') : mySkin(wk), key = wk + '|' + skin + '|' + (wk === 'knife' ? inv.knife : '') + '|' + myTeam() + '|' + (inv.st[wk] || '');
   if (vmCur && vmCur.userData.key === key) return vmCur;
   let g = vmCache.get(key);
   if (!g) {
-    g = buildItem(wk, skin, inv.knife); MDL.addArms(g, myTeam());
+    g = buildItem(wk, skin, inv.knife, inv.st[wk]); MDL.addArms(g, myTeam());
     const h = g.userData.hands || {}, pose = VM_POSE[h.knife ? 'knife' : h.nade ? 'nade' : h.pistol ? 'pistol' : 'gun'];
     g.userData.key = key; g.userData.pose = pose; g.position.set(...pose.p); g.rotation.set(...pose.r); g.scale.setScalar(pose.s);
     g.traverse(o => { o.renderOrder = 10; if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
@@ -405,6 +409,111 @@ function puff(p, color, size = .35) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, color, transparent: true, depthWrite: false }));
   s.position.set(...p); s.scale.set(size, size, 1); scene.add(s); puffs.push({ o: s, t: .45, s: size });
 }
+// ---------------- Следы от пуль, кровь, гильзы ----------------
+const holeTex = tex(32, 32, g => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(10,8,6,1)'); gr.addColorStop(.35, 'rgba(25,20,15,.9)'); gr.addColorStop(.6, 'rgba(60,50,40,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+const holeMat = new THREE.MeshBasicMaterial({ map: holeTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const holeGeo = new THREE.PlaneGeometry(.13, .13), holes = [];
+function decal(mat, pos, n, size, life) {
+  const m = new THREE.Mesh(holeGeo, mat); m.scale.setScalar(size / .13);
+  m.position.set(pos[0] + n[0] * .012, pos[1] + n[1] * .012, pos[2] + n[2] * .012);
+  m.lookAt(pos[0] + n[0], pos[1] + n[1], pos[2] + n[2]); m.rotateZ(Math.random() * 6);
+  scene.add(m); holes.push({ m, t: life, life });
+  while (holes.length > 110) { const o = holes.shift(); scene.remove(o.m); }
+  return m;
+}
+// Нормаль поверхности, в которую попала пуля (стены — блоки сетки)
+function surfNormal(e, d) {
+  if (e[1] < .03) return [0, 1, 0];
+  const cx = toCell(e[0] + d[0] * .03), cz = toCell(e[2] + d[2] * .03), h = blockH(cx, cz);
+  if (!h) return null;
+  if (e[1] > h - .03) return [0, 1, 0];
+  const lx = e[0] - cx * CS, lz = e[2] - cz * CS, dx = Math.min(lx, CS - lx), dz = Math.min(lz, CS - lz);
+  return dx < dz ? [lx < CS / 2 ? -1 : 1, 0, 0] : [0, 0, lz < CS / 2 ? -1 : 1];
+}
+function bulletHole(e, d) { const n = surfNormal(e, d); if (n) decal(holeMat, e, n, .09 + Math.random() * .04, 25); }
+const bloodTex = tex(64, 64, g => { g.fillStyle = 'rgba(120,8,8,.85)'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(32 + (Math.random() - .5) * 34, 32 + (Math.random() - .5) * 34, 3 + Math.random() * 9, 0, 7); g.fill(); } });
+const bloodMat = new THREE.MeshBasicMaterial({ map: bloodTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+function bloodSplat(e) { if (!settings.blood) return; decal(bloodMat, [e[0] + (Math.random() - .5) * .6, .005, e[2] + (Math.random() - .5) * .6], [0, 1, 0], .5 + Math.random() * .5, 12); }
+const shells = [], shellGeo = new THREE.CylinderGeometry(.006, .006, .026, 6), shellMat = new THREE.MeshStandardMaterial({ color: 0xc8a040, metalness: .8, roughness: .35 }), shellRed = new THREE.MeshStandardMaterial({ color: 0xb02a20, metalness: .2, roughness: .5 });
+function ejectShell(w) {
+  if (w.melee || w.nade) return;
+  const yw = L.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw), rx = Math.cos(yw), rz = -Math.sin(yw), ey = L.y + 1.62 - .47 * L.crH;
+  const m = shells.length > 40 ? shells.shift().m : new THREE.Mesh(shellGeo, w.pellets ? shellRed : shellMat);
+  m.material = w.pellets ? shellRed : shellMat; m.scale.setScalar(w.pellets ? 1.8 : 1);
+  m.position.set(L.x + rx * .1 + fx * .32, ey - .09, L.z + rz * .1 + fz * .32); scene.add(m);
+  const sp = 1.4 + Math.random();
+  shells.push({ m, v: [rx * sp + fx * .3 + L.vx, 1.6 + Math.random(), rz * sp + fz * .3 + L.vz], t: 1.6, b: 0 });
+}
+function updateShells(dt) {
+  for (let i = shells.length - 1; i >= 0; i--) {
+    const s = shells[i]; s.t -= dt;
+    if (s.t <= 0) { scene.remove(s.m); shells.splice(i, 1); continue; }
+    s.v[1] -= 12 * dt; s.m.position.x += s.v[0] * dt; s.m.position.y += s.v[1] * dt; s.m.position.z += s.v[2] * dt;
+    s.m.rotation.x += dt * 14; s.m.rotation.z += dt * 9;
+    if (s.m.position.y < .01) { s.m.position.y = .01; if (s.v[1] < -1 && s.b < 2) { s.b++; SND.shell(); } s.v[1] = Math.abs(s.v[1]) * .3; s.v[0] *= .5; s.v[2] *= .5; }
+  }
+  for (let i = holes.length - 1; i >= 0; i--) { const h = holes[i]; h.t -= dt; if (h.t < 3) h.m.material === bloodMat ? (h.m.visible = h.t > 0) : (h.m.visible = h.t > 0); if (h.t <= 0) { scene.remove(h.m); holes.splice(i, 1); } }
+}
+function clearDecals() { for (const h of holes) scene.remove(h.m); holes.length = 0; for (const s of shells) scene.remove(s.m); shells.length = 0; }
+
+// ---------------- Деревянные ящики: разбиваются от выстрелов (только картинка) ----------------
+const crates = [], planks = [];
+let crateMat = null;
+function buildCrates() {
+  for (const c of crates) scene.remove(c.m); crates.length = 0;
+  crateMat = crateMat || new THREE.MeshLambertMaterial(); crateMat.map = curTex.wood; crateMat.needsUpdate = true;
+  let seed = 0; for (const ch of curMapId) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed >>> 8) / 16777216; };
+  const spots = [];
+  for (let z = 1; z < GH - 1; z++) for (let x = 1; x < GW - 1; x++) {
+    if (cellAt(x, z) !== '.') continue;
+    const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => cellAt(x + dx, z + dz) === '#');
+    if (nb.length === 1) spots.push([x, z, nb[0]]);
+  }
+  for (let i = 0; i < 22 && spots.length; i++) {
+    const [x, z, [dx, dz]] = spots.splice(rnd() * spots.length | 0, 1)[0];
+    const n = rnd() < .3 ? 2 : 1, sz = .5 + rnd() * .15;
+    for (let k = 0; k < n; k++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sz, sz, sz), crateMat); m.castShadow = true; m.receiveShadow = true;
+      const px = x * CS + CS / 2 + dx * (CS / 2 - sz / 2 - .05) + (rnd() - .5) * .3, pz = z * CS + CS / 2 + dz * (CS / 2 - sz / 2 - .05) + (rnd() - .5) * .3;
+      m.position.set(px, sz / 2 + k * sz, pz); m.rotation.y = rnd() * .6; scene.add(m);
+      crates.push({ m, h: sz / 2, broken: false });
+    }
+  }
+}
+function crateHits(o, e) {
+  const d = [e[0] - o[0], e[1] - o[1], e[2] - o[2]];
+  for (const c of crates) {
+    if (c.broken) continue;
+    const p = c.m.position; let t0 = 0, t1 = 1, ok = true;
+    for (let a = 0; a < 3 && ok; a++) {
+      const mn = [p.x, p.y, p.z][a] - c.h, mx = [p.x, p.y, p.z][a] + c.h;
+      if (Math.abs(d[a]) < 1e-9) { if (o[a] < mn || o[a] > mx) ok = false; continue; }
+      let ta = (mn - o[a]) / d[a], tb = (mx - o[a]) / d[a]; if (ta > tb) [ta, tb] = [tb, ta];
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 > t1) ok = false;
+    }
+    if (ok) breakCrate(c);
+  }
+}
+function breakCrate(c) {
+  c.broken = true; c.m.visible = false; const p = c.m.position;
+  SND.crack(Math.hypot(p.x - L.x, p.z - L.z), panOf(p.x, p.z));
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(c.h * 2 * (.4 + Math.random() * .5), .04, .1), crateMat);
+    m.position.set(p.x + (Math.random() - .5) * c.h, p.y + (Math.random() - .5) * c.h, p.z + (Math.random() - .5) * c.h); scene.add(m);
+    planks.push({ m, v: [(Math.random() - .5) * 4, 2 + Math.random() * 3, (Math.random() - .5) * 4], r: [Math.random() * 9, Math.random() * 9], t: 3 });
+  }
+  puff([p.x, p.y, p.z], 0xa8743c, .8);
+}
+function updatePlanks(dt) {
+  for (let i = planks.length - 1; i >= 0; i--) {
+    const k = planks[i]; k.t -= dt; if (k.t <= 0) { scene.remove(k.m); planks.splice(i, 1); continue; }
+    if (k.m.position.y > .03) { k.v[1] -= 12 * dt; k.m.position.x += k.v[0] * dt; k.m.position.y += k.v[1] * dt; k.m.position.z += k.v[2] * dt; k.m.rotation.x += k.r[0] * dt; k.m.rotation.y += k.r[1] * dt; }
+    else { k.m.position.y = .03; k.m.rotation.x = 0; k.m.rotation.z = 0; }
+  }
+}
+function resetCrates() { for (const c of crates) { c.broken = false; c.m.visible = true; } }
+
 const remoteFlash = [];
 function muzzleAt(pos) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false })); s.position.copy(pos); s.scale.set(.5, .5, 1); scene.add(s); remoteFlash.push({ o: s, t: .05 }); }
 
@@ -568,11 +677,12 @@ function localUpdate(dt) {
         if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, legs: r.legs, w: slot });
         else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW(), 1, r.legs);
         if (!w.pellets || i < 4) tracer([tipW.x, tipW.y, tipW.z], end);
-        if (r.hit) { anyHit = true; anyHead = anyHead || r.head; puff(end, 0xb01818, .45); } else puff(end, 0xcbb894, w.pellets ? .18 : .3);
+        if (r.hit) { anyHit = true; anyHead = anyHead || r.head; puff(end, HITC(), .45); bloodSplat(end); } else { puff(end, 0xcbb894, w.pellets ? .18 : .3); if (!w.pellets || i < 3) bulletHole(end, d); }
+        crateHits(o, end);
       }
       if (anyHit) hitMark(anyHead);
       // Эффекты
-      SND.shot(w.snd, 0, 0); flash.visible = true; flash.userData.t = .045; flashLight.intensity = 6;
+      SND.shot(w.snd, 0, 0); flash.visible = true; flash.userData.t = .045; flashLight.intensity = 6; ejectShell(w);
       L.kick = 1; L.recP += w.rec * (.8 + Math.random() * .4); L.recY += (Math.random() - .5) * w.rec * .8; L.spr = Math.min(.08, L.spr + w.rec * .3);
       if (curW() === 'sniper') L.scoped = false;
       if (am[0] === 0 && am[1] > 0) setTimeout(() => startReload(), 150);
@@ -606,7 +716,7 @@ function specialAttack(p, w) {
     SND.knife(!!r);
     const msg = { w: 'knife', hit: r ? r.hit.id : null, head: r ? r.head : false, heavy: heavy ? 1 : 0 };
     if (role === 'client') net.send({ t: 'shot', ...msg }); else game.remoteShot(game.players.get(myId), msg);
-    if (r) { hitMark(r.head); const q = tmap.get(r.hit.id); puff([q.x, r.head ? 1.6 : 1.1, q.z], 0xb01818, .5); }
+    if (r) { hitMark(r.head); const q = tmap.get(r.hit.id); puff([q.x, r.head ? 1.6 : 1.1, q.z], HITC(), .5); bloodSplat([q.x, 1, q.z]); }
     return;
   }
   // граната: замах и бросок
@@ -721,7 +831,9 @@ function handleEvent(e) {
     const [, sid, ox, oy, oz, ex, ey, ez, wk, hit] = e;
     if (sid === myId) return;
     tracer([ox, oy - .15, oz], [ex, ey, ez]);
-    puff([ex, ey, ez], hit ? 0xb01818 : 0xcbb894, hit ? .45 : .3);
+    puff([ex, ey, ez], hit ? HITC() : 0xcbb894, hit ? .45 : .3);
+    if (hit) bloodSplat([ex, ey, ez]); else { const D = Math.hypot(ex - ox, ey - oy, ez - oz) || 1; bulletHole([ex, ey, ez], [(ex - ox) / D, (ey - oy) / D, (ez - oz) / D]); }
+    crateHits([ox, oy, oz], [ex, ey, ez]);
     const m = models.get(sid); if (m) muzzleAt(new THREE.Vector3(ox - Math.sin(L.yaw) * 0, oy - .15, oz));
     const dist = Math.hypot(ox - L.x, oz - L.z), pan = panOf(ox, oz);
     SND.shot(WEAPONS[wk] ? WEAPONS[wk].snd : 'pistol', dist, pan);
@@ -745,7 +857,7 @@ function handleEvent(e) {
     if (vid === myId) { L.deathInfo = kid === myId ? 'Вы погибли' : 'Вас убил ' + pname(kid) + ' (' + wShort(wk) + (head ? ', в голову' : '') + ')'; if (kid !== myId) startKillcam(kid); }
     PROG.onKill(kid === myId, vid === myId, wk, !!head, S.players.get(vid));
   } else if (type === 'rs') {
-    SND.roundStart(); clearNadeFx(); clearFires(); const md = e[2] || S.mode;
+    SND.roundStart(); clearNadeFx(); clearFires(); clearDecals(); resetCrates(); const md = e[2] || S.mode;
     const goal = { bomb: p && p.team === 0 ? 'Террористы: заложите бомбу на точку A или B' : 'Спецназ: не дайте заложить бомбу', capture: p && p.team === 0 ? 'Террористы: захватите точку A или B' : 'Спецназ: удержите точки A и B', tdm: 'Бой насмерть: до ' + MODES.tdm.killsTo + ' убийств команды', duel: 'Дуэль: один на один', gungame: 'Гонка вооружений: убийство — новое оружие, финал — нож', training: 'Тренировка: 60 секунд, стреляйте по мишеням' }[md] || '';
     showCenter(MODES[md] && MODES[md].rounds ? 'Раунд ' + e[1] : MODES[md] ? MODES[md].name : '', goal, 3); if (canBuyNow()) $('buyhint').textContent = 'B — магазин';
   }
@@ -1131,8 +1243,9 @@ function dropModel(id) { const m = models.get(id); if (m) { scene.remove(m); mod
 function updateModels(dt) {
   for (const [id, p] of S.players) {
     let m = models.get(id);
-    if (!m || m.userData.team !== p.team) { dropModel(id); m = makeChar(p.team, hashId(p.id)); models.set(id, m); }
-    if (id !== myId) { const wk = wkOf(p), sk = skinOf(p, wk), hk = wk + '|' + sk + '|' + (p.kn || ''); if (m.userData.holdKey !== hk) { m.userData.holdKey = hk; MDL.setHeld(m, buildItem(wk, sk, p.kn)); } }
+    const lk = lookOf(p);
+    if (!m || m.userData.team !== p.team || m.userData.look !== lk) { dropModel(id); m = makeChar(p.team, hashId(p.id), lk); m.userData.look = lk; models.set(id, m); }
+    if (id !== myId) { const wk = wkOf(p), sk = skinOf(p, wk), st = p.stk || (p.st && p.st[wk]) || '', hk = wk + '|' + sk + '|' + (p.kn || '') + '|' + st; if (m.userData.holdKey !== hk) { m.userData.holdKey = hk; MDL.setHeld(m, buildItem(wk, sk, p.kn, st)); } }
     if (p.rx === undefined) { p.rx = p.x; p.rz = p.z; p.ryaw = p.yaw; }
     const k = role === 'client' ? Math.min(1, dt * 14) : 1;
     if (Math.hypot(p.x - p.rx, p.z - p.rz) > 4) { p.rx = p.x; p.rz = p.z; }
@@ -1156,6 +1269,19 @@ function updateModels(dt) {
     // Шаги чужих бойцов
     if (!mine && p.alive && mv > 3.5) { u.st = (u.st || 0) - dt * mv; if (u.st <= 0) { u.st = 2.4; const d = Math.hypot(p.rx - L.x, p.rz - L.z); if (d < 22) SND.step(d, panOf(p.rx, p.rz)); } }
   }
+}
+// Перезарядка: у каждого вида оружия своё движение
+const bump = (k, a, b) => k < a || k > b ? 0 : Math.sin((k - a) / (b - a) * Math.PI);
+const smooth = (a, b, k) => { const t = Math.max(0, Math.min(1, (k - a) / (b - a))); return t * t * (3 - 2 * t); };
+function reloadPose() {
+  const o = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+  if (!(L.reload > 0) || L.cur === 'knife' || L.cur === 'nade') return o;
+  const w = WEAPONS[curW()], k = 1 - L.reload / w.reload, env = smooth(0, .14, k) * (1 - smooth(.86, 1, k)), kind = iconKind(curW());
+  if (kind === 'pistol') { o.rx = .4 * env; o.rz = .25 * env; o.y = -.03 * env - .04 * bump(k, .3, .5); o.z = .03 * bump(k, .72, .86); }
+  else if (kind === 'shotgun') { o.rz = .45 * env; o.rx = -.15 * env; o.y = -.04 * env + .015 * Math.sin(k * Math.PI * 8) * env; }
+  else if (kind === 'sniper') { o.rz = .3 * env; o.rx = -.1 * env; o.y = -.04 * env - .05 * bump(k, .35, .55); o.x = -.025 * (bump(k, .12, .3) + bump(k, .72, .9)); }
+  else { const lmg = kind === 'lmg'; o.rz = (lmg ? .2 : .55) * env; o.rx = (lmg ? -.45 : -.25) * env; o.y = -.06 * env - .06 * bump(k, .28, .46) + .03 * bump(k, .6, .7); o.rx += .12 * bump(k, .6, .7); o.ry = .1 * env; }
+  return o;
 }
 function updateCamera(dt) {
   const p = me();
@@ -1184,9 +1310,10 @@ function updateCamera(dt) {
     if (L.throwT > 0) { L.throwT = Math.max(0, L.throwT - dt * 1.9); const k = L.throwT > .55 ? (1 - L.throwT) / .45 : L.throwT / .55; v.position.y += k * .08; v.position.z += k * .14; v.rotation.x -= k * .9; }
     if (L.shake > 0) { L.shake = Math.max(0, L.shake - dt * 2); camera.rotation.x += (Math.random() - .5) * L.shake * .05; camera.rotation.y += (Math.random() - .5) * L.shake * .05; }
     const speed = Math.hypot(L.vx, L.vz); L.bob = (L.bob || 0) + dt * speed * 1.8;
-    vm.position.set(vmBase.x + Math.sin(L.bob) * .012 * Math.min(1, speed / 4), vmBase.y + Math.abs(Math.cos(L.bob)) * .012 * Math.min(1, speed / 4) - (L.reload > 0 ? .15 : 0) - (L.swap || 0) * .4, vmBase.z + L.kick * .05);
+    const rp = reloadPose();
+    vm.position.set(vmBase.x + Math.sin(L.bob) * .012 * Math.min(1, speed / 4) + rp.x, vmBase.y + Math.abs(Math.cos(L.bob)) * .012 * Math.min(1, speed / 4) + rp.y - (L.swap || 0) * .4, vmBase.z + L.kick * .05 + rp.z);
     const sw = Math.min(1, (L.swap || 0) / .35);   // доставание оружия: снизу, с поворотом
-    vm.rotation.set(L.kick * .08 + (L.reload > 0 ? -.5 : 0) - sw * sw * 1.1, sw * .35, sw * .5);
+    vm.rotation.set(L.kick * .08 + rp.rx - sw * sw * 1.1, sw * .35 + rp.ry, sw * .5 + rp.rz);
     v.updateMatrix(); flash.position.copy(v.userData.tip).applyMatrix4(v.matrix);
     L.spec = null; if (killcam) { killcam = null; $('kcam').classList.add('hidden'); }
   } else if (killcam && killcam.t > 0 && S.players.get(killcam.id)) {
@@ -1227,7 +1354,7 @@ function frame(now) {
     if (role !== 'client') hostTick(dt);
     if (role === 'host') hostNetTick(dt);
     localUpdate(dt);
-    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateNadeFx(dt); updateFires(dt); updateBombFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
+    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateNadeFx(dt); updateFires(dt); updateShells(dt); updatePlanks(dt); updateBombFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
     renderer.render(scene, camera);
   } else if (!$('menu').classList.contains('hidden') || !$('lobby').classList.contains('hidden')) {
     // Фон меню — облёт карты
@@ -1341,6 +1468,7 @@ $('leave').onclick = () => location.href = location.pathname;
 $('sens').value = settings.sens; $('sensv').textContent = (+settings.sens).toFixed(2); $('vol').value = settings.vol; $('fov').value = settings.fov; $('fovv').textContent = settings.fov;
 $('sens').oninput = () => { settings.sens = +$('sens').value; $('sensv').textContent = settings.sens.toFixed(2); store.set('sens', settings.sens); };
 $('vol').oninput = () => { settings.vol = +$('vol').value; SND.setVolume(settings.vol); store.set('vol', settings.vol); };
+$('blood').checked = settings.blood; $('blood').onchange = () => { settings.blood = $('blood').checked; store.set('blood', settings.blood); };
 $('fov').oninput = () => { settings.fov = +$('fov').value; $('fovv').textContent = settings.fov; store.set('fov', settings.fov); };
 $('resume').onclick = () => {
   if (S.ph === 'over' && role !== 'client') { game.startMatch(); syncFromGame(); resetLocal(); overText = null; PROG.matchStart(S.mode, curMapId); if (net) net.broadcast(game.snapshot()); $('pause').querySelector('h3').textContent = 'Пауза'; $('resume').textContent = 'Продолжить'; }
@@ -1351,7 +1479,7 @@ $('quit').onclick = () => location.href = location.pathname;
 
 // ---------------- Арсенал ----------------
 let prevR = null, prevScene = null, prevCam = null; const prevCache = new Map();
-function preview(key, build) {
+function preview(key, build, tall) {
   if (prevCache.has(key)) return prevCache.get(key);
   if (!prevR) {
     prevR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); prevR.setSize(260, 150); prevR.setPixelRatio(1);
@@ -1362,52 +1490,166 @@ function preview(key, build) {
   }
   const obj = build(); prevScene.add(obj);
   const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-  const D = Math.max(sz.z * 1.05, sz.y * 1.9) * 1.55;
-  prevCam.position.set(c.x + D, c.y + D * .18, c.z - D * .12); prevCam.lookAt(c);
+  const D = tall ? sz.y * 2.4 : Math.max(sz.z * 1.05, sz.y * 1.9) * 1.55;
+  if (tall) { prevCam.position.set(c.x, c.y + .35, c.z + D); prevCam.lookAt(c.x, c.y, c.z); }
+  else { prevCam.position.set(c.x + D, c.y + D * .18, c.z - D * .12); prevCam.lookAt(c); }
   prevR.render(prevScene, prevCam); const url = prevR.domElement.toDataURL('image/png');
   prevScene.remove(obj); obj.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   prevCache.set(key, url); return url;
 }
 let arsTab = 'knives';
 function openArsenal() { $('menu').classList.add('hidden'); $('arsenal').classList.remove('hidden'); renderArsenal(); }
-function closeArsenal() { $('arsenal').classList.add('hidden'); $('menu').classList.remove('hidden'); $('menucoins').textContent = inv.coins; }
+function closeArsenal() { if (caseBusy) return; $('arsenal').classList.add('hidden'); $('menu').classList.remove('hidden'); $('menucoins').textContent = inv.coins; }
 $('arsbtn').onclick = openArsenal; $('arsclose').onclick = closeArsenal;
 $('menucoins').textContent = inv.coins;
-document.querySelectorAll('#arsenal .tab').forEach(b => b.onclick = () => { arsTab = b.dataset.t; document.querySelectorAll('#arsenal .tab').forEach(x => x.classList.toggle('on', x === b)); renderArsenal(); });
-$('arsw').innerHTML = SKINNABLE.map(k => `<option value="${k}">${k === 'knife' ? 'Нож (' + KNIVES[inv.knife].name + ')' : WEAPONS[k].name}</option>`).join('');
-$('arsw').value = 'rifle'; $('arsw').onchange = renderArsenal;
+document.querySelectorAll('#arsenal .tab').forEach(b => b.onclick = () => { if (caseBusy) return; arsTab = b.dataset.t; document.querySelectorAll('#arsenal .tab').forEach(x => x.classList.toggle('on', x === b)); renderArsenal(); });
+const GUNS_SK = SKINNABLE.filter(k => k !== 'knife');
+function fillArsW() {
+  const list = arsTab === 'stickers' ? GUNS_SK : SKINNABLE, cur = $('arsw').value;
+  $('arsw').innerHTML = list.map(k => `<option value="${k}">${k === 'knife' ? 'Нож (' + KNIVES[inv.knife].name + ')' : WEAPONS[k].name}</option>`).join('');
+  $('arsw').value = list.includes(cur) ? cur : 'rifle';
+}
+$('arsw').onchange = renderArsenal;
+const gunPrev = (wk, skin, st) => preview('s:' + wk + ':' + skin + ':' + (wk === 'knife' ? inv.knife : '') + ':' + (st || ''), () => wk === 'knife' ? MDL.buildKnife(inv.knife, skin) : MDL.buildGun(MODEL_OF[wk], skin, st));
+const charPrev = (team, look) => preview('c:' + team + ':' + look, () => { const c = MDL.makeChar(team, 1, look); c.remove(c.userData.marker); c.rotation.y = Math.PI + .45; return c; }, true);
+const card = (img, title, note, btn, cls = '') => `<div class="acard${cls}"><img src="${img}" alt="">${title}<span class="note">${note}</span>${btn}</div>`;
+const abtn = (act, id, label, dis, ghost) => `<button class="btn${ghost ? ' ghost' : ''}" data-act="${act}" data-id="${id}" ${dis ? 'disabled' : ''}>${label}</button>`;
 function renderArsenal() {
-  $('arscoins').textContent = inv.coins; $('arsweap').classList.toggle('hidden', arsTab !== 'skins');
-  const grid = $('arsgrid'); let html = '';
+  $('arscoins').textContent = inv.coins; $('menucoins').textContent = inv.coins;
+  $('arsweap').classList.toggle('hidden', arsTab !== 'skins' && arsTab !== 'stickers');
+  if (arsTab === 'skins' || arsTab === 'stickers') fillArsW();
+  const grid = $('arsgrid'); let html = ''; grid.className = '';
   if (arsTab === 'knives') {
     for (const [id, k] of Object.entries(KNIVES)) {
       const own = inv.knives.includes(id), eq = inv.knife === id;
       const img = preview('k:' + id + ':' + mySkin('knife'), () => MDL.buildKnife(id, mySkin('knife')));
-      html += `<div class="acard${eq ? ' eq' : ''}"><img src="${img}" alt=""><b>${k.name}</b><span class="note">${own ? (eq ? 'Выбран' : 'Куплен') : k.price + ' кр.'}</span>
-        <button class="btn${own ? ' ghost' : ''}" data-act="${own ? 'eqk' : 'buyk'}" data-id="${id}" ${eq || (!own && inv.coins < k.price) ? 'disabled' : ''}>${eq ? 'Выбран' : own ? 'Взять' : 'Купить'}</button></div>`;
+      html += card(img, `<b>${k.name}</b>`, own ? (eq ? 'Выбран' : 'Куплен') : k.price + ' кр.', abtn(own ? 'eqk' : 'buyk', id, eq ? 'Выбран' : own ? 'Взять' : 'Купить', eq || (!own && inv.coins < k.price), own), eq ? ' eq' : '');
     }
-  } else {
+  } else if (arsTab === 'skins') {
     const wk = $('arsw').value;
     for (const [id, sk] of Object.entries(SKINS)) {
       const own = id === 'none' || inv.owned[wk + ':' + id], eq = mySkin(wk) === id;
-      const img = preview('s:' + wk + ':' + id + ':' + (wk === 'knife' ? inv.knife : ''), () => wk === 'knife' ? MDL.buildKnife(inv.knife, id) : MDL.buildGun(MODEL_OF[wk], id));
-      html += `<div class="acard${eq ? ' eq' : ''}"><img src="${img}" alt=""><b class="t${sk.tier}">${sk.name}</b><span class="note">${own ? (eq ? 'Надет' : 'Куплен') : sk.price + ' кр.'}</span>
-        <button class="btn${own ? ' ghost' : ''}" data-act="${own ? 'eqs' : 'buys'}" data-id="${id}" ${eq || (!own && inv.coins < sk.price) ? 'disabled' : ''}>${eq ? 'Надет' : own ? 'Надеть' : 'Купить'}</button></div>`;
+      html += card(gunPrev(wk, id, inv.st[wk]), `<b class="t${sk.tier}">${sk.name}</b>`, own ? (eq ? 'Надет' : 'Куплен') : sk.price + ' кр.', abtn(own ? 'eqs' : 'buys', id, eq ? 'Надет' : own ? 'Надеть' : 'Купить', eq || (!own && inv.coins < sk.price), own), eq ? ' eq' : '');
+    }
+  } else if (arsTab === 'stickers') {
+    const wk = $('arsw').value, cur = inv.st[wk] || '';
+    html += card(gunPrev(wk, mySkin(wk), ''), '<b>Без наклейки</b>', cur ? '' : 'Выбрано', abtn('eqst', '', cur ? 'Снять' : 'Выбрано', !cur, true), cur ? '' : ' eq');
+    for (const [id, st] of Object.entries(STICKERS)) {
+      const own = !!inv.stk[id], eq = cur === id;
+      html += card(MDL.stickerTex(id).image.toDataURL(), `<b>${st.name}</b>`, own ? (eq ? 'Наклеена' : 'Куплена — можно клеить на любое оружие') : st.price + ' кр.', abtn(own ? 'eqst' : 'buyst', id, eq ? 'Наклеена' : own ? 'Наклеить' : 'Купить', eq || (!own && inv.coins < st.price), own), (eq ? ' eq' : '') + ' stk');
+    }
+  } else if (arsTab === 'cases') {
+    grid.className = 'cases';
+    for (const [id, c] of Object.entries(CASES)) {
+      const t = Object.entries(c.tiers).map(([tr, w]) => `<span class="t${tr}">${TIER_NAMES[tr]} ${w}%</span>`).join(' · ');
+      html += `<div class="acard casecard" style="--cc:${c.color}"><div class="caseimg">${caseSvg(c.color)}</div><b>${c.name}</b><span class="note">${c.knife >= 1 ? 'Гарантированный нож' : t + (c.knife ? ` · <span class="t5">нож ${Math.round(c.knife * 100)}%</span>` : '')}</span><span class="note">Повтор возвращает часть цены кредитами.</span>
+        ${abtn('case', id, 'Открыть · ' + c.price + ' кр.', inv.coins < c.price)}</div>`;
+    }
+  } else if (arsTab === 'looks') {
+    for (const team of [0, 1]) {
+      html += `<h4 class="lookh t${team}">${TEAM_NAMES[team]}</h4>`;
+      const cur = inv.look[team];
+      html += card(charPrev(team, -1), '<b>Случайный</b>', 'Каждый матч по-разному', abtn('eql', team + ':-1', cur === -1 ? 'Выбран' : 'Выбрать', cur === -1, true), cur === -1 ? ' eq look' : ' look');
+      MDL.LOOKS[team].forEach((l, i) => {
+        const own = !l.price || inv.looks[team + ':' + i], eq = cur === i;
+        html += card(charPrev(team, i), `<b>${l.name}</b>`, own ? (eq ? 'Выбран' : 'Доступен') : l.price + ' кр.', abtn(own ? 'eql' : 'buyl', team + ':' + i, eq ? 'Выбран' : own ? 'Выбрать' : 'Купить', eq || (!own && inv.coins < l.price), own), (eq ? ' eq' : '') + ' look');
+      });
     }
   }
   grid.innerHTML = html;
 }
 $('arsgrid').addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled || caseBusy) return;
   const id = b.dataset.id, act = b.dataset.act, wk = $('arsw').value;
-  if (act === 'buyk') { const pr = KNIVES[id].price; if (inv.coins < pr) return; inv.coins -= pr; inv.knives.push(id); inv.knife = id; }
+  const pay = pr => { if (inv.coins < pr) return false; inv.coins -= pr; return true; };
+  if (act === 'buyk') { if (!pay(KNIVES[id].price)) return; inv.knives.push(id); inv.knife = id; }
   else if (act === 'eqk') inv.knife = id;
-  else if (act === 'buys') { const pr = SKINS[id].price; if (inv.coins < pr) return; inv.coins -= pr; inv.owned[wk + ':' + id] = true; inv.eq[wk] = id; }
+  else if (act === 'buys') { if (!pay(SKINS[id].price)) return; inv.owned[wk + ':' + id] = true; inv.eq[wk] = id; }
   else if (act === 'eqs') { if (id === 'none') delete inv.eq[wk]; else inv.eq[wk] = id; }
+  else if (act === 'buyst') { if (!pay(STICKERS[id].price)) return; inv.stk[id] = true; inv.st[wk] = id; }
+  else if (act === 'eqst') { if (id) inv.st[wk] = id; else delete inv.st[wk]; }
+  else if (act === 'buyl' || act === 'eql') {
+    const [t, i] = id.split(':').map(Number);
+    if (act === 'buyl') { if (!pay(MDL.LOOKS[t][i].price)) return; inv.looks[id] = true; }
+    inv.look[t] = i;
+  }
+  else if (act === 'case') { openCase(id); return; }
   saveInv(); SND.initAudio(); SND.beep(act.startsWith('buy') ? 900 : 600, .06, .12, 'triangle');
-  $('arsw').options[SKINNABLE.indexOf('knife')].textContent = 'Нож (' + KNIVES[inv.knife].name + ')';
   renderArsenal();
 });
+
+// ---- Кейсы ----
+const TIER_NAMES = { 1: 'обычный', 2: 'редкий', 3: 'особый', 4: 'легендарный', 5: 'нож' };
+const caseSvg = col => `<svg viewBox="0 0 120 80" width="100%" height="100%"><rect x="10" y="18" width="100" height="56" rx="6" fill="${col}" stroke="#0008" stroke-width="3"/><rect x="10" y="18" width="100" height="16" rx="6" fill="#0003"/><rect x="48" y="10" width="24" height="12" rx="3" fill="none" stroke="#2a241c" stroke-width="5"/><rect x="52" y="40" width="16" height="12" rx="2" fill="#e8d27a" stroke="#0006" stroke-width="2"/><path d="M22 60h76" stroke="#0004" stroke-width="3"/></svg>`;
+let caseBusy = false;
+function rollItem(c) {
+  if (Math.random() < c.knife) { const ks = Object.keys(KNIVES).filter(k => k !== 'tactical'); return { kind: 'knife', id: ks[Math.random() * ks.length | 0], tier: 5 }; }
+  let r = Math.random() * 100, tier = 1;
+  for (const [t, w] of Object.entries(c.tiers)) { if ((r -= w) < 0) { tier = +t; break; } tier = +t; }
+  const ids = Object.keys(SKINS).filter(k => SKINS[k].tier === tier);
+  return { kind: 'skin', id: ids[Math.random() * ids.length | 0], wk: GUNS_SK[Math.random() * GUNS_SK.length | 0], tier };
+}
+const itemImg = it => it.kind === 'knife' ? preview('k:' + it.id + ':none', () => MDL.buildKnife(it.id, 'none')) : gunPrev(it.wk, it.id, '');
+const itemName = it => it.kind === 'knife' ? KNIVES[it.id].name : WEAPONS[it.wk].short + ' · ' + SKINS[it.id].name;
+function openCase(cid) {
+  const c = CASES[cid]; if (caseBusy || inv.coins < c.price) return;
+  inv.coins -= c.price; saveInv(); SND.initAudio(); caseBusy = true;
+  const win = rollItem(c), N = 44, WIN_AT = 38;
+  const filler = Array.from({ length: 12 }, () => rollItem(cid === 'blade' ? CASES.elite : c));
+  const items = Array.from({ length: N }, (_, i) => i === WIN_AT ? win : filler[(i * 7 + 3) % filler.length]);
+  const box = $('caseroll'); box.classList.remove('hidden');
+  box.innerHTML = `<div class="cr"><h3>${c.name}</h3><div class="crwin"><div class="crline"></div><div class="strip">${items.map(it => `<div class="ci t${it.tier}"><img src="${itemImg(it)}" alt=""><span>${itemName(it)}</span></div>`).join('')}</div></div><div id="crres" class="crres"></div></div>`;
+  const strip = box.querySelector('.strip'), W = 132, view = box.querySelector('.crwin').clientWidth;
+  const target = WIN_AT * W + W / 2 - view / 2 + (Math.random() - .5) * (W * .7);
+  strip.style.transform = 'translateX(0)';
+  let last = 0, done = false;
+  const tick = () => {
+    if (done) return;
+    const m = new DOMMatrix(getComputedStyle(strip).transform), x = -m.m41, n = Math.floor((x + view / 2) / W);
+    if (n !== last) { last = n; SND.caseTick(); }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(() => { strip.style.transition = 'transform 5.6s cubic-bezier(.1,.7,.12,1)'; strip.style.transform = `translateX(${-target}px)`; requestAnimationFrame(tick); });
+  setTimeout(() => {
+    done = true;
+    let note;
+    if (win.kind === 'knife') {
+      if (inv.knives.includes(win.id)) { const back = Math.round(KNIVES[win.id].price * .5); inv.coins += back; note = `Этот нож у вас уже есть — возвращено ${back} кр.`; }
+      else { inv.knives.push(win.id); inv.knife = win.id; note = 'Нож добавлен и выбран.'; }
+    } else {
+      const key = win.wk + ':' + win.id;
+      if (inv.owned[key]) { const back = Math.round(SKINS[win.id].price * .4); inv.coins += back; note = `Такой скин уже есть — возвращено ${back} кр.`; }
+      else { inv.owned[key] = true; inv.eq[win.wk] = win.id; note = 'Скин добавлен и надет.'; }
+    }
+    saveInv(); SND.caseWin(win.tier >= 4 ? 2 : win.tier >= 3 ? 1 : 0);
+    box.querySelectorAll('.ci')[WIN_AT].classList.add('won');
+    $('crres').innerHTML = `<b class="t${win.tier}">${itemName(win)}</b><span class="note">${TIER_NAMES[win.tier]} · ${note}</span><div class="row2"><button class="btn ghost" id="crok">Забрать</button><button class="btn" id="cragain" ${inv.coins < c.price ? 'disabled' : ''}>Ещё раз · ${c.price} кр.</button></div>`;
+    caseBusy = false;
+    $('crok').onclick = () => { box.classList.add('hidden'); renderArsenal(); };
+    $('cragain').onclick = () => { box.classList.add('hidden'); openCase(cid); renderArsenal(); };
+    $('arscoins').textContent = inv.coins;
+  }, 5900);
+}
+
+// ---- Профиль: звание, задания, статистика, рекорды ----
+const MODE_SHORT = m => (MODES[m] && MODES[m].short) || m;
+function renderProfile() {
+  const P = PROG.state(), r = PROG.rankOf(), a = PROG.rankXP(r), b = PROG.rankXP(Math.min(PROG.RANKS.length - 1, r + 1)), st = P.st;
+  const pct = r >= PROG.RANKS.length - 1 ? 100 : Math.round((P.xp - a) / Math.max(1, b - a) * 100);
+  const kd = ((st.kills || 0) / Math.max(1, st.deaths || 0)).toFixed(2), hsp = Math.round((st.heads || 0) / Math.max(1, st.kills || 0) * 100);
+  const fav = Object.entries(P.wk).sort((x, y) => y[1] - x[1])[0];
+  const h = Math.floor(PROG.msUntilReset() / 3600000), mi = Math.floor(PROG.msUntilReset() / 60000) % 60;
+  const stat = [['Матчей', st.matches || 0], ['Побед', st.wins || 0], ['Убийств', st.kills || 0], ['Смертей', st.deaths || 0], ['У/С', kd], ['В голову', hsp + '%'], ['Раундов выиграно', st.rounds || 0], ['Бомб заложено', st.plants || 0], ['Бомб обезврежено', st.defuses || 0], ['Лучший матч', (P.best.kills || 0) + ' убийств'], ['Рекорд стрельбища', P.best.training ? P.best.training.hits + ' попаданий, точность ' + P.best.training.acc + '%' : '—'], ['Любимое оружие', fav ? (fav[0] === 'knife' ? 'Нож' : (WEAPONS[fav[0]] ? WEAPONS[fav[0]].name : fav[0])) + ' (' + fav[1] + ')' : '—']];
+  $('profbody').innerHTML = `
+    <div class="prank">${PROG.rankIcon(r, 64)}<div><b>${esc(myName())}</b><div>${PROG.rankName(r)}</div><div class="xpbar"><i style="width:${pct}%"></i></div><span class="note">${r >= PROG.RANKS.length - 1 ? 'Высшее звание' : `${P.xp - a} / ${b - a} опыта до звания «${PROG.rankName(r + 1)}»`}</span></div></div>
+    <h4>Задания дня <span class="note">обновятся через ${h} ч ${mi} мин</span></h4>
+    ${PROG.quests().map(q => `<div class="quest${q.done ? ' done' : ''}"><span>${q.done ? '✔ ' : ''}${q.t}</span><span class="note">${q.p} / ${q.n} · +${q.r} кр.</span><div class="xpbar"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div></div>`).join('')}
+    <h4>Статистика</h4><div class="pstats">${stat.map(([k, v]) => `<div><span class="note">${k}</span><b>${v}</b></div>`).join('')}</div>
+    <h4>Лучшие матчи на этом устройстве</h4>
+    ${P.rec.length ? `<table class="rec"><tr><th>#</th><th>Режим</th><th>Карта</th><th>У</th><th>Г</th><th>С</th><th></th></tr>${P.rec.map((x, i) => `<tr><td>${i + 1}</td><td>${MODE_SHORT(x.mode)}</td><td>${MAPS[x.map] ? MAPS[x.map].name : x.map || ''}</td><td>${x.k}</td><td>${x.h}</td><td>${x.d}</td><td>${x.won ? '<span class="good">победа</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="note">Сыграйте матч — здесь появятся рекорды.</p>'}`;
+}
+$('profbtn').onclick = () => { $('menu').classList.add('hidden'); $('profile').classList.remove('hidden'); renderProfile(); };
+$('profclose').onclick = () => { $('profile').classList.add('hidden'); $('menu').classList.remove('hidden'); };
 
 // ---------------- Сенсорное управление ----------------
 const T = { jx: 0, jy: 0, crouch: false, use: false, ptrs: new Map() };

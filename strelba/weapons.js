@@ -73,6 +73,25 @@ export const SKINS = {
   flame:   { name: 'Пламя', price: 1400, tier: 4 },
   gold:    { name: 'Золото', price: 2500, tier: 4 },
 };
+// Наклейки на оружие (рисуются в models.js)
+export const STICKERS = {
+  star:   { name: 'Звезда', price: 80 },
+  bolt:   { name: 'Молния', price: 80 },
+  heart:  { name: 'Сердце', price: 100 },
+  target: { name: 'Мишень', price: 100 },
+  smile:  { name: 'Улыбка', price: 120 },
+  paw:    { name: 'Лапа', price: 120 },
+  gg:     { name: 'GG', price: 150 },
+  crown:  { name: 'Корона', price: 200 },
+  flame:  { name: 'Огонёк', price: 200 },
+  rubezh: { name: 'Рубеж 5×5', price: 300 },
+};
+// Кейсы: случайный скин (или нож) за кредиты
+export const CASES = {
+  army:  { name: 'Армейский кейс', price: 250, tiers: { 1: 60, 2: 30, 3: 10 }, knife: 0, color: '#6f8a4a' },
+  elite: { name: 'Элитный кейс', price: 650, tiers: { 2: 50, 3: 34, 4: 16 }, knife: .07, color: '#5a6fb8' },
+  blade: { name: 'Кейс с ножом', price: 1600, tiers: {}, knife: 1, color: '#b8862a' },
+};
 // Какая 3D-модель у какого оружия
 export const MODEL_OF = { pistol: 'glock', beretta: 'beretta', fiveseven: 'fiveseven', kobra: 'deagle', uzi: 'uzi', smg: 'mp5', aks74u: 'aksu', p90: 'p90', shotgun: 'pump', saiga: 'saiga', g36: 'g36', rifle: 'ak', vihr: 'm4', scar: 'scar', dmr: 'svd', sniper: 'sv98', lmg: 'pkm' };
 export const SKINNABLE = [...Object.keys(MODEL_OF), 'knife'];

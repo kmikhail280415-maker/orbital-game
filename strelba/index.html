@@ -202,6 +202,27 @@ body.touch #wslots{display:none}
 .acard img{width:100%;aspect-ratio:26/15;object-fit:contain;background:radial-gradient(ellipse at center,#2c2720,#14110d);border-radius:8px}
 .acard b{font-size:15px}.acard .t1{color:#8fc46a}.acard .t2{color:#5aa8ff}.acard .t3{color:#c77dff}.acard .t4{color:#ffb020}
 .acard .btn{min-height:38px;padding:6px 10px;font-size:14px}
+.acard .t5,.t5{color:#ff5a5a}.t1{color:#8fc46a}.t2{color:#5aa8ff}.t3{color:#c77dff}.t4{color:#ffb020}
+.tabs{flex-wrap:wrap}.tab{min-width:90px}
+.row2{display:flex;gap:8px;margin-top:12px}.row2 .btn{flex:1}
+.lookh{grid-column:1/-1;margin:6px 0 0}.lookh.t0{color:var(--atk)}.lookh.t1{color:var(--def)}
+.acard.look img{aspect-ratio:1/1}.acard.stk img{object-fit:contain;padding:10px}
+.casecard .caseimg{height:110px;background:radial-gradient(ellipse at center,color-mix(in srgb,var(--cc) 40%,#14110d),#14110d);border-radius:8px;padding:8px}
+#caseroll{z-index:30;background:#000c;display:flex;align-items:center;justify-content:center}
+#caseroll.hidden{display:none}
+.cr{width:min(900px,96vw);background:var(--panel,#1b1712);border:1px solid var(--line);border-radius:14px;padding:16px}
+.crwin{position:relative;overflow:hidden;border-radius:10px;background:#0c0a08;height:150px}
+.crline{position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffcc33;z-index:2;box-shadow:0 0 10px #ffcc33}
+.strip{display:flex;position:absolute;left:0;top:10px;will-change:transform}
+.ci{flex:none;width:124px;margin:0 4px;height:128px;border-radius:8px;background:#1a1611;border-bottom:4px solid currentColor;display:flex;flex-direction:column;align-items:center;padding:4px;font-size:11px;text-align:center}
+.ci img{width:116px;height:70px;object-fit:contain}.ci span{color:#e8dcc8}
+.ci.won{background:#2a2316;box-shadow:0 0 0 2px currentColor inset}
+.crres{min-height:90px;display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:12px}.crres b{font-size:20px}
+.prank{display:flex;gap:16px;align-items:center}.prank>div{flex:1}.prank b{font-size:20px}
+.xpbar{height:8px;background:#0008;border-radius:4px;overflow:hidden;margin:6px 0}.xpbar i{display:block;height:100%;background:var(--acc)}
+.quest{background:#0f0d0a;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;display:grid;grid-template-columns:1fr auto}.quest .xpbar{grid-column:1/-1}.quest.done{border-color:#3e7a3a}.quest.done span:first-child{color:#8fd47a}
+.pstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px}.pstats>div{background:#0f0d0a;border-radius:8px;padding:6px 10px;display:flex;flex-direction:column}
+table.rec{width:100%;border-collapse:collapse;font-size:14px}table.rec td,table.rec th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}.good{color:#8fd47a}
 @media(max-height:520px){h1{font-size:40px}.lead{font-size:13px;margin-bottom:10px}.screen{padding:14px}.menu{gap:14px}}
 @keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
 .clock.bomb #clock{color:#ff5a4a;animation:blink 1s steps(2) infinite}@keyframes blink{50%{opacity:.55}}
@@ -298,6 +319,7 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
   <input type="range" id="vol" min="0" max="1" step="0.05" value="0.6">
   <label class="f">Угол обзора: <b id="fovv">80</b>°</label>
   <input type="range" id="fov" min="65" max="105" step="1" value="80">
+  <label class="chk"><input type="checkbox" id="blood" checked> Показывать кровь</label>
   <div class="row"><button class="btn" id="resume">Продолжить</button><button class="btn ghost" id="quit">Выйти в меню</button></div>
   <button class="btn ghost tonly hidden" id="editbtn2" style="width:100%;margin-top:10px">Настроить кнопки</button>
 </div>
@@ -342,7 +364,7 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
       <label class="f" for="mapsel" style="margin-top:6px">Карта</label>
       <select id="mapsel"></select>
       <div class="sep"></div>
-      <button class="btn ghost" id="arsbtn" style="width:100%;margin-top:12px">Арсенал: ножи и скины · <b id="menucoins">0</b> кр.</button>
+      <div class="row2"><button class="btn ghost" id="arsbtn">Арсенал · <b id="menucoins">0</b> кр.</button><button class="btn ghost" id="profbtn">Профиль</button></div>
       <div class="sep"></div>
       <h3>Бой с ботами</h3>
       <button class="btn" id="solo" style="width:100%">Играть</button>
@@ -390,10 +412,19 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
 <div class="screen hidden" id="arsenal">
   <div class="card ars">
     <div class="arshead"><h3>Арсенал</h3><span class="coins"><b id="arscoins">0</b> кр.</span><button class="btn ghost" id="arsclose">Назад</button></div>
-    <div class="tabs"><button class="tab on" data-t="knives">Ножи</button><button class="tab" data-t="skins">Скины на оружие</button></div>
+    <div class="tabs"><button class="tab on" data-t="knives">Ножи</button><button class="tab" data-t="skins">Скины</button><button class="tab" data-t="stickers">Наклейки</button><button class="tab" data-t="cases">Кейсы</button><button class="tab" data-t="looks">Бойцы</button></div>
     <div id="arsweap" class="hidden"><label class="f" for="arsw">Оружие</label><select id="arsw"></select></div>
     <div id="arsgrid"></div>
     <p class="note">Кредиты: победа в раунде +20, убийство +5 (в голову +8, ножом +20), матч +150 за победу и +40 за поражение. Покупки хранятся на этом устройстве.</p>
+  </div>
+</div>
+
+<div class="screen hidden" id="caseroll"></div>
+<div class="screen hidden" id="profile">
+  <div class="card ars">
+    <div class="arshead"><h3>Профиль</h3><button class="btn ghost" id="profclose">Назад</button></div>
+    <div id="profbody"></div>
+    <p class="note">Опыт, задания и статистика хранятся на этом устройстве.</p>
   </div>
 </div>
 

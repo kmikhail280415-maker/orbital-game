@@ -87,3 +87,5 @@ export function bigBoom(dist = 0, pan = 0) { noiseBurst({ dur: 2.2, f: 220, g: 1
 export function radio() { beep(1400, .03, .08, 'square'); setTimeout(() => beep(900, .05, .06, 'square'), 50); }
 export function caseTick() { beep(1000 + Math.random() * 200, .025, .08, 'triangle'); }
 export function caseWin(t = 1) { [523, 659, 784, 1047].slice(0, 2 + t).forEach((f, i) => setTimeout(() => beep(f, .2, .16, 'triangle'), i * 110)); }
+export function crack(dist = 0, pan = 0) { noiseBurst({ dur: .22, f: 700, type: 'bandpass', g: .6, q: 1.5, dist, pan }); setTimeout(() => noiseBurst({ dur: .12, f: 1800, type: 'bandpass', g: .3, q: 3, dist, pan }), 40); }
+export function shell() { beep(3600 + Math.random() * 900, .02, .025, 'triangle'); }

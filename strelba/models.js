@@ -261,11 +261,59 @@ const GUN = {
 };
 const DEFAULT_FURN = { ak: 'wood', saiga: 'polymer', aksu: 'wood', svd: 'wood', pump: 'wood', sv98: 'olive', pkm: 'wood', g36: 'polymer', glock: 'polymer', fiveseven: 'polymer', deagle: 'polymer', beretta: 'black' };
 const DEFAULT_BODY = { glock: 'polymer', fiveseven: 'tan', deagle: 'metal', beretta: 'metal', g36: 'polymer', p90: 'polymer', scar: 'tan', m4: 'black' };
-export function buildGun(model, skin) {
+export function buildGun(model, skin, sticker) {
   const sm = skinMat(skin), f = GUN[model] || GUN.glock;
   const M = { body: sm || GM[DEFAULT_BODY[model] || 'metal'], furn: sm || GM[DEFAULT_FURN[model] || 'polymer'], metal: GM.metal, black: GM.black };
   const g = f(M); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (sticker) addSticker(g, sticker);
   return g;
+}
+
+// ---------- Наклейки ----------
+const stickCache = new Map();
+export function stickerTex(id) {
+  if (stickCache.has(id)) return stickCache.get(id);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.translate(64, 64); g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = '#fff';
+  const star = (r1, r2, n = 5) => { g.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1, a = -Math.PI / 2 + i * Math.PI / n; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); };
+  const fillStroke = col => { g.stroke(); g.fillStyle = col; g.fill(); };
+  if (id === 'star') { star(54, 22); fillStroke('#ffcc22'); }
+  else if (id === 'bolt') { g.beginPath(); [[10, -56], [-30, 8], [-2, 8], [-14, 56], [30, -10], [2, -10]].forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); fillStroke('#ffe14a'); }
+  else if (id === 'heart') { g.beginPath(); g.moveTo(0, 44); g.bezierCurveTo(-60, 0, -40, -50, 0, -20); g.bezierCurveTo(40, -50, 60, 0, 0, 44); fillStroke('#e8304a'); }
+  else if (id === 'target') { for (const [r, col] of [[54, '#e8304a'], [40, '#fff'], [26, '#e8304a'], [12, '#fff']]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = col; g.fill(); } }
+  else if (id === 'smile') { g.beginPath(); g.arc(0, 0, 52, 0, 7); fillStroke('#ffd23a'); g.fillStyle = '#222'; g.beginPath(); g.arc(-18, -12, 7, 0, 7); g.arc(18, -12, 7, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#222'; g.beginPath(); g.arc(0, 4, 28, .3, Math.PI - .3); g.stroke(); }
+  else if (id === 'paw') { g.fillStyle = '#f2efe6'; g.strokeStyle = '#333'; g.lineWidth = 5; for (const [x, y, r] of [[0, 18, 26], [-34, -14, 12], [-12, -36, 12], [12, -36, 12], [34, -14, 12]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); } }
+  else if (id === 'gg') { g.font = 'bold 76px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 10; g.strokeText('GG', 0, 4); g.fillStyle = '#29c46a'; g.fillText('GG', 0, 4); }
+  else if (id === 'crown') { g.beginPath(); [[-50, 34], [-50, -26], [-25, 4], [0, -40], [25, 4], [50, -26], [50, 34]].forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); fillStroke('#ffc21a'); }
+  else if (id === 'flame') { g.beginPath(); g.moveTo(0, 56); g.bezierCurveTo(-50, 40, -40, -10, -10, -56); g.bezierCurveTo(-6, -20, 20, -30, 18, -50); g.bezierCurveTo(50, -10, 46, 40, 0, 56); fillStroke('#ff7a1a'); g.beginPath(); g.moveTo(0, 50); g.bezierCurveTo(-22, 40, -18, 10, -2, -10); g.bezierCurveTo(4, 10, 24, 20, 0, 50); g.fillStyle = '#ffe14a'; g.fill(); }
+  else { g.fillStyle = '#d24a2a'; g.beginPath(); g.roundRect ? g.roundRect(-58, -38, 116, 76, 14) : g.rect(-58, -38, 116, 76); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.font = 'bold 30px Arial'; g.textAlign = 'center'; g.fillText('РУБЕЖ', 0, -6); g.font = 'bold 26px Arial'; g.fillText('5×5', 0, 24); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; stickCache.set(id, t); return t;
+}
+// Наклейка на обе стороны ствольной коробки: ищем поверхность лучом
+export function addSticker(gun, id) {
+  if (!id) return;
+  gun.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(gun), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const size = Math.min(.075, Math.max(.04, sz.y * .38));
+  const meshes = []; gun.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const mat = new THREE.MeshStandardMaterial({ map: stickerTex(id), transparent: true, roughness: .5, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  const rc = new THREE.Raycaster();
+  // ищем на верхней части оружия у середины длины место, где наклейка помещается целиком
+  const fits = (side, y, z) => [[0, 0], [size * .4, size * .4], [-size * .4, -size * .4], [size * .4, -size * .4], [-size * .4, size * .4]].every(([dy, dz]) => {
+    rc.set(new THREE.Vector3(c.x + side * (sz.x + .2), y + dy, z + dz), new THREE.Vector3(-side, 0, 0)); return rc.intersectObjects(meshes, false).length > 0; });
+  let spot = null;
+  for (let k = 0; k < 14 && !spot; k++) for (const dz of [0, -.04, .04, -.08, .08, -.12]) {
+    const y = box.max.y - size * .55 - k * .012, z = c.z + dz;
+    if (fits(1, y, z) && fits(-1, y, z)) { spot = [y, z]; break; }
+  }
+  if (!spot) return;
+  for (const side of [1, -1]) {
+    rc.set(new THREE.Vector3(c.x + side * (sz.x + .2), spot[0], spot[1]), new THREE.Vector3(-side, 0, 0));
+    const hit = rc.intersectObjects(meshes, false)[0]; if (!hit) continue;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+    m.position.copy(hit.point).add(new THREE.Vector3(side * .0015, 0, 0)); m.rotation.y = side * Math.PI / 2;
+    gun.worldToLocal(m.position); gun.add(m);
+  }
 }
 
 // ---------- Ножи ----------
@@ -389,15 +437,26 @@ function spetsPatch() {
 function cbox(w, h, d, m, x, y, z, parent, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; parent.add(b); return b; }
 function ccyl(r, h, m, x, y, z, parent, seg = 10, r2 = r) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; }
 // variant — число, по которому выбирается внешность (у каждого бойца своя)
-export function makeChar(team, variant = 0) {
+// Облики бойцов, которые можно выбрать в «Арсенале» (look 0…5). Для спецназа — расцветка формы, для террористов — одежда.
+export const LOOKS = [
+  [{ name: 'Боевик', price: 0 }, { name: 'Наёмник', price: 0 }, { name: 'Партизан', price: 0 }, { name: 'Подрывник', price: 400 }, { name: 'Пустынный рейдер', price: 500 }, { name: 'Главарь', price: 800 }],
+  [{ name: 'Штурмовик', price: 0 }, { name: 'Городской камуфляж', price: 0 }, { name: 'Лесной камуфляж', price: 0 }, { name: 'Пустынный камуфляж', price: 400 }, { name: 'Зимний', price: 500 }, { name: 'Ночной (чёрный)', price: 800 }],
+];
+const SP_PAL = [   // брюки, куртка, жилет, подсумки, шлем
+  [0x34404f, 0x3c4858, 0x4a5140, 0x5a6249, 0x3a4048], [0x5a5e66, 0x6a6e76, 0x4a4e56, 0x5c6068, 0x4a4e56], [0x4a5a38, 0x56663e, 0x3e4a2e, 0x55603e, 0x4a5636],
+  [0x9a8460, 0xa8936c, 0x8a7a58, 0x96845e, 0x8f7e5a], [0xc8ccd2, 0xd8dce2, 0xa0a6ae, 0xb4bac2, 0xe8eaee], [0x1c1e22, 0x22252a, 0x18191c, 0x2a2c30, 0x1e2024],
+];
+const T_OUT = [[0, 0], [1, 2], [2, 1], [3, 3], [1, 1], [2, 3]];   // для облика террориста: [брюки, куртка]
+export function makeChar(team, variant = 0, look = -1) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const T = team === 1, v = Math.abs(variant | 0);
-  const skin = cm([0xd9a77e, 0xc48a5f, 0x9b6a46, 0xe2b894][v % 4]);
+  const T = team === 1, v0 = Math.abs(variant | 0), v = look >= 0 ? (T ? v0 : look) : v0, sp = SP_PAL[T && look >= 0 ? look % 6 : 0];
+  const skin = cm([0xd9a77e, 0xc48a5f, 0x9b6a46, 0xe2b894][v0 % 4]);
   // Цвета
-  const pantsC = T ? 0x34404f : [0x3a4a66, 0x5a5a3c, 0x2a2a2a, 0x6e6450][v % 4];
-  const topC = T ? 0x3c4858 : [0x5b5b3a, 0x8a7650, 0x4a3426, 0x55565c][(v >> 1) % 4];
-  const vestC = T ? 0x4a5140 : 0x3b2f22, bootC = T ? 0x161616 : [0x3a2a1c, 0xcfc8b8, 0x222222][v % 3];
-  const pants = cm(pantsC), top = cm(topC), vest = cm(vestC), boot = cm(bootC), dark = cm(0x1a1a1a), pad = cm(T ? 0x23262a : 0x2a2a2a), pouch = cm(T ? 0x5a6249 : 0x4a3b28);
+  const to = look >= 0 && !T ? T_OUT[look % 6] : null;
+  const pantsC = T ? sp[0] : [0x3a4a66, 0x5a5a3c, 0x2a2a2a, 0x6e6450][to ? to[0] : v % 4];
+  const topC = T ? sp[1] : look === 5 && !T ? 0x2a2a2a : [0x5b5b3a, 0x8a7650, 0x4a3426, 0x55565c][to ? to[1] : (v >> 1) % 4];
+  const vestC = T ? sp[2] : look === 4 && !T ? 0x8a7650 : 0x3b2f22, bootC = T ? 0x161616 : [0x3a2a1c, 0xcfc8b8, 0x222222][v % 3];
+  const pants = cm(pantsC), top = cm(topC), vest = cm(vestC), boot = cm(bootC), dark = cm(0x1a1a1a), pad = cm(T ? 0x23262a : 0x2a2a2a), pouch = cm(T ? sp[3] : 0x4a3b28);
   // Ноги
   const legs = [-.12, .12].map((x, i) => {
     const g = new THREE.Group(); g.position.set(x, .82, 0);
@@ -444,7 +503,7 @@ export function makeChar(team, variant = 0) {
       cbox(.16, .1, .05, cm(0x2b2b2b), 0, -.06, -.14, head); ccyl(.04, .05, cm(0x3a3a3a), .07, -.07, -.18, head, 10).rotation.x = Math.PI / 2; ccyl(.04, .05, cm(0x3a3a3a), -.07, -.07, -.18, head, 10).rotation.x = Math.PI / 2;
     }
     // Шлем
-    const helmM = cm(v % 3 === 2 ? 0x5a5e44 : 0x3a4048);
+    const helmM = cm(look >= 0 ? sp[4] : v % 3 === 2 ? 0x5a5e44 : 0x3a4048);
     const hel = new THREE.Mesh(new THREE.SphereGeometry(.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), helmM); hel.scale.set(1, .85, 1.08); hel.position.y = .07; hel.castShadow = true; head.add(hel);
     cbox(.04, .03, .16, dark, .16, .06, 0, head); cbox(.04, .03, .16, dark, -.16, .06, 0, head);   // рельсы
     cbox(.08, .05, .03, dark, 0, .12, -.17, head);                                                // крепление ПНВ

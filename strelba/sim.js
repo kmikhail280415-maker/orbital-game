@@ -109,7 +109,7 @@ export class Game {
     const p = { id, name, team, bot, x: 0, z: 0, yaw: 0, pitch: 0, cr: false, hp: 100, ar: 0, hm: 0, kit: 0, alive: false, money: 800, k: 0, d: 0, prim: null, sec: 'pistol', cur: 'pistol', sp: 0, mv: 0, nh: 0, nf: 0, ns: 0, nm: 0, nd: 0, nt: 'he', kn: 'tactical', eq: {}, lk: -1, rk: 0, bomb: 0, act: 0, actP: 0, use: false, gg: 0, ko: 0, prot: 0, resp: 0 };
     if (bot) {   // ботам — случайные ножи и иногда скины, чтобы было видно разнообразие
       const ks = Object.keys(KNIVES), ss = Object.keys(SKINS).filter(k => k !== 'none');
-      p.kn = ks[Math.random() * ks.length | 0]; p.rk = 1 + (Math.random() * 12 | 0);
+      p.kn = ks[Math.random() * ks.length | 0]; p.rk = 1 + (Math.random() * 12 | 0); p.lk = Math.random() < .5 ? 0 : 1 + (Math.random() * 48 | 0);
       for (const w of Object.keys(MODEL_OF)) if (Math.random() < .3) p.eq[w] = ss[Math.random() * ss.length | 0];
     }
     this.players.set(id, p); return p;
@@ -118,7 +118,7 @@ export class Game {
     if (!p || !cos) return;
     if (KNIVES[cos.kn]) p.kn = cos.kn;
     p.eq = sanitizeEq(cos.eq);
-    p.lk = Number.isInteger(cos.lk) && cos.lk >= 0 && cos.lk < 12 ? cos.lk : -1;
+    p.lk = Number.isInteger(cos.lk) && cos.lk >= 0 && cos.lk < 49 ? cos.lk : -1;
     p.rk = Number.isInteger(cos.rk) && cos.rk >= 0 && cos.rk < 40 ? cos.rk : 0;
     p.st = sanitizeSt(cos.st);
   }
