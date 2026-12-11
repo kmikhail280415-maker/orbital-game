@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Рубеж 5×5 — тактический шутер</title>
+<meta name="description" content="Командный 3D-шутер от первого лица в браузере: раунды 5 на 5 против ботов или с друзьями онлайн по коду комнаты.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--atk:#e0663a;--def:#3f86e8;--ink:#f4efe6;--bg:#15120e;--panel:rgba(20,17,13,.82);--line:rgba(255,255,255,.14);--acc:#ffcf4a;--good:#7ee08a;--bad:#ff5a4a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 Rubik,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+.hidden{display:none!important}
+/* ---------- меню ---------- */
+.screen{position:fixed;inset:0;overflow:auto;background:radial-gradient(1200px 600px at 70% 10%,#5a3b22 0%,transparent 60%),linear-gradient(160deg,#2a2016,#120f0b 70%);display:grid;place-items:center;padding:24px;z-index:20}
+.menu{width:min(980px,100%);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){.menu{grid-template-columns:1fr}}
+h1{font:400 clamp(44px,7vw,78px)/.95 "Russo One",sans-serif;margin:0 0 10px;letter-spacing:.5px}
+h1 span{color:var(--acc)}
+.lead{color:#d7cbb8;max-width:46ch;margin:0 0 18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h3{margin:0 0 12px;font:400 20px "Russo One",sans-serif}
+label.f{display:block;font-size:13px;color:#c9bca8;margin:10px 0 4px}
+input[type=text],select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0d0b08;font-size:16px}
+input[type=text]:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.btn{min-height:48px;padding:10px 18px;border-radius:10px;border:0;background:var(--acc);color:#1d1406;font:400 17px "Russo One",sans-serif;cursor:pointer;transition:transform .08s}
+.btn:active{transform:translateY(2px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.atk{background:var(--atk);color:#fff}.btn.def{background:var(--def);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.sep{height:1px;background:var(--line);margin:16px 0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;color:#d7cbb8}
+kbd{font:500 12px Rubik,sans-serif;background:#2b241b;border:1px solid #4a3f30;border-bottom-width:3px;border-radius:6px;padding:2px 7px;color:#fff;white-space:nowrap}
+.err{color:var(--bad);min-height:1.4em;margin:8px 0 0}
+.note{font-size:13px;color:#b5a892}
+.code{font:400 46px/1 "Russo One",sans-serif;letter-spacing:6px;color:var(--acc)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.team{border-radius:10px;padding:10px;border:1px solid var(--line);min-height:160px}
+.team h4{margin:0 0 6px;font:400 16px "Russo One",sans-serif}
+.team.t0 h4{color:var(--atk)}.team.t1 h4{color:var(--def)}
+.team li{list-style:none;padding:3px 0;border-bottom:1px dashed var(--line)}
+.team ul{margin:0;padding:0}
+.chk{display:flex;align-items:center;gap:8px;min-height:40px}
+.chk input{width:20px;height:20px}
+/* ---------- HUD ---------- */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-weight:500;text-shadow:0 1px 2px #000a}
+.top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px}
+.sc{font:400 26px "Russo One",sans-serif;padding:4px 14px;border-radius:8px;background:var(--panel)}
+.sc.t0{color:var(--atk)}.sc.t1{color:var(--def)}
+.clock{font:400 22px "Russo One",sans-serif;background:var(--panel);padding:6px 14px;border-radius:8px;min-width:96px;text-align:center}
+.clock small{display:block;font:500 11px Rubik;color:#cfc3ae;letter-spacing:.3px}
+#caps{position:absolute;top:70px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.cap{background:var(--panel);padding:4px 10px;border-radius:8px;font-size:13px;width:150px}
+.cap i{display:block;height:6px;background:#0008;border-radius:3px;margin-top:3px;overflow:hidden}
+.cap i b{display:block;height:100%;background:var(--atk)}
+#feed{position:absolute;top:10px;right:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:14px}
+#feed div{background:var(--panel);padding:3px 10px;border-radius:6px;animation:fadein .2s}
+#feed .me{outline:1px solid var(--acc)}
+.c0{color:var(--atk)}.c1{color:var(--def)}
+#radar{position:absolute;top:10px;left:10px;width:180px;height:180px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.bl{position:absolute;left:16px;bottom:14px;display:flex;gap:16px;align-items:flex-end}
+.big{font:400 40px/1 "Russo One",sans-serif}
+.lbl{font-size:12px;color:#d6c9b3;display:block}
+.br{position:absolute;right:16px;bottom:14px;text-align:right}
+.money{position:absolute;left:16px;bottom:78px;font:400 22px "Russo One",sans-serif;color:var(--good)}
+#buyhint{position:absolute;left:16px;bottom:108px;font-size:13px;color:#ffe7a6}
+#xh{position:absolute;left:50%;top:50%;width:0;height:0}
+#xh i{position:absolute;background:#9dff9d;box-shadow:0 0 2px #000}
+#xh .h{height:2px;width:9px;top:-1px}#xh .v{width:2px;height:9px;left:-1px}
+#xh .dot{width:2px;height:2px;left:-1px;top:-1px}
+#hitm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transition:opacity .15s}
+#hitm.on{opacity:1;transition:none}
+#hitm::before,#hitm::after{content:"";position:absolute;left:12px;top:-2px;width:2px;height:30px;background:#fff;transform:rotate(45deg);box-shadow:0 0 2px #000}
+#hitm::after{transform:rotate(-45deg)}
+#hitm.head::before,#hitm.head::after{background:var(--bad)}
+#dmg{position:absolute;inset:0;opacity:0;transition:opacity .5s;background:radial-gradient(ellipse at center,transparent 55%,rgba(200,0,0,.45))}
+#dmg.on{opacity:1;transition:none}
+#dmgdir{position:absolute;left:50%;top:50%;width:0;height:0}
+#dmgdir i{position:absolute;left:-40px;top:-150px;width:80px;height:24px;border-radius:50%/100% 100% 0 0;border-top:6px solid rgba(255,60,40,.9);opacity:0;transition:opacity .9s}
+#center{position:absolute;left:50%;top:26%;transform:translateX(-50%);text-align:center;font:400 34px/1.1 "Russo One",sans-serif;text-shadow:0 2px 8px #000}
+#center small{display:block;font:500 17px Rubik;margin-top:6px;color:#efe3cf}
+#sub{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);text-align:center;font-size:16px;background:var(--panel);padding:6px 14px;border-radius:8px}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0 33vmin,#000 33.3vmin)}
+#scope::before,#scope::after{content:"";position:absolute;background:#000}
+#scope::before{left:0;right:0;top:50%;height:1px}#scope::after{top:0;bottom:0;left:50%;width:1px}
+#board,#buy,#pause{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;backdrop-filter:blur(6px)}
+#board{width:min(760px,96vw)}
+#board table{width:100%;border-collapse:collapse;font-size:14px}
+#board td,#board th{padding:5px 8px;text-align:right;white-space:nowrap}
+#board th{font-weight:500;color:#c9bca8}
+#board td:first-child,#board th:first-child{text-align:left}
+#board tr.me td{color:var(--acc)}
+#board tr.dead td{opacity:.45}
+#buy{width:min(520px,94vw);pointer-events:auto}
+#buy h3,#pause h3{margin:0 0 10px;font:400 22px "Russo One",sans-serif}
+.item{display:flex;gap:12px;align-items:center;width:100%;min-height:52px;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0006;cursor:pointer;text-align:left}
+.item:hover:not(:disabled){border-color:var(--acc)}
+.item:disabled{opacity:.4;cursor:not-allowed}
+.item kbd{flex:none}.item span{flex:1}.item b{color:var(--good)}
+.item small{display:block;color:#bfb29d;font-size:12px}
+#pause{width:min(460px,94vw);pointer-events:auto;text-align:center}
+#pause .row{margin-top:10px}
+input[type=range]{width:100%}
+@keyframes fadein{from{opacity:0;transform:translateY(-4px)}}
+@media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<div id="hud" class="hidden">
+  <canvas id="radar" width="360" height="360"></canvas>
+  <div class="top"><div class="sc t0" id="sc0">0</div><div class="clock"><span id="clock">1:55</span><small id="phase">Раунд 1</small></div><div class="sc t1" id="sc1">0</div></div>
+  <div id="caps"></div>
+  <div id="feed"></div>
+  <div id="dmg"></div>
+  <div id="dmgdir"><i></i></div>
+  <div id="scope" class="hidden"></div>
+  <div id="xh"><i class="h" id="xl"></i><i class="h" id="xr"></i><i class="v" id="xt"></i><i class="v" id="xb"></i><i class="dot"></i></div>
+  <div id="hitm"></div>
+  <div id="center"></div>
+  <div id="sub" class="hidden"></div>
+  <div id="buyhint"></div>
+  <div class="money" id="money">$800</div>
+  <div class="bl">
+    <div><span class="lbl">Здоровье</span><span class="big" id="hp">100</span></div>
+    <div><span class="lbl">Броня</span><span class="big" id="ar">0</span></div>
+  </div>
+  <div class="br"><span class="lbl" id="wname">Пистолет</span><span class="big" id="ammo">12 / 48</span></div>
+</div>
+
+<div id="board" class="hidden"></div>
+
+<div id="buy" class="hidden">
+  <h3>Магазин <span class="note" id="buytime"></span></h3>
+  <div id="buylist"></div>
+  <p class="note">Клавиши 1–4 или клик. Закрыть — <kbd>B</kbd> или <kbd>Esc</kbd>.</p>
+</div>
+
+<div id="pause" class="hidden">
+  <h3>Пауза</h3>
+  <p class="note" id="pausenote">Кликните по игре, чтобы продолжить.</p>
+  <label class="f">Чувствительность мыши: <b id="sensv">1.0</b></label>
+  <input type="range" id="sens" min="0.2" max="3" step="0.05" value="1">
+  <label class="f">Громкость</label>
+  <input type="range" id="vol" min="0" max="1" step="0.05" value="0.6">
+  <label class="f">Угол обзора: <b id="fovv">80</b>°</label>
+  <input type="range" id="fov" min="65" max="105" step="1" value="80">
+  <div class="row"><button class="btn" id="resume">Продолжить</button><button class="btn ghost" id="quit">Выйти в меню</button></div>
+</div>
+
+<!-- Главное меню -->
+<div class="screen" id="menu">
+  <div class="menu">
+    <div>
+      <h1>Рубеж <span>5×5</span></h1>
+      <p class="lead">Командный тактический шутер. Атака должна захватить одну из точек A или B, защита — удержать их до конца раунда. Деньги за победы и убийства, оружие покупается в начале раунда. До 7 побед.</p>
+      <div class="card">
+        <h3>Управление</h3>
+        <div class="keys">
+          <span><kbd>W A S D</kbd></span><span>движение</span>
+          <span><kbd>Мышь</kbd></span><span>прицел, <kbd>ЛКМ</kbd> — огонь, <kbd>ПКМ</kbd> — оптика снайперки</span>
+          <span><kbd>Shift</kbd> / <kbd>C</kbd></span><span>шаг (тише и точнее) / присесть</span>
+          <span><kbd>Пробел</kbd></span><span>прыжок</span>
+          <span><kbd>R</kbd></span><span>перезарядка</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>Q</kbd></span><span>основное / пистолет / сменить</span>
+          <span><kbd>B</kbd></span><span>магазин (первые 25 секунд раунда)</span>
+          <span><kbd>Tab</kbd></span><span>таблица счёта</span>
+          <span><kbd>Esc</kbd></span><span>пауза и настройки</span>
+        </div>
+        <p class="note" style="margin:12px 0 0">Нужны клавиатура и мышь. На телефоне игра не работает.</p>
+      </div>
+    </div>
+    <div class="card">
+      <label class="f" for="name">Ваш позывной</label>
+      <input type="text" id="name" maxlength="16" placeholder="Например, Сокол">
+      <div class="row">
+        <div><label class="f" for="diff">Сложность ботов</label>
+          <select id="diff"><option value="easy">Лёгкие</option><option value="normal" selected>Обычные</option><option value="hard">Сильные</option></select></div>
+        <div><label class="f" for="team">Команда</label>
+          <select id="team"><option value="0">Атака</option><option value="1">Защита</option><option value="r">Случайно</option></select></div>
+      </div>
+      <div class="sep"></div>
+      <h3>Бой с ботами</h3>
+      <button class="btn" id="solo" style="width:100%">Играть 5 на 5</button>
+      <div class="sep"></div>
+      <h3>Онлайн с друзьями</h3>
+      <button class="btn ghost" id="host" style="width:100%">Создать комнату</button>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="code" maxlength="5" placeholder="Код комнаты" style="text-transform:uppercase;letter-spacing:3px">
+        <button class="btn ghost" id="join">Войти</button>
+      </div>
+      <p class="err" id="menuerr"></p>
+      <p class="note">Онлайн работает напрямую между компьютерами. В строгих сетях (школа, офис) соединение может не установиться.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Лобби -->
+<div class="screen hidden" id="lobby">
+  <div class="card" style="width:min(640px,100%)">
+    <h3 id="lobbytitle">Комната</h3>
+    <p class="note" id="lobbystatus">Подключение…</p>
+    <div id="codebox" class="hidden">
+      <div class="code" id="lobbycode">-----</div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="copylink">Скопировать ссылку для друга</button></div>
+      <p class="note" id="copied"></p>
+    </div>
+    <div class="teams"><div class="team t0"><h4>Атака</h4><ul id="l0"></ul></div><div class="team t1"><h4>Защита</h4><ul id="l1"></ul></div></div>
+    <div class="row"><button class="btn atk" id="toatk">В атаку</button><button class="btn def" id="todef">В защиту</button></div>
+    <div id="hostopts" class="hidden">
+      <div class="sep"></div>
+      <label class="chk"><input type="checkbox" id="fill" checked> Дополнять команды ботами до 5 человек</label>
+      <button class="btn" id="start" style="width:100%;margin-top:8px">Начать матч</button>
+    </div>
+    <p class="err" id="lobbyerr"></p>
+    <button class="btn ghost" id="leave" style="width:100%;margin-top:6px">Выйти</button>
+  </div>
+</div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

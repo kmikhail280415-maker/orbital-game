@@ -1,0 +1,166 @@
+// Искусственный интеллект ботов
+import { rayWorld, findPath, walkable, moveCircle, SITES, SITE_CENTER, center, toCell, solid } from './map.js';
+import { WEAPONS } from './weapons.js';
+import { RADIUS, eyeH, dirOf } from './sim.js';
+
+export const DIFF = {
+  easy:   { react: .8,  turn: 3.2, err: .05,  head: .12, fov: 1.0,  strafe: 0 },
+  normal: { react: .45, turn: 5.5, err: .028, head: .3,  fov: 1.15, strafe: .6 },
+  hard:   { react: .26, turn: 9,   err: .016, head: .5,  fov: 1.35, strafe: 1 },
+};
+const MID = [[19, 13], [20, 13], [21, 14], [18, 17], [21, 18]];
+const pick = a => a[Math.random() * a.length | 0];
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 1.5;
+const angN = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
+
+function buyFor(g, p) {
+  if (!p.prim) {
+    if (p.money >= 2800 + 650) g.buy(p, Math.random() < .15 && p.money >= 4600 + 650 ? 'sniper' : 'rifle');
+    else if (p.money >= 1300 && Math.random() < .7) g.buy(p, 'smg');
+  }
+  if (p.ar < 100 && p.money >= 650) g.buy(p, 'armor');
+}
+function refill(p) {
+  const w = WEAPONS[p.cur === 'primary' ? p.prim : 'pistol'];
+  p.ai.mag = w.mag; p.ai.res = w.res;
+}
+export function botRoundStart(g, p, idx) {
+  buyFor(g, p);
+  p.cur = p.prim ? 'primary' : 'pistol';
+  p.ai = { path: null, pi: 0, goal: null, hold: false, holdYaw: p.yaw, tgt: null, vis: false, react: 0, last: null, lastT: -99,
+    strafe: 1, strafeT: 0, fire: 0, reload: 0, think: Math.random() * .2, chk: 1, cx: p.x, cz: p.z, alert: null, aimY: p.yaw, aimP: 0, head: false, site: null, waitT: Math.random() * 1.5 };
+  refill(p);
+  if (p.team === 0) {
+    const s = idx === 4 ? (g.plan === 'a' ? 'b' : 'a') : g.plan;
+    p.ai.site = s; setGoal(p, pick(SITES[s]));
+  } else {
+    const role = ['a', 'b', 'a', 'b', 'm'][idx % 5];
+    p.ai.site = role === 'm' ? null : role;
+    setGoal(p, role === 'm' ? pick(MID) : pick(SITES[role]));
+  }
+}
+function setGoal(p, cell) {
+  const ai = p.ai; ai.goal = cell; ai.hold = false;
+  ai.path = findPath(p.x, p.z, cell[0], cell[1]); ai.pi = 0;
+}
+// Слух: выстрел рядом настораживает ботов другой команды
+export function botHear(g, s) {
+  for (const b of g.players.values()) {
+    if (!b.bot || !b.alive || b.team === s.team || !b.ai) continue;
+    if (Math.hypot(b.x - s.x, b.z - s.z) < 34) b.ai.alert = { x: s.x, z: s.z, t: g.time };
+  }
+}
+function canSee(p, x, y, z) {
+  const ey = eyeH(p), dx = x - p.x, dy = y - ey, dz = z - p.z, L = Math.hypot(dx, dy, dz);
+  return rayWorld(p.x, ey, p.z, dx / L, dy / L, dz / L, L) >= L - .05;
+}
+function sense(g, p, D) {
+  const ai = p.ai; let best = null, bd = 1e9, bestHeadOnly = false;
+  for (const e of g.players.values()) {
+    if (!e.alive || e.team === p.team) continue;
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    if (d > 85 || d > bd) continue;
+    const aware = d < 6 || Math.abs(angN(yawTo(dx, dz) - p.yaw)) < D.fov || ai.tgt === e.id;
+    if (!aware) continue;
+    const chest = canSee(p, e.x, e.cr ? .75 : 1.15, e.z), head = canSee(p, e.x, e.cr ? 1.16 : 1.62, e.z);
+    if (!chest && !head) continue;
+    best = e; bd = d; bestHeadOnly = !chest;
+  }
+  if (best) {
+    if (ai.tgt !== best.id || !ai.vis) {
+      const posture = ai.hold && p.team === 1 ? .6 : p.team === 0 ? 1.15 : 1;   // защитник на позиции уже держит угол
+      ai.react = D.react * (.75 + Math.random() * .6) * (ai.tgt === best.id ? .5 : 1) * posture; ai.head = Math.random() < D.head;
+    }
+    ai.tgt = best.id; ai.vis = true; ai.last = { x: best.x, z: best.z }; ai.lastT = g.time;
+    g.callout[p.team] = { x: best.x, z: best.z, t: g.time };
+    if (bestHeadOnly) ai.head = true;
+  } else ai.vis = false;
+}
+export function updateBot(g, p, dt) {
+  const ai = p.ai; if (!ai) return;
+  const D = DIFF[g.diff] || DIFF.normal;
+  if (g.ph === 'end') { p.mv = 0; return; }
+  const wkey = p.cur === 'primary' ? p.prim : 'pistol', W = WEAPONS[wkey];
+  ai.think -= dt; ai.fire -= dt; ai.react -= dt;
+  if (ai.think <= 0) { ai.think = .1 + Math.random() * .05; sense(g, p, D); }
+  if (ai.reload > 0) { ai.reload -= dt; if (ai.reload <= 0) { const need = W.mag - ai.mag, take = Math.min(need, ai.res); ai.mag += take; ai.res -= take; } }
+  if (ai.waitT > 0) ai.waitT -= dt;
+  const t = ai.tgt && g.players.get(ai.tgt);
+  let wantYaw = ai.aimY, wantPitch = 0, mx = 0, mz = 0, speed = 4.6, fighting = false;
+  // Защита стягивается к точке, которую захватывают
+  if (p.team === 1 && !ai.vis) for (const s of ['a', 'b']) if (g.cap[s] > .05 && ai.site !== s) { ai.site = s; setGoal(p, pick(SITES[s])); }
+  // Доклады союзников: противник замечен у точки — стягиваемся туда
+  const co = g.callout[p.team];
+  if (co && !ai.vis && g.time - co.t < 5) {
+    let s = null, bd = 26;
+    for (const k of ['a', 'b']) { const d = Math.hypot(co.x - SITE_CENTER[k].x, co.z - SITE_CENTER[k].z); if (d < bd) { bd = d; s = k; } }
+    if (s && ai.site !== s && (p.team === 1 || Math.random() < .5)) { ai.site = s; setGoal(p, pick(SITES[s])); }
+  }
+  if (t && t.alive && ai.vis) {
+    fighting = true;
+    const ty = ai.head ? (t.cr ? 1.16 : 1.62) : (t.cr ? .75 : 1.1);
+    const dx = t.x - p.x, dz = t.z - p.z, dh = Math.hypot(dx, dz);
+    wantYaw = yawTo(dx, dz); wantPitch = Math.atan2(ty - eyeH(p), dh);
+    if (D.strafe > 0 && wkey !== 'sniper') {
+      ai.strafeT -= dt; if (ai.strafeT <= 0) { ai.strafeT = .4 + Math.random() * .8; ai.strafe = Math.random() < .5 ? -1 : 1; }
+      mx = Math.cos(wantYaw) * ai.strafe; mz = -Math.sin(wantYaw) * ai.strafe; speed = 2.6 * D.strafe;
+    }
+    p.cr = dh > 25 && wkey !== 'sniper' && D.strafe < 1 && Math.random() < .02 ? !p.cr : p.cr;
+    const err = Math.abs(angN(wantYaw - ai.aimY)) + Math.abs(wantPitch - ai.aimP);
+    if (ai.react <= 0 && err < .08 && ai.fire <= 0 && ai.reload <= 0) {
+      if (ai.mag > 0) {
+        const mvPen = (Math.hypot(mx, mz) > 0 ? W.move * .5 : 0);
+        const sp = W.spread * (wkey === 'sniper' ? .05 : 1) + mvPen + D.err * Math.min(1.6, .55 + dh / 40);
+        const d = dirOf(ai.aimY + gauss() * sp, ai.aimP + gauss() * sp);
+        g.fire(p, [p.x, eyeH(p), p.z], d, wkey);
+        ai.mag--;
+        ai.fire = W.auto ? W.rate * (dh > 22 ? 2.6 + Math.random() * 1.5 : 1.15) : W.rate * (1.4 + Math.random() * .8);
+        if (ai.mag <= 0 && ai.res > 0) ai.reload = W.reload;
+        if (ai.mag <= 0 && ai.res <= 0 && p.cur === 'primary') { p.cur = 'pistol'; refill(p); }
+      }
+    }
+  } else {
+    if (p.cr && !(ai.hold && p.team === 1)) p.cr = false;
+    let goal = null;
+    if (ai.last && g.time - ai.lastT < 4) goal = ai.last;
+    else if (ai.alert && g.time - ai.alert.t < 3) { wantYaw = yawTo(ai.alert.x - p.x, ai.alert.z - p.z); }
+    if (goal) {
+      if (!ai.chase || Math.hypot(ai.chase.x - goal.x, ai.chase.z - goal.z) > 2) { ai.chase = { ...goal }; ai.path = findPath(p.x, p.z, toCell(goal.x), toCell(goal.z)); ai.pi = 0; ai.hold = false; }
+      if (Math.hypot(goal.x - p.x, goal.z - p.z) < 1.5) { ai.last = null; ai.chase = null; if (ai.goal) setGoal(p, ai.goal); }
+    }
+    if (ai.waitT <= 0 && ai.path && ai.pi < ai.path.length) {
+      if (ai.pi + 1 < ai.path.length && ai.chk-- <= 0) { ai.chk = 3; while (ai.pi + 1 < ai.path.length && walkable(p.x, p.z, ai.path[ai.pi + 1].x, ai.path[ai.pi + 1].z) && ai.pi < ai.path.length - 2) ai.pi++; }
+      const w = ai.path[ai.pi], dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
+      if (d < .45) ai.pi++;
+      else { mx = dx / d; mz = dz / d; if (!(ai.alert && g.time - ai.alert.t < 3)) wantYaw = yawTo(dx, dz); }
+      if (ai.pi >= ai.path.length) { ai.hold = true; ai.holdYaw = p.team === 0 ? Math.PI * (Math.random() < .5 ? .1 : -.1) : Math.PI + (Math.random() - .5) * 1.2; }
+    } else if (ai.hold && !(ai.alert && g.time - ai.alert.t < 3)) {
+      wantYaw = ai.holdYaw + Math.sin(g.time * .6 + p.x) * .6;
+    }
+    if (ai.hold && p.team === 1 && Math.hypot(mx, mz) < .01) p.cr = (p.x * 7 | 0) % 2 === 0;
+  }
+  // Поворот прицела с ограниченной скоростью
+  const turn = D.turn * dt * (fighting ? 1 : .7);
+  const dy = angN(wantYaw - ai.aimY); ai.aimY = angN(ai.aimY + Math.max(-turn, Math.min(turn, dy)));
+  ai.aimP += Math.max(-turn, Math.min(turn, wantPitch - ai.aimP));
+  p.yaw = ai.aimY; p.pitch = ai.aimP;
+  // Расталкивание союзников
+  for (const o of g.players.values()) if (o !== p && o.alive && o.team === p.team) {
+    const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+    if (d < .9 && d > 1e-3) { mx += dx / d * .8; mz += dz / d * .8; }
+  }
+  const m = Math.hypot(mx, mz);
+  if (m > 1e-3) {
+    const sp = speed * (p.cr ? .5 : 1) * (wkey === 'sniper' ? .85 : 1);
+    moveCircle(p, mx / Math.max(1, m) * sp * dt, mz / Math.max(1, m) * sp * dt, RADIUS);
+    p.mv = sp * Math.min(1, m);
+  } else p.mv = 0;
+  // Застревание
+  ai.stuck = (ai.stuck || 0) + dt;
+  if (ai.stuck > 1.2) {
+    if (!fighting && ai.path && ai.pi < ai.path.length && Math.hypot(p.x - ai.cx, p.z - ai.cz) < .3 && ai.goal) setGoal(p, ai.goal);
+    ai.stuck = 0; ai.cx = p.x; ai.cz = p.z;
+  }
+}
+export { solid, center };

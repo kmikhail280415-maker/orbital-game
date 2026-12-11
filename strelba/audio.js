@@ -1,0 +1,57 @@
+// Звук: всё синтезируется на лету, без файлов
+let ac = null, master = null, noise = null, vol = .6;
+export function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = vol; master.connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  } catch (e) { ac = null; }
+}
+export function setVolume(v) { vol = v; if (master) master.gain.value = v; }
+function out(pan) {
+  const g = ac.createGain();
+  if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(master); }
+  else g.connect(master);
+  return g;
+}
+const SHOT = {
+  pistol: { dur: .13, f: 2600, g: .5, boom: 150 },
+  smg:    { dur: .1,  f: 3200, g: .4, boom: 130 },
+  rifle:  { dur: .17, f: 2200, g: .6, boom: 110 },
+  sniper: { dur: .45, f: 1500, g: .9, boom: 70 },
+};
+export function shot(kind, dist = 0, pan = 0) {
+  if (!ac) return;
+  const s = SHOT[kind] || SHOT.pistol, t = ac.currentTime, att = 1 / (1 + dist / 10);
+  if (att < .02) return;
+  const o = out(pan);
+  const src = ac.createBufferSource(); src.buffer = noise;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = s.f / (1 + dist / 25);
+  const g = ac.createGain(); g.gain.setValueAtTime(s.g * att, t); g.gain.exponentialRampToValueAtTime(.001, t + s.dur * (1 + dist / 40));
+  src.connect(lp); lp.connect(g); g.connect(o); src.start(t, Math.random() * .5); src.stop(t + s.dur * 2);
+  const os = ac.createOscillator(), og = ac.createGain();
+  os.frequency.setValueAtTime(s.boom, t); os.frequency.exponentialRampToValueAtTime(35, t + s.dur);
+  og.gain.setValueAtTime(s.g * .8 * att, t); og.gain.exponentialRampToValueAtTime(.001, t + s.dur);
+  os.connect(og); og.connect(o); os.start(t); os.stop(t + s.dur + .05);
+}
+export function beep(f = 880, d = .08, g = .2, type = 'square') {
+  if (!ac) return;
+  const t = ac.currentTime, o = ac.createOscillator(), gg = ac.createGain();
+  o.type = type; o.frequency.value = f; gg.gain.setValueAtTime(g, t); gg.gain.exponentialRampToValueAtTime(.001, t + d);
+  o.connect(gg); gg.connect(master); o.start(t); o.stop(t + d + .02);
+}
+export const hitTick = head => { beep(head ? 1500 : 1100, .06, head ? .25 : .15, 'triangle'); if (head) setTimeout(() => beep(2000, .08, .18, 'sine'), 40); };
+export function step(dist = 0, pan = 0) {
+  if (!ac) return;
+  const att = .22 / (1 + dist / 4); if (att < .01) return;
+  const t = ac.currentTime, src = ac.createBufferSource(); src.buffer = noise;
+  const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 300 + Math.random() * 200;
+  const g = ac.createGain(); g.gain.setValueAtTime(att, t); g.gain.exponentialRampToValueAtTime(.001, t + .09);
+  src.connect(bp); bp.connect(g); g.connect(out(pan)); src.start(t, Math.random() * .8); src.stop(t + .1);
+}
+export function reloadSnd() { beep(320, .05, .12, 'square'); setTimeout(() => beep(240, .06, .12, 'square'), 350); }
+export function hurt() { beep(160, .18, .25, 'sawtooth'); }
+export function roundStart() { beep(660, .12, .15, 'triangle'); setTimeout(() => beep(990, .18, .15, 'triangle'), 140); }
+export function roundEnd(win) { const n = win ? [523, 659, 784] : [392, 330, 262]; n.forEach((f, i) => setTimeout(() => beep(f, .2, .15, 'triangle'), i * 150)); }
