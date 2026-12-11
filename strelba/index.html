@@ -180,7 +180,7 @@ body.tablet #tedit{font-size:16px}
 .nchip.on{border-color:var(--acc);background:rgba(255,207,74,.3);color:#fff}
 .nchip em{font-style:normal;margin-left:6px;color:var(--acc)}
 body.touch #wslots{display:none}
-#tSlots{position:absolute;display:flex;gap:calc(var(--s,50px)*.12);transform:translate(-50%,-50%)}
+#tSlots{position:absolute;transform:translate(-50%,-50%);touch-action:none;padding:8px 0}#tSlots .car{display:flex;gap:calc(var(--s,50px)*.12);align-items:center}#tSlots .ws:not(.on){transform:scale(.82);opacity:.55}#tSlots .ws.on{transform:scale(1.12)}#tSlots .ws{transition:transform .2s,opacity .2s}
 #tSlots .ws{width:calc(var(--s,50px)*1.75);height:var(--s,50px);border-radius:10px;background:rgba(20,17,13,.5);border:2px solid rgba(255,255,255,.22);color:#e8dcc6;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:calc(var(--s,50px)*.2);touch-action:none}
 #tSlots .ws.on{border-color:var(--acc);background:rgba(255,207,74,.28);color:#fff}
 #tSlots .ws i{display:none}#tSlots .ws small{font-size:calc(var(--s,50px)*.24);font-weight:700;line-height:1.05}#tSlots .ws.on small{color:var(--acc)}#tSlots .ws svg{width:72%;height:36%;fill:currentColor}#tSlots .ws b{font-weight:600;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96%}

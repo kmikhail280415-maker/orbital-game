@@ -821,11 +821,27 @@ function renderSlots() {
     renderSlots.last = key;
     $('wslots').innerHTML = `<div class="wrow">${html}</div>${nh}`;
     if (TOUCH) {
-      $('tSlots').innerHTML = html;
+      $('tSlots').innerHTML = `<div class="car">${html}</div>`; carSet(0, true);
       $('tNade').innerHTML = `${svgIcon('he')}<span>${nOn ? WEAPONS[L.nt].short : 'Гранаты'}</span>${cnt ? `<em>${cnt}</em>` : ''}${chips}`;
       $('tNade').classList.toggle('lit', nOn); $('tNade').classList.toggle('empty', !cnt);
     }
   }
+}
+// Карусель оружия на телефоне: текущее — по центру, свайп влево/вправо — соседнее
+function slotList() { return ['primary', 'pistol', 'knife'].filter(x => x !== 'primary' || L.prim); }
+function carSet(dx, snap) {
+  const car = $('tSlots').querySelector('.car'); if (!car) return;
+  const sz = ctrlSize('slots'), step = sz * 1.75 + sz * .12, list = slotList(), i = Math.max(0, list.indexOf(L.cur));
+  car.style.transition = snap ? 'transform .22s ease-out' : 'none';
+  const ci = L.cur === 'nade' ? -9 : i;
+  [...car.children].forEach((el, j) => { const far = ci >= 0 && Math.abs(j - ci) > 1; el.style.opacity = far ? '0' : ''; el.style.pointerEvents = far ? 'none' : ''; });
+  car.style.transform = `translateX(${((list.length - 1) / 2 - (L.cur === 'nade' ? (list.length - 1) / 2 : i)) * step + dx}px)`;
+}
+function swipeSlot(dir) {
+  const list = slotList(); if (list.length < 2) return;
+  let i = list.indexOf(L.cur); if (i < 0) i = dir > 0 ? -1 : list.length;
+  i = Math.max(0, Math.min(list.length - 1, i + dir));
+  if (list[i] !== L.cur) switchW(list[i]);
 }
 $('wslots').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) touchAct(b.dataset.a); });
 
@@ -995,7 +1011,8 @@ function updateCamera(dt) {
     if (L.shake > 0) { L.shake = Math.max(0, L.shake - dt * 2); camera.rotation.x += (Math.random() - .5) * L.shake * .05; camera.rotation.y += (Math.random() - .5) * L.shake * .05; }
     const speed = Math.hypot(L.vx, L.vz); L.bob = (L.bob || 0) + dt * speed * 1.8;
     vm.position.set(vmBase.x + Math.sin(L.bob) * .012 * Math.min(1, speed / 4), vmBase.y + Math.abs(Math.cos(L.bob)) * .012 * Math.min(1, speed / 4) - (L.reload > 0 ? .15 : 0) - (L.swap || 0) * .4, vmBase.z + L.kick * .05);
-    vm.rotation.set(L.kick * .08 + (L.reload > 0 ? -.5 : 0), 0, 0);
+    const sw = Math.min(1, (L.swap || 0) / .35);   // доставание оружия: снизу, с поворотом
+    vm.rotation.set(L.kick * .08 + (L.reload > 0 ? -.5 : 0) - sw * sw * 1.1, sw * .35, sw * .5);
     v.updateMatrix(); flash.position.copy(v.userData.tip).applyMatrix4(v.matrix);
     L.spec = null;
   } else {
@@ -1198,7 +1215,7 @@ $('arsgrid').addEventListener('click', e => {
 // ---------------- Сенсорное управление ----------------
 const T = { jx: 0, jy: 0, crouch: false, ptrs: new Map() };
 if (TOUCH) {
-  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>Панель внизу</kbd></span><span>тап по иконке — сменить оружие (основное / пистолет / нож)</span><span><kbd>Гранаты</kbd></span><span>отдельная кнопка; тап ещё раз или по типу — другая граната</span><span><kbd>◎</kbd> <kbd>R</kbd></span><span>оптика (у ножа — сильный удар) / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
+  $('keyscard').innerHTML = '<h3>Управление на телефоне</h3><div class="keys"><span><kbd>Левая часть</kbd></span><span>джойстик — движение</span><span><kbd>Правая часть</kbd></span><span>ведите пальцем — обзор</span><span><kbd>Огонь</kbd></span><span>стрельба; палец на кнопке тоже поворачивает обзор</span><span><kbd>Панель внизу</kbd></span><span>свайп влево / вправо — сменить оружие (основное → пистолет → нож); можно и тапнуть по иконке</span><span><kbd>Гранаты</kbd></span><span>отдельная кнопка; тап ещё раз или по типу — другая граната</span><span><kbd>◎</kbd> <kbd>R</kbd></span><span>оптика (у ножа — сильный удар) / перезарядка</span><span><kbd>$</kbd> <kbd>Счёт</kbd></span><span>магазин / таблица</span></div><p class="note" style="margin:10px 0 0">Держите устройство горизонтально. Игра откроется на весь экран.</p><button class="btn ghost" id="editbtn" style="width:100%;margin-top:12px">Настроить кнопки</button>';
   $('editbtn').onclick = () => openEditor(); $('editbtn2').classList.remove('hidden'); $('editbtn2').onclick = () => openEditor();
   document.querySelector('.menu').prepend(document.querySelector('.menu > .card'));
   const layer = $('touch'), joyb = $('joyb'), joyk = $('joyk');
@@ -1208,6 +1225,7 @@ if (TOUCH) {
     e.preventDefault(); SND.initAudio();
     const btn = e.target.closest('[data-a]'), a = btn && btn.dataset.a;
     try { layer.setPointerCapture(e.pointerId); } catch (er) {}
+    if (e.target.closest('#tSlots')) { T.ptrs.set(e.pointerId, { r: 'swipe', x0: e.clientX, a }); return; }
     if (a === 'fire') { T.ptrs.set(e.pointerId, { r: 'look', x: e.clientX, y: e.clientY, fire: true }); mouseDown = true; L.clicked = true; btn.classList.add('on'); return; }
     if (a) { btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 150); touchAct(a); return; }
     if (e.clientX < innerWidth * .45 && ![...T.ptrs.values()].some(p => p.r === 'joy')) {
@@ -1227,6 +1245,7 @@ if (TOUCH) {
   layer.addEventListener('pointermove', e => {
     const p = T.ptrs.get(e.pointerId); if (!p) return; e.preventDefault();
     if (p.r === 'joy') joyMove(e.clientX - p.x, e.clientY - p.y);
+    else if (p.r === 'swipe') carSet(Math.max(-90, Math.min(90, (e.clientX - p.x0) * .8)), false);
     else {
       const s = lookSens();
       L.yaw -= (e.clientX - p.x) * s; L.pitch = Math.max(-1.5, Math.min(1.5, L.pitch - (e.clientY - p.y) * s));
@@ -1235,6 +1254,12 @@ if (TOUCH) {
   }, { passive: false });
   const up = e => {
     const p = T.ptrs.get(e.pointerId); if (!p) return; T.ptrs.delete(e.pointerId);
+    if (p.r === 'swipe') {
+      const dx = e.clientX - p.x0;
+      if (Math.abs(dx) > 22) swipeSlot(dx < 0 ? 1 : -1);      // свайп влево — следующее оружие
+      else if (p.a && p.a.startsWith('slot:')) touchAct(p.a);  // простой тап по иконке тоже работает
+      renderSlots.last = null; renderSlots(); carSet(0, true);
+    }
     if (p.r === 'joy') { T.jx = T.jy = 0; joyb.classList.remove('on'); joyk.style.transform = ''; if (TL.joyFixed) applyLayout(); }
     if (p.fire) { mouseDown = [...T.ptrs.values()].some(q => q.fire); $('tFire').classList.remove('on'); }
   };
@@ -1318,7 +1343,7 @@ function openEditor() {
   editing = true; eFromPause = inGame && !$('pause').classList.contains('hidden');
   $('pause').classList.add('hidden'); $('menu').classList.add('hidden');
   document.body.classList.add('touch', 'tedit'); $('touch').classList.remove('hidden'); $('tedit').classList.remove('hidden');
-  if (!$('tSlots').children.length) $('tSlots').innerHTML = [['rifle', 'Основное'], ['pistol', 'Пистолет'], ['knife', 'Нож']].map(([k, n]) => `<div class="ws">${svgIcon(k)}<b>${n}</b></div>`).join('');
+  if (!$('tSlots').children.length) $('tSlots').innerHTML = '<div class="car">' + [['rifle', 'Основное'], ['pistol', 'Пистолет'], ['knife', 'Нож']].map(([k, n], i) => `<div class="ws${i === 1 ? ' on' : ''}">${svgIcon(k)}<b>${n}</b></div>`).join('') + '</div>';
   selectCtrl(null); $('tejoy').textContent = 'Джойстик: ' + (TL.joyFixed ? 'фиксированный' : 'плавающий');
   applyLayout();
 }
