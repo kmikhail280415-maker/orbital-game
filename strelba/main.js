@@ -1,9 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
-import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf, blockH, cellAt } from './map.js';
+import { CS, GW, GH, MAP, MAPS, MAP_IDS, setMap, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf, blockH, cellAt, analyzeMap, registerMap, unregisterMap, mapHash } from './map.js';
 import { WEAPONS, ARMOR_PRICE, GEAR, BUY_LIST, BUY_GROUPS, NADE_TYPES, NADE_KEY, KNIVES, SKINS, MODEL_OF, SKINNABLE, STICKERS, CASES } from './weapons.js';
 import * as MDL from './models.js';
 import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS, stepNade, SMOKE_TIME, MODES, GG_LADDER, FIRE_TIME, FIRE_R, HEAD_Y } from './sim.js';
-import { HostNet, ClientNet, randomCode } from './net.js';
+import { HostNet, ClientNet, randomCode, probeRooms } from './net.js';
 import * as SND from './audio.js';
 import * as PROG from './progress.js';
 
@@ -80,6 +80,12 @@ const THEMES = {
     sky: [[.56, .66, .8], [.93, .95, .98]], fog: 0xe4eaf1, hemi: [0xeef4ff, 0x9aa6b6, 1.05], sun: [0xf2f5ff, 1.7], deco: 'pine', at: [[9, 7.5], [15, 8], [21, 7.5], [9, 32.5], [15, 32], [21, 32.5], [6, 1], [33, 1]] },
   range: { wall: '#a3a6a2', band: 'rgba(200,60,40,.5)', floor: '#9b968c', grout: 'rgba(60,60,60,.25)', metal: '#5b6b5a', wood: '#a8743c',
     sky: [[.42, .6, .85], [.9, .9, .88]], fog: 0xd8d8d0, hemi: [0xdfe8f2, 0x8a8478, 1.1], sun: [0xfff4e2, 2.3], deco: 'none', at: [] },
+  metro: { style: 'tile', wall: '#e4ddcc', band: '#2f6db0', floor: '#5c5d60', grout: 'rgba(20,20,20,.35)', metal: '#3a5f9a', wood: '#8a7458',
+    boxes: [0x2f63a8, 0x2a5a96, 0x3570b8], sky: [[.1, .11, .14], [.3, .3, .33]], fog: 0x34363b, hemi: [0xe6ecff, 0x4c4a48, 1.25], sun: [0xfff2dc, 1.5], deco: 'none', at: [] },
+  village: { style: 'stone', wall: '#b3a68e', band: 'rgba(60,50,35,.2)', floor: '#6f8b47', grout: 'rgba(70,90,40,.18)', metal: '#7a6a52', wood: '#c9a24a',
+    sky: [[.38, .6, .9], [.88, .92, .85]], fog: 0xcad6c0, hemi: [0xdfeeff, 0x6a7a44, 1.1], sun: [0xfff3d6, 2.4], deco: 'tree', at: [[-1.5, 6], [-1.5, 16], [-1.5, 28], [41, 9], [41, 21], [41, 33], [8, -1.5], [30, -1.5], [12, 41], [27, 41]] },
+  tower: { style: 'glass', wall: '#d6d9dc', band: '#3d6f9e', floor: '#565d68', grout: 'rgba(0,0,0,.18)', metal: '#2c3036', wood: '#b48a5a',
+    boxes: [0x2c3036, 0x3a3f46], sky: [[.25, .5, .9], [.8, .88, .98]], fog: 0xb9cde3, hemi: [0xe8f0ff, 0x707a88, 1.15], sun: [0xffffff, 2.2], deco: 'none', at: [] },
   factory: { style: 'brick', wall: '#9a4a34', band: 'rgba(225,175,30,1)', floor: '#77726b', grout: 'rgba(30,28,25,.35)', metal: '#8a5c38', wood: '#9a7448',
     sky: [[.47, .52, .58], [.8, .75, .68]], fog: 0xaaa398, hemi: [0xd6dae0, 0x6a6258, 1.0], sun: [0xffe6c4, 2.1], deco: 'chimney', at: [[5, 2], [35, 2], [38, 26]] },
 };
@@ -99,6 +105,26 @@ function makeTextures(th) {
       g.fillStyle = 'rgba(120,70,30,.25)'; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, h - 60 - Math.random() * 120, 3 + Math.random() * 6, 40 + Math.random() * 120);
       g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 40, w, 40);
       g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 150, w, 10);
+      return;
+    }
+    if (th.style === 'tile') {
+      g.strokeStyle = 'rgba(120,110,95,.45)'; g.lineWidth = 2;
+      for (let y = 0; y < h; y += 16) for (let x = 0; x < w; x += 32) g.strokeRect(x + ((y / 16) % 2 ? 16 : 0), y, 32, 16);
+      g.fillStyle = th.band; g.fillRect(0, h * .42, w, 34); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, h * .42 + 34, w, 4);
+      g.fillStyle = 'rgba(40,40,40,.55)'; g.fillRect(0, h - 50, w, 50);
+      return;
+    }
+    if (th.style === 'stone') {
+      for (let y = 0; y < h; y += 40) for (let x = -((y / 40) % 2) * 30; x < w; x += 60) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${.05 + Math.random() * .1})`; g.fillRect(x + 3, y + 3, 54, 34); g.strokeStyle = 'rgba(60,50,40,.45)'; g.lineWidth = 3; g.strokeRect(x + 2, y + 2, 56, 36); }
+      g.fillStyle = 'rgba(70,60,45,.4)'; g.fillRect(0, 0, w, 12);
+      g.fillStyle = 'rgba(80,110,50,.35)'; for (let i = 0; i < 30; i++) g.fillRect(Math.random() * w, h - 20 - Math.random() * 30, 4 + Math.random() * 8, 30);
+      return;
+    }
+    if (th.style === 'glass') {
+      g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, 0, w, h);
+      for (let x = 0; x < w; x += 64) { g.fillStyle = 'rgba(60,70,80,.35)'; g.fillRect(x, 0, 6, h); }
+      for (let x = 0; x < w; x += 64) { const gr = g.createLinearGradient(0, 120, 0, 330); gr.addColorStop(0, '#9cc4e8'); gr.addColorStop(1, '#4e7ea8'); g.fillStyle = gr; g.fillRect(x + 10, 120, 48, 210); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(x + 14, 124); g.lineTo(x + 34, 124); g.lineTo(x + 14, 180); g.fill(); }
+      g.fillStyle = th.band; g.fillRect(0, h - 40, w, 40);
       return;
     }
     if (th.style === 'logs') {
@@ -150,6 +176,9 @@ function addDeco(th) {
     } else if (th.deco === 'pine') {
       add(new THREE.CylinderGeometry(.2, .3, 3, 6), decoM.trunk, x, 5.5, z);
       for (let i = 0; i < 3; i++) { add(new THREE.ConeGeometry(2.2 - i * .55, 2.4, 8), decoM.pine, x, 6.2 + i * 1.3, z); add(new THREE.ConeGeometry(1.2 - i * .3, .8, 8), decoM.snow, x, 7.1 + i * 1.3, z); }
+    } else if (th.deco === 'tree') {
+      add(new THREE.CylinderGeometry(.25, .35, 5, 7), decoM.trunk, x, 2.5, z);
+      add(new THREE.SphereGeometry(2.4, 9, 7), decoM.leaf, x, 6, z); add(new THREE.SphereGeometry(1.7, 8, 6), decoM.leaf, x + .9, 7.4, z - .5);
     } else if (th.deco === 'chimney') {
       add(new THREE.CylinderGeometry(1.1, 1.5, 18, 10), decoM.brick, x, 9, z);
       add(new THREE.CylinderGeometry(1.15, 1.15, .6, 10), decoM.dark, x, 17.4, z);
@@ -163,7 +192,7 @@ function addDeco(th) {
 function buildMap() {
   if (builtMap === MAPS_KEY()) return;
   builtMap = MAPS_KEY();
-  const th = THEMES[builtMap] || THEMES.desert;
+  const th = THEMES[TID()] || THEMES.desert;
   for (const o of [...mapGroup.children]) { mapGroup.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material !== floorM && !Object.values(MAT).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); } }
   if (curTex) for (const t of Object.values(curTex)) t.dispose();
   curTex = makeTextures(th);
@@ -232,7 +261,7 @@ const propM = {
 function addThemeProps(th, inst) {
   mapAnim = null;
   const R = (a => () => { a = (a * 16807) % 2147483647; return a / 2147483647; })(12345);
-  if (builtMap === 'port') {
+  if (TID() === 'port') {
     // Контейнеры: каждый ряд из H — отдельный контейнер с рёбрами и дверями
     inst.H.visible = false;
     const seen = new Set(), boxes = [], doors = [], ribs = [];
@@ -258,7 +287,7 @@ function addThemeProps(th, inst) {
     const posts = cellsOf('#').filter(([x, z]) => !isBorder(x, z) && R() < .06).map(([x, z]) => ({ x: x * CS + CS / 2, y: 5.4, z: z * CS + CS / 2 }));
     instanced(new THREE.CylinderGeometry(.08, .08, 2.4, 6), propM.steel, posts);
     instanced(new THREE.BoxGeometry(.5, .2, .5), propM.lamp, posts.map(p => ({ ...p, y: 6.6 })), false);
-  } else if (builtMap === 'winter') {
+  } else if (TID() === 'winter') {
     // Снег на стенах и ящиках, сосульки
     const caps = [];
     for (const ch of ['#', 'H', 'c']) for (const [x, z] of cellsOf(ch)) caps.push({ x: x * CS + CS / 2, y: HEIGHTS[ch] + .1, z: z * CS + CS / 2, sx: CS + .14, sy: .22 + R() * .12, sz: CS + .14 });
@@ -303,7 +332,7 @@ function addThemeProps(th, inst) {
       }
       g.attributes.position.needsUpdate = true;
     };
-  } else if (builtMap === 'factory') {
+  } else if (TID() === 'factory') {
     // Бочки вместо ящиков
     inst.c.visible = false;
     const barrels = [], rims = [];
@@ -328,7 +357,46 @@ function addThemeProps(th, inst) {
     instanced(new THREE.CylinderGeometry(.5, .7, .3, 10), propM.steel, lamps.map(l => ({ ...l, y: 7.9 })), false);
     instanced(new THREE.CylinderGeometry(.45, .45, .06, 10), propM.lamp, lamps, false);
     instanced(new THREE.BoxGeometry(.04, 1, .04), propM.dark, lamps.map(l => ({ ...l, y: 8.3, sy: .8 })), false);
-  } else {
+  } else if (TID() === 'metro') {
+    // Рельсы на путях, шпалы, вагоны, балки и лампы над станцией
+    const rails = [], sleepers = [];
+    if (builtMap === 'metro') for (const z of [17, 18, 25, 26]) for (let x = 1; x < GW - 1; x++) { if (MAP[z][x] === '#') continue; for (const o of [-.55, .55]) rails.push({ x: x * CS + CS / 2, y: .06, z: z * CS + CS / 2 + o, sx: CS, sy: .12, sz: .1 }); sleepers.push({ x: x * CS + CS / 2, y: .02, z: z * CS + CS / 2, sx: .3, sy: .04, sz: 1.6 }, { x: x * CS + 1.5, y: .02, z: z * CS + CS / 2, sx: .3, sy: .04, sz: 1.6 }); }
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.steel, rails, false);
+    instanced(new THREE.BoxGeometry(1, 1, 1), decoM.trunk, sleepers, false);
+    const wins = [];
+    for (const [x, z] of cellsOf('H')) if (MAP[z][x - 1] === 'H' || MAP[z][x + 1] === 'H') for (const side of [-1, 1]) if (MAP[z + side] && MAP[z + side][x] !== 'H') wins.push({ x: x * CS + CS / 2, y: 1.45, z: z * CS + CS / 2 + side * 1.005, sx: 1.4, sy: .6, sz: .02 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xbfd8ee }), wins, false);
+    const beams = [], lamps = [];
+    for (let z = 17; z <= 26; z += 3) { beams.push({ x: GW * CS / 2, y: 6.2, z: z * CS + 1, sx: (GW - 4) * CS, sy: .4, sz: .4 }); for (let x = 4; x < GW - 2; x += 5) lamps.push({ x: x * CS, y: 5.9, z: z * CS + 1, sx: 1.6, sy: .08, sz: .3 }); }
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.steel, beams, false);
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.lamp, lamps, false);
+  } else if (TID() === 'village') {
+    // Тюки сена вместо ящиков, черепица по верху стен
+    inst.c.visible = false;
+    const hay = [];
+    for (const [x, z] of cellsOf('c')) hay.push({ x: x * CS + CS / 2, y: .52, z: z * CS + CS / 2, sx: 1.9, sy: 1.04, sz: 1.9, ry: (R() - .5) * .2 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xd8b44a }), hay);
+    const caps = [];
+    for (const [x, z] of cellsOf('#')) if (!isBorder(x, z)) caps.push({ x: x * CS + CS / 2, y: 4.35, z: z * CS + CS / 2, sx: CS + .3, sy: .3, sz: CS + .3 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.roof, caps);
+    const fence = [];
+    for (let i = 0; i < GW; i += 1) for (const [x, z] of [[i, -.6], [i, GH - .4]]) fence.push({ x: x * CS + CS / 2, y: 1, z: z * CS, sx: .15, sy: 2, sz: .15 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), decoM.trunk, fence, false);
+  } else if (TID() === 'tower') {
+    // Город вокруг: башни-соседи, внизу — далёкие улицы
+    const city = [];
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r = 70 + R() * 50; city.push({ x: GW * CS / 2 + Math.cos(a) * r, y: -20, z: GH * CS / 2 + Math.sin(a) * r, sx: 12 + R() * 14, sy: 50 + R() * 90, sz: 12 + R() * 14, c: [0x8fa6bd, 0x6d7f93, 0xa9b6c4, 0x5b6c80][Math.floor(R() * 4)] }); }
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.white, city, false);
+    const rail = [];
+    for (let i = 0; i < GW; i++) for (const [x, z, ry] of [[i + .5, -.1, 0], [i + .5, GH + .1, 0], [-.1, i + .5, Math.PI / 2], [GW + .1, i + .5, Math.PI / 2]]) rail.push({ x: x * CS, y: 4.5, z: z * CS, ry, sx: CS, sy: .1, sz: .1 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.steel, rail, false);
+    const screens = [];
+    for (const [x, z] of cellsOf('c')) screens.push({ x: x * CS + CS / 2, y: 1.3, z: z * CS + CS / 2, sx: .7, sy: .45, sz: .05, ry: R() < .5 ? 0 : Math.PI / 2 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.dark, screens, false);
+    const leds = [];
+    for (const [x, z] of cellsOf('H')) for (let k = 0; k < 4; k++) leds.push({ x: x * CS + CS / 2 + (R() - .5) * 1.4, y: .4 + k * .45, z: z * CS + CS / 2 + (R() < .5 ? -1.01 : 1.01), sx: .08, sy: .05, sz: .02, c: R() < .7 ? 0x33ff77 : 0xff5533 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), leds, false);
+  } else if (TID() === 'desert') {
     // Пустыня: навесы из ткани над некоторыми проходами у стен
     const cloth = [];
     for (const [x, z] of cellsOf('#')) if (!isBorder(x, z) && R() < .035) cloth.push({ x: x * CS + CS / 2, y: 4.3, z: z * CS + CS / 2, sx: 2.2, sy: .05, sz: 2.2, c: [0xb8432f, 0x2f6aa8, 0xd9a030][Math.floor(R() * 3)] });
@@ -336,6 +404,7 @@ function addThemeProps(th, inst) {
   }
 }
 const MAPS_KEY = () => curMapId;
+const TID = () => (MAPS[builtMap] && MAPS[builtMap].theme) || builtMap;
 let curMapId = 'desert';
 function applyMap(id) { curMapId = setMap(id); buildMap(); buildCrates(); }
 
@@ -344,7 +413,7 @@ const inv = Object.assign({ coins: 300, knives: ['tactical'], knife: 'tactical',
 if (!KNIVES[inv.knife]) inv.knife = 'tactical';
 if (!Array.isArray(inv.look)) inv.look = [-1, -1];
 function saveInv() { store.set('inv', inv); }
-const myCos = () => ({ kn: inv.knife, eq: inv.eq, st: inv.st, lk: (inv.look[0] + 1) + 7 * (inv.look[1] + 1), rk: PROG.rankOf() });
+const myCos = () => ({ kn: inv.knife, eq: inv.eq, st: inv.st, lk: (inv.look[0] + 1) + 7 * (inv.look[1] + 1), rk: PROG.rankOf(), fc: myFC });
 // Внешность бойца из закодированного p.lk: по варианту на каждую команду (−1 — случайный)
 const lookOf = p => { const l = p.lk | 0; if (l <= 0) return -1; return p.team === 0 ? (l % 7) - 1 : ((l / 7) | 0) - 1; };
 const mySkin = wk => inv.eq[wk] || 'none';
@@ -759,6 +828,7 @@ function hostNetTick(dt) {
 }
 function onHostData(id, m) {
   if (!m || typeof m !== 'object') return;
+  if (m.t === 'ping') { net.send(id, { t: 'pong', mode: game.mode, map: MAPS[game.map] ? MAPS[game.map].name : '', n: game.humans(0).length + game.humans(1).length, ph: game.ph }); return; }
   let p = game.players.get(id);
   if (m.t === 'hello') {
     if (p) return;
@@ -769,6 +839,7 @@ function onHostData(id, m) {
     p = game.addPlayer(id, name, team, false); game.setCosmetics(p, m.cos);
     if (game.ph !== 'lobby') { p.alive = false; p.sp = 1; }
     game.events.push(['msg', name + ' подключился']);
+    if (MAPS[game.map] && MAPS[game.map].custom) net.send(id, mapMsg(game.map));
     net.send(id, game.snapshot());
     return;
   }
@@ -819,6 +890,7 @@ function applySnap(s) {
 function onClientData(m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 's') applySnap(m);
+  else if (m.t === 'map') recvMap(m);
   else if (m.t === 'e' && Array.isArray(m.ev)) for (const e of m.ev) if (Array.isArray(e)) handleEvent(e);
 }
 
@@ -1377,13 +1449,124 @@ const myName = () => { const n = $('name').value.trim().slice(0, 16) || 'Игр�
 const pickTeam = () => { const v = $('team').value; return v === 'r' ? (Math.random() < .5 ? 0 : 1) : +v; };
 $('diff').onchange = () => store.set('diff2', $('diff').value);
 // Выбор карты
-const mapOpts = '<option value="random">Случайная</option>' + MAP_IDS.map(k => `<option value="${k}">${MAPS[k].name}</option>`).join('');
-$('mapsel').innerHTML = mapOpts; $('lobbymap').innerHTML = MAP_IDS.map(k => `<option value="${k}">${MAPS[k].name}</option>`).join('');
+// ---------------- Редактор карт ----------------
+const myMaps = () => store.get('maps', {});
+function loadMyMaps() { for (const [id, d] of Object.entries(myMaps())) if (analyzeMap(d.rows).ok) registerMap(id, { name: d.name, rows: d.rows, theme: d.theme, mid: analyzeMap(d.rows).mid, custom: true }); }
+function fillMapSelects() {
+  const cur = $('mapsel').value, cl = $('lobbymap').value;
+  const opt = k => `<option value="${k}">${MAPS[k].custom ? '✎ ' : ''}${esc(MAPS[k].name)}</option>`;
+  $('mapsel').innerHTML = '<option value="random">Случайная</option>' + MAP_IDS.map(opt).join('');
+  $('lobbymap').innerHTML = MAP_IDS.map(opt).join('');
+  if (cur && MAPS[cur] || cur === 'random') $('mapsel').value = cur;
+  if (cl && MAPS[cl]) $('lobbymap').value = cl;
+}
+const ED_PAL = [['.', 'Пол', '#8a8478'], ['#', 'Стена', '#d9b98a'], ['H', 'Ящик', '#4f7466'], ['c', 'Укрытие', '#a8743c'], ['T', 'Спавн атаки', '#e0663a'], ['D', 'Спавн защиты', '#4a8fd8'], ['a', 'Точка A', '#c0392b'], ['b', 'Точка B', '#8e44ad']];
+const ED = { rows: null, ch: '#', tool: 'brush', size: 1, mirror: false, id: null, down: false, from: null, hover: null, undo: [] };
+const edEmpty = () => Array.from({ length: 40 }, (_, z) => Array.from({ length: 40 }, (_, x) => x === 0 || z === 0 || x === 39 || z === 39 ? '#' : '.'));
+function edOpen() {
+  $('menu').classList.add('hidden'); $('editor').classList.remove('hidden');
+  if (!ED.rows) edLoad(MAPS.desert.rows, null, 'Моя карта', 'desert');
+  edRenderUI(); edDraw();
+}
+function edLoad(rows, id, name, theme) { ED.rows = rows.map(r => [...r]); ED.id = id; $('edname').value = name; $('edtheme').value = theme || 'desert'; ED.undo = []; edDraw(); edCheck(); }
+function edRenderUI() {
+  $('edpal').innerHTML = ED_PAL.map(([c, n, col]) => `<button class="edc${ED.ch === c ? ' on' : ''}" data-c="${c}"><i style="background:${col}"></i>${n}</button>`).join('');
+  document.querySelectorAll('#edtools [data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === ED.tool));
+  $('edmirror').classList.toggle('on', ED.mirror); $('edsize').textContent = 'Кисть ' + ED.size + '×' + ED.size;
+  const mm = myMaps();
+  $('edmine').innerHTML = '<option value="">— мои карты —</option>' + Object.entries(mm).map(([id, d]) => `<option value="${id}"${id === ED.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('');
+  $('edtpl').innerHTML = '<option value="">— взять за основу —</option><option value="_empty">Пустая</option>' + Object.keys(MAPS).filter(k => !MAPS[k].hidden && !MAPS[k].custom).map(k => `<option value="${k}">${MAPS[k].name}</option>`).join('');
+}
+function edDraw() {
+  const cv = $('edcv'), g = cv.getContext('2d'), s = cv.width / 40, col = Object.fromEntries(ED_PAL.map(p => [p[0], p[2]]));
+  for (let z = 0; z < 40; z++) for (let x = 0; x < 40; x++) { g.fillStyle = col[ED.rows[z][x]] || '#000'; g.fillRect(x * s, z * s, s, s); }
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1; g.beginPath();
+  for (let i = 0; i <= 40; i++) { g.moveTo(i * s + .5, 0); g.lineTo(i * s + .5, 40 * s); g.moveTo(0, i * s + .5); g.lineTo(40 * s, i * s + .5); }
+  g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(20 * s, 0); g.lineTo(20 * s, 40 * s); g.stroke();
+  g.fillStyle = '#fff'; g.font = `bold ${s * 1.4}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const k of ['a', 'b', 'T', 'D']) { let sx = 0, sz = 0, n = 0; for (let z = 0; z < 40; z++) for (let x = 0; x < 40; x++) if (ED.rows[z][x] === k) { sx += x; sz += z; n++; } if (n) g.fillText(k === 'T' ? 'Т' : k === 'D' ? 'СН' : k.toUpperCase(), (sx / n + .5) * s, (sz / n + .5) * s); }
+  if (ED.hover) {
+    const [hx, hz] = ED.hover; g.strokeStyle = '#fff'; g.lineWidth = 2;
+    if (ED.tool === 'rect' && ED.from) { const [x0, z0] = ED.from; g.strokeRect(Math.min(x0, hx) * s, Math.min(z0, hz) * s, (Math.abs(hx - x0) + 1) * s, (Math.abs(hz - z0) + 1) * s); }
+    else g.strokeRect(hx * s, hz * s, ED.size * s, ED.size * s);
+  }
+}
+function edSet(x, z, ch) {
+  const put = (x, z) => { if (x <= 0 || z <= 0 || x >= 39 || z >= 39) return; ED.rows[z][x] = ch; };
+  put(x, z);
+  if (ED.mirror) { const mx = 39 - x; const mc = ch === 'a' ? 'b' : ch === 'b' ? 'a' : ch; if (!(mx <= 0 || mx >= 39 || z <= 0 || z >= 39)) ED.rows[z][mx] = mc; }
+}
+function edApply(x0, z0, x1, z1) { for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) edSet(x, z, ED.ch); }
+function edCell(e) { const cv = $('edcv'), r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(39, Math.floor((e.clientX - r.left) / r.width * 40))), Math.max(0, Math.min(39, Math.floor((e.clientY - r.top) / r.height * 40)))]; }
+function edCheck() {
+  const rows = ED.rows.map(r => r.join('')), res = analyzeMap(rows);
+  $('edstat').innerHTML = res.ok ? `<span class="good">Карта в порядке.</span> Путь от спавна атаки: до A — ${res.len.a}, до B — ${res.len.b}, до спавна защиты — ${res.len.D} клеток.`
+    : '<span class="bad">Нужно исправить:</span><br>' + res.err.map(esc).join('<br>');
+  return res;
+}
+$('edcv').addEventListener('pointerdown', e => {
+  e.preventDefault(); $('edcv').setPointerCapture(e.pointerId);
+  ED.undo.push(ED.rows.map(r => r.slice())); if (ED.undo.length > 40) ED.undo.shift();
+  ED.down = true; const [x, z] = edCell(e);
+  if (ED.tool === 'rect') ED.from = [x, z];
+  else if (ED.tool === 'fill') { edFill(x, z); ED.down = false; edDraw(); edCheck(); }
+  else { edApply(x, z, x + ED.size - 1, z + ED.size - 1); edDraw(); }
+});
+$('edcv').addEventListener('pointermove', e => { const [x, z] = edCell(e); ED.hover = [x, z]; if (ED.down && ED.tool === 'brush') edApply(x, z, x + ED.size - 1, z + ED.size - 1); edDraw(); });
+$('edcv').addEventListener('pointerleave', () => { if (!ED.down) { ED.hover = null; edDraw(); } });
+addEventListener('pointerup', e => {
+  if (!ED.down) return; ED.down = false;
+  if (ED.tool === 'rect' && ED.from) { const [x, z] = edCell(e); edApply(ED.from[0], ED.from[1], x, z); ED.from = null; }
+  edDraw(); edCheck();
+});
+function edFill(x, z) {
+  const from = ED.rows[z][x]; if (from === ED.ch) return;
+  const q = [[x, z]], seen = new Set();
+  while (q.length) { const [cx, cz] = q.pop(); const k = cx + cz * 40; if (seen.has(k) || cx <= 0 || cz <= 0 || cx >= 39 || cz >= 39 || ED.rows[cz][cx] !== from) continue; seen.add(k); edSet(cx, cz, ED.ch); q.push([cx + 1, cz], [cx - 1, cz], [cx, cz + 1], [cx, cz - 1]); }
+}
+$('edpal').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; ED.ch = b.dataset.c; edRenderUI(); });
+$('edtools').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tool) ED.tool = b.dataset.tool;
+  else if (b.id === 'edsize') ED.size = ED.size === 1 ? 2 : ED.size === 2 ? 3 : 1;
+  else if (b.id === 'edmirror') ED.mirror = !ED.mirror;
+  else if (b.id === 'edundo') { if (ED.undo.length) { ED.rows = ED.undo.pop(); edDraw(); edCheck(); } }
+  edRenderUI();
+});
+$('edtpl').onchange = () => { const v = $('edtpl').value; if (!v) return; edLoad(v === '_empty' ? edEmpty().map(r => r.join('')) : MAPS[v].rows, null, v === '_empty' ? 'Моя карта' : MAPS[v].name + ' (копия)', v === '_empty' ? 'desert' : v); edRenderUI(); };
+$('edmine').onchange = () => { const id = $('edmine').value, d = myMaps()[id]; if (d) { edLoad(d.rows, id, d.name, d.theme); edRenderUI(); } };
+function edSave() {
+  const res = edCheck(); if (!res.ok) { SND.beep(200, .12, .15, 'square'); return null; }
+  const rows = ED.rows.map(r => r.join('')), name = ($('edname').value.trim() || 'Моя карта').slice(0, 24), theme = $('edtheme').value, id = mapHash(rows.concat([name, theme]));
+  const mm = myMaps(); if (ED.id && ED.id !== id) { delete mm[ED.id]; unregisterMap(ED.id); }
+  if (Object.keys(mm).length >= 12 && !mm[id]) { $('edstat').innerHTML = '<span class="bad">Можно хранить до 12 карт — удалите какую-нибудь.</span>'; return null; }
+  mm[id] = { name, rows, theme }; store.set('maps', mm); ED.id = id;
+  registerMap(id, { name, rows, theme, mid: res.mid, custom: true }); fillMapSelects(); edRenderUI();
+  $('edstat').innerHTML = '<span class="good">Сохранено.</span> Карта появилась в списке карт в меню и в лобби.'; SND.beep(900, .06, .12, 'triangle');
+  return id;
+}
+$('edsave').onclick = edSave;
+$('edplay').onclick = () => { const id = edSave(); if (!id) return; $('editor').classList.add('hidden'); $('menu').classList.remove('hidden'); $('mapsel').value = id; store.set('map', id); applyMap(id); $('solo').click(); };
+$('eddel').onclick = () => { if (!ED.id) return; const mm = myMaps(); delete mm[ED.id]; store.set('maps', mm); unregisterMap(ED.id); ED.id = null; fillMapSelects(); edRenderUI(); $('edstat').textContent = 'Карта удалена из списка.'; };
+$('edclose').onclick = () => { $('editor').classList.add('hidden'); $('menu').classList.remove('hidden'); };
+$('edbtn').onclick = edOpen;
+$('edtheme').innerHTML = Object.keys(THEMES).filter(k => k !== 'range').map(k => `<option value="${k}">${MAPS[k] ? MAPS[k].name : k}</option>`).join('');
+// Свои карты в сетевой игре: хост пересылает клеточную схему, клиент проверяет её сам
+const mapMsg = id => ({ t: 'map', id, name: MAPS[id].name, rows: MAPS[id].rows, theme: MAPS[id].theme });
+function recvMap(m) {
+  if (typeof m.id !== 'string' || !/^u[0-9a-z]{1,9}$/.test(m.id) || MAPS[m.id] && !MAPS[m.id].custom) return;
+  const res = analyzeMap(m.rows); if (!res.ok) return;
+  const theme = THEMES[m.theme] && m.theme !== 'range' ? m.theme : 'desert';
+  registerMap(m.id, { name: String(m.name || 'Карта').slice(0, 24), rows: m.rows.slice(), theme, mid: res.mid, custom: true, hidden: true });
+}
+
+loadMyMaps(); fillMapSelects();
 $('mapsel').value = MAPS[store.get('map', 'desert')] || store.get('map') === 'random' ? store.get('map', 'desert') : 'desert';
-const pickMap = () => { const v = $('mapsel').value; return v === 'random' ? MAP_IDS[Math.floor(Math.random() * MAP_IDS.length)] : v; };
+const pickMap = () => { const v = $('mapsel').value, std = MAP_IDS.filter(k => !MAPS[k].custom); return v === 'random' ? std[Math.floor(Math.random() * std.length)] : v; };
 $('mapsel').onchange = () => { store.set('map', $('mapsel').value); if ($('mapsel').value !== 'random') applyMap($('mapsel').value); };
 applyMap($('mapsel').value === 'random' ? 'desert' : $('mapsel').value);
-$('lobbymap').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby') return; game.map = setMap($('lobbymap').value); applyMap(game.map); syncFromGame(); renderLobby(); net.broadcast(game.snapshot()); };
+$('lobbymap').onchange = () => { if (role !== 'host' || !game || S.ph !== 'lobby') return; game.map = setMap($('lobbymap').value); applyMap(game.map); syncFromGame(); renderLobby(); if (MAPS[game.map].custom) net.broadcast(mapMsg(game.map)); net.broadcast(game.snapshot()); };
 
 // Режим игры
 let selMode = MODES[store.get('mode', 'bomb')] ? store.get('mode', 'bomb') : 'bomb';
@@ -1411,7 +1594,7 @@ $('host').onclick = () => {
   game.setCosmetics(game.addPlayer(myId, myName(), pickTeam(), false), myCos()); syncFromGame(); role = 'host';
   showLobby(true);
   const tryHost = (n) => {
-    const code = randomCode();
+    const code = n === 0 ? myFC : randomCode();
     net = new HostNet(code, {
       ready: c => { $('lobbycode').textContent = c; $('codebox').classList.remove('hidden'); $('lobbystatus').textContent = 'Комната открыта. Отправьте другу код или ссылку.'; renderLobby(); },
       error: (msg, type) => { if (type === 'unavailable-id' && n < 3) { net.close(); tryHost(n + 1); } else $('lobbyerr').textContent = msg; },
@@ -1436,6 +1619,51 @@ $('join').onclick = () => {
   });
 };
 $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
+// ---------------- Друзья ----------------
+// Личный код игрока: когда он создаёт комнату, она открывается под этим кодом — друзья видят, что он в игре
+const FC_RE = /^[A-Z2-9]{5}$/;
+const myFC = (() => { let c = store.get('fc', ''); if (!FC_RE.test(c)) { c = randomCode(); store.set('fc', c); } return c; })();
+const friends = () => store.get('friends', []).filter(f => f && FC_RE.test(f.code));
+const saveFriends = l => store.set('friends', l.slice(0, 40));
+const fStatus = new Map(); let fProbe = null;
+const inviteURL = code => location.origin + location.pathname + '?join=' + code;
+function addFriend(code, name) {
+  code = String(code || '').trim().toUpperCase(); if (!FC_RE.test(code) || code === myFC) return false;
+  const l = friends(), f = l.find(x => x.code === code);
+  if (f) { if (name) f.name = String(name).slice(0, 16); } else l.push({ code, name: String(name || 'Друг').slice(0, 16) });
+  saveFriends(l); return true;
+}
+function renderFriends() {
+  $('fmycode').textContent = myFC;
+  const l = friends();
+  $('flist').innerHTML = l.length ? l.map(f => {
+    const st = fStatus.get(f.code);
+    const s = st === undefined ? '<span class="note">проверяем…</span>' : st ? `<span class="good">играет</span> <span class="note">${esc(MODES[st.mode] ? MODES[st.mode].short : '')} · ${esc(st.map || '')} · ${st.n} чел. · ${st.ph === 'lobby' ? 'в лобби' : 'идёт матч'}</span>` : '<span class="note">не в игре</span>';
+    return `<div class="friend"><div><b>${esc(f.name)}</b> <span class="note">${f.code}</span><br>${s}</div>${st ? `<button class="btn" data-fj="${f.code}">Войти</button>` : ''}<button class="btn ghost" data-fdel="${f.code}" title="Удалить">✕</button></div>`;
+  }).join('') : '<p class="note">Список пуст. Добавьте друга по его коду или кнопкой «В друзья» в лобби.</p>';
+}
+function probeFriends() {
+  const l = friends(); fStatus.clear(); renderFriends();
+  if (fProbe) fProbe();
+  fProbe = probeRooms(l.map(f => f.code), (code, info) => { fStatus.set(code, info ? { mode: info.mode, map: info.map, n: info.n | 0, ph: info.ph } : null); if (!$('friends').classList.contains('hidden')) renderFriends(); });
+}
+$('fbtn').onclick = () => { $('menu').classList.add('hidden'); $('friends').classList.remove('hidden'); probeFriends(); };
+$('fclose').onclick = () => { $('friends').classList.add('hidden'); $('menu').classList.remove('hidden'); };
+$('frefresh').onclick = probeFriends;
+$('fadd').onclick = () => { if (addFriend($('fcode').value, $('fname').value)) { $('fcode').value = ''; $('fname').value = ''; $('ferr').textContent = ''; probeFriends(); } else $('ferr').textContent = 'Код друга — 5 символов (латиница и цифры), и это не ваш код.'; };
+$('fcopy').onclick = async () => { const u = inviteURL(myFC); try { await navigator.clipboard.writeText(u); $('fcopied').textContent = 'Скопировано: ' + u; } catch (e) { $('fcopied').textContent = u; } };
+$('flist').addEventListener('click', e => {
+  const j = e.target.closest('[data-fj]'), d = e.target.closest('[data-fdel]');
+  if (j) { $('friends').classList.add('hidden'); $('menu').classList.remove('hidden'); $('code').value = j.dataset.fj; $('join').click(); }
+  if (d) { saveFriends(friends().filter(f => f.code !== d.dataset.fdel)); renderFriends(); }
+});
+// Приглашение по ссылке
+if (QS.get('join')) {
+  const code = QS.get('join').toUpperCase().slice(0, 5);
+  $('invite').classList.remove('hidden'); $('invitecode').textContent = code;
+  $('invitego').onclick = () => { $('code').value = code; $('join').click(); };
+}
+
 function showLobby(isHost) {
   $('menu').classList.add('hidden'); $('lobby').classList.remove('hidden');
   $('hostopts').classList.toggle('hidden', !isHost); $('codebox').classList.add('hidden'); $('lobbyerr').textContent = '';
@@ -1444,10 +1672,11 @@ function showLobby(isHost) {
   renderLobby();
 }
 function renderLobby() {
-  for (const t of [0, 1]) $('l' + t).innerHTML = [...S.players.values()].filter(p => p.team === t && !p.bot).map(p => `<li>${esc(p.name)}${p.id === myId ? ' <span class="note">(вы)</span>' : ''}${p.id === 'host' ? ' <span class="note">создатель</span>' : ''}</li>`).join('') || '<li class="note">пока никого</li>';
+  for (const t of [0, 1]) $('l' + t).innerHTML = [...S.players.values()].filter(p => p.team === t && !p.bot).map(p => `<li>${esc(p.name)}${p.id === myId ? ' <span class="note">(вы)</span>' : ''}${p.id === 'host' ? ' <span class="note">создатель</span>' : ''}${p.fc && p.id !== myId && p.fc !== myFC && !friends().some(f => f.code === p.fc) ? ` <button class="btn ghost mini" data-addf="${p.fc}" data-n="${esc(p.name)}">+ в друзья</button>` : ''}</li>`).join('') || '<li class="note">пока никого</li>';
   if (role === 'host') { $('fill').checked = game.fill; $('lobbymap').value = game.map; $('lobbymode').value = game.mode; }
   $('lobbymapname').textContent = 'Режим: ' + MD().name + ' · карта: ' + (MAPS[curMapId] ? MAPS[curMapId].name : '—');
 }
+document.querySelector('#lobby .teams').addEventListener('click', e => { const b = e.target.closest('[data-addf]'); if (b && addFriend(b.dataset.addf, b.dataset.n)) { renderLobby(); $('lobbystatus').textContent = b.dataset.n + ' добавлен в друзья.'; } });
 $('toatk').onclick = () => setTeam(0); $('todef').onclick = () => setTeam(1);
 function setTeam(t) {
   if (role === 'host') { if (game.humans(t).length < 5) game.players.get(myId).team = t; syncFromGame(); renderLobby(); net.broadcast(game.snapshot()); }

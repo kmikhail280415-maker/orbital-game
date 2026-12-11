@@ -110,3 +110,32 @@ export function walkable(ax, az, bx, bz) {
   }
   return true;
 }
+
+// ---------- Свои карты (редактор) ----------
+export const MAP_CHARS = '.#HcTDab';
+export function registerMap(id, def) { MAPS[id] = def; if (!def.hidden && !MAP_IDS.includes(id)) MAP_IDS.push(id); }
+export function unregisterMap(id) { delete MAPS[id]; const i = MAP_IDS.indexOf(id); if (i >= 0) MAP_IDS.splice(i, 1); }
+export const mapHash = rows => { let h = 5381; for (const r of rows) for (const ch of r) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'u' + h.toString(36); };
+// Проверка карты: размеры, стены по краю, спавны и точки, всё ли достижимо
+export function analyzeMap(rows) {
+  const err = [], H = 40, W = 40;
+  if (!Array.isArray(rows) || rows.length !== H || rows.some(r => typeof r !== 'string' || r.length !== W || [...r].some(ch => !MAP_CHARS.includes(ch)))) return { ok: false, err: ['Карта должна быть 40×40 из допустимых клеток'] };
+  const at = (x, z) => rows[z][x], solidC = ch => ch === '#' || ch === 'H' || ch === 'c';
+  for (let i = 0; i < W; i++) if (at(i, 0) !== '#' || at(i, H - 1) !== '#' || at(0, i) !== '#' || at(W - 1, i) !== '#') { err.push('По краю карты должна быть стена'); break; }
+  const cnt = {}; for (const r of rows) for (const ch of r) cnt[ch] = (cnt[ch] || 0) + 1;
+  if ((cnt.T || 0) < 5) err.push('Спавн атаки (T): нужно хотя бы 5 клеток');
+  if ((cnt.D || 0) < 5) err.push('Спавн защиты (D): нужно хотя бы 5 клеток');
+  if ((cnt.a || 0) < 4) err.push('Точка A: нужно хотя бы 4 клетки');
+  if ((cnt.b || 0) < 4) err.push('Точка B: нужно хотя бы 4 клетки');
+  let start = null; for (let z = 0; z < H && !start; z++) for (let x = 0; x < W; x++) if (at(x, z) === 'T') { start = [x, z]; break; }
+  const dist = new Map(), q = [];
+  if (start) { dist.set(start[0] + start[1] * W, 0); q.push(start); }
+  for (let i = 0; i < q.length; i++) { const [x, z] = q[i], d = dist.get(x + z * W); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H || solidC(at(nx, nz)) || dist.has(nx + nz * W)) continue; dist.set(nx + nz * W, d + 1); q.push([nx, nz]); } }
+  const near = ch => { let m = Infinity; for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) if (at(x, z) === ch) m = Math.min(m, dist.has(x + z * W) ? dist.get(x + z * W) : Infinity); return m; };
+  if (start) for (const [ch, nm] of [['D', 'спавн защиты'], ['a', 'точку A'], ['b', 'точку B']]) if (cnt[ch] && near(ch) === Infinity) err.push('Из спавна атаки нельзя дойти на ' + nm);
+  const free = rows.reduce((s, r) => s + [...r].filter(ch => !solidC(ch)).length, 0);
+  if (start && dist.size < free) err.push('Есть отрезанные участки: ' + (free - dist.size) + ' клеток');
+  // «середина» для ботов: доступные клетки ближе всего к центру между спавнами
+  const mid = [...dist.keys()].map(k => [k % W, (k / W) | 0]).filter(([x, z]) => at(x, z) === '.').sort((a, b) => Math.hypot(a[0] - 19.5, a[1] - 19.5) - Math.hypot(b[0] - 19.5, b[1] - 19.5)).filter((c, i) => i % 7 === 0).slice(0, 5);
+  return { ok: !err.length, err, mid, len: start ? { a: near('a'), b: near('b'), D: near('D') } : null };
+}

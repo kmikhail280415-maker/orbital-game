@@ -121,6 +121,7 @@ export class Game {
     p.lk = Number.isInteger(cos.lk) && cos.lk >= 0 && cos.lk < 49 ? cos.lk : -1;
     p.rk = Number.isInteger(cos.rk) && cos.rk >= 0 && cos.rk < 40 ? cos.rk : 0;
     p.st = sanitizeSt(cos.st);
+    p.fc = typeof cos.fc === 'string' && /^[A-Z2-9]{5}$/.test(cos.fc) ? cos.fc : '';
   }
   removePlayer(id) { const p = this.players.get(id); if (p && p.bomb) this.dropBomb(p); this.players.delete(id); }
   humans(team) { return [...this.players.values()].filter(p => !p.bot && (team === undefined || p.team === team)); }
@@ -452,11 +453,11 @@ export class Game {
       t: 's', ph: this.ph, tm: Math.max(0, Math.round(this.tm * 10) / 10), rd: this.rd, sc: this.sc, cap: [r2(this.cap.a), r2(this.cap.b)], win: this.winner, diff: this.diff, fill: this.fill, map: this.map, mode: this.mode,
       bomb: b ? [b.st, r2(b.x), r2(b.z), r2(b.t), b.by, b.site] : null, fires: this.fires.map(f => [f.id, r2(f.x), r2(f.z), r2(f.t)]),
       pl: [...this.players.values()].map(p => [p.id, p.name, p.team, p.bot ? 1 : 0, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.cr ? 1 : 0, Math.ceil(p.hp), Math.ceil(p.ar), p.alive ? 1 : 0, p.money, p.k, p.d, p.prim, p.cur, p.sp, p.sp2 || 0, r2(p.mv || 0), p.sec || 'pistol', p.nh, p.nf, p.ns, p.nt || 'he', p.kn, (p.eq && p.eq[this.wkeyOf(p) === 'knife' ? 'knife' : this.wkeyOf(p)]) || 'none',
-        p.nm, p.nd, p.hm, p.kit, p.bomb, p.act, r2(p.actP), p.gg, p.ko, p.prot > 0 ? 1 : 0, p.lk, p.rk, p.hs || 0, p.dummy ? 1 : 0, Math.max(0, Math.ceil(p.resp || 0)), (p.st && p.st[this.wkeyOf(p)]) || ''])
+        p.nm, p.nd, p.hm, p.kit, p.bomb, p.act, r2(p.actP), p.gg, p.ko, p.prot > 0 ? 1 : 0, p.lk, p.rk, p.hs || 0, p.dummy ? 1 : 0, Math.max(0, Math.ceil(p.resp || 0)), (p.st && p.st[this.wkeyOf(p)]) || '', p.fc || ''])
     };
   }
 }
-export const SNAP_KEYS = ['id', 'name', 'team', 'bot', 'x', 'z', 'yaw', 'pitch', 'cr', 'hp', 'ar', 'alive', 'money', 'k', 'd', 'prim', 'cur', 'sp', 'sp2', 'mv', 'sec', 'nh', 'nf', 'ns', 'nt', 'kn', 'sk', 'nm', 'nd', 'hm', 'kit', 'bomb', 'act', 'actP', 'gg', 'ko', 'pr', 'lk', 'rk', 'hs', 'dm', 'resp', 'stk'];
+export const SNAP_KEYS = ['id', 'name', 'team', 'bot', 'x', 'z', 'yaw', 'pitch', 'cr', 'hp', 'ar', 'alive', 'money', 'k', 'd', 'prim', 'cur', 'sp', 'sp2', 'mv', 'sec', 'nh', 'nf', 'ns', 'nt', 'kn', 'sk', 'nm', 'nd', 'hm', 'kit', 'bomb', 'act', 'actP', 'gg', 'ko', 'pr', 'lk', 'rk', 'hs', 'dm', 'resp', 'stk', 'fc'];
 // дробь: один трассер на выстрел, а не на каждую дробинку
 function m_quiet(g, p, wkey) { const w = WEAPONS[wkey]; if (!w || !w.pellets) return false; const k = p.id + ':' + g.time.toFixed(3); if (g._pq === k) return true; g._pq = k; return false; }
 export { SITES, CS };

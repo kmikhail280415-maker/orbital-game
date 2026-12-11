@@ -49,3 +49,24 @@ export class ClientNet {
   send(m) { if (this.c && this.c.open) try { this.c.send(m); } catch (e) {} }
   close() { try { this.peer.destroy(); } catch (e) {} }
 }
+
+// Проверка друзей: открыта ли сейчас комната с их кодом (ответ хоста — режим, карта, число игроков)
+export function probeRooms(codes, cb, wait = 9000) {
+  if (!window.Peer || !codes.length) { codes.forEach(c => cb(c, null)); return () => {}; }
+  const left = new Set(codes), done = (c, info) => { if (!left.delete(c)) return; cb(c, info); if (!left.size) finish(); };
+  const peer = new window.Peer(opts());
+  const finish = () => { clearTimeout(to); setTimeout(() => { try { peer.destroy(); } catch (e) {} }, 300); };
+  const to = setTimeout(() => { for (const c of [...left]) done(c, null); }, wait);
+  peer.on('open', () => {
+    for (const code of codes) {
+      const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
+      c.on('open', () => c.send({ t: 'ping' }));
+      c.on('data', d => { if (d && d.t === 'pong') { done(code, d); try { c.close(); } catch (e) {} } });
+    }
+  });
+  peer.on('error', e => {
+    const m = /rubezh5x5-v1-([A-Z2-9]{5})/.exec(String(e && e.message || ''));
+    if (m) done(m[1], null); else if (e && e.type !== 'peer-unavailable') for (const c of [...left]) done(c, null);
+  });
+  return finish;
+}
