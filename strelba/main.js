@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { MAP } from './mapdata.js';
 import { CS, GW, GH, HEIGHTS, moveCircle, rayWorld, SITES, SITE_CENTER, toCell, siteOf } from './map.js';
-import { WEAPONS, ARMOR_PRICE, BUY_LIST } from './weapons.js';
+import { WEAPONS, ARMOR_PRICE, BUY_LIST, BUY_GROUPS } from './weapons.js';
 import { Game, hitscan, RADIUS, eyeH, dirOf, TEAM_NAMES, ROUND_TIME, BUY_TIME, SNAP_KEYS } from './sim.js';
 import { HostNet, ClientNet, randomCode } from './net.js';
 import * as SND from './audio.js';
@@ -195,6 +195,7 @@ function muzzleAt(pos) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ m
 
 // ---------------- Игровой процесс ----------------
 const me = () => S.players.get(myId);
+const vmOf = k => VMS[k] ? k : (WEAPONS[k] && WEAPONS[k].vm) || 'pistol';
 const curW = () => (L.cur === 'primary' && L.prim) ? L.prim : (L.sec || 'pistol');
 function refill(slot) { const k = slot === 'pistol' ? (L.sec || 'pistol') : L.prim; if (!k) return; const w = WEAPONS[k]; L.ammo[slot] = [w.mag, w.res]; }
 
@@ -223,7 +224,6 @@ addEventListener('keydown', e => {
   const k = e.code; keys[k] = true;
   if (k === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (k === 'KeyB') toggleBuy();
-  if (!$('buy').classList.contains('hidden') && /^Digit[1-9]$/.test(k)) { const it = BUY_LIST[+k.slice(5) - 1]; if (it) doBuy(it); return; }
   if (k === 'Escape' && !$('buy').classList.contains('hidden')) { closeBuy(); return; }
   if (k === 'KeyR') startReload();
   if (k === 'Digit1' && L.prim) switchW('primary');
@@ -315,7 +315,7 @@ function localUpdate(dt) {
       const ey = L.y + 1.62 - .47 * L.crH, o = [L.x, ey, L.z];
       const targets = [...S.players.values()].map(q => ({ id: q.id, team: q.team, alive: q.alive, cr: q.cr, x: q.id === myId ? q.x : (q.rx ?? q.x), z: q.id === myId ? q.z : (q.rz ?? q.z) }));
       const tmap = new Map(targets.map(t => [t.id, t]));
-      const tipW = VMS[curW()].userData.tip.clone(); VMS[curW()].localToWorld(tipW);
+      const tipW = VMS[vmOf(curW())].userData.tip.clone(); VMS[vmOf(curW())].localToWorld(tipW);
       let anyHit = false, anyHead = false;
       for (let i = 0; i < (w.pellets || 1); i++) {
         const ps = w.pellets ? w.spread : 0;
@@ -473,7 +473,7 @@ let subT = 0; function showSub(t, sec = 2) { $('sub').textContent = t; $('sub').
 
 // ---------------- Магазин ----------------
 function canBuyNow() { const p = me(); return p && p.alive && (S.ph === 'freeze' || (S.ph === 'live' && ROUND_TIME - S.tm < BUY_TIME)); }
-function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); if (!canBuyNow()) { showSub('Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG && !TOUCH) document.exitPointerLock(); }
+function toggleBuy() { if (!$('buy').classList.contains('hidden')) return closeBuy(); renderBuy.last = ''; if (!canBuyNow()) { showSub('Покупка доступна только в начале раунда', 1.5); return; } $('buy').classList.remove('hidden'); renderBuy(); if (!DEBUG && !TOUCH) document.exitPointerLock(); }
 function closeBuy() { if ($('buy').classList.contains('hidden')) return; $('buy').classList.add('hidden'); if (inGame) requestLock(); }
 function doBuy(item) {
   if (!canBuyNow()) return;
@@ -482,13 +482,15 @@ function doBuy(item) {
 }
 function renderBuy() {
   const p = me(); if (!p) return;
-  const INFO = { smg: 'Быстрый, дёшево, мало отдачи', shotgun: 'Дробь: вблизи убивает, издалека слабый', vihr: 'Точный автомат, дешевле «Грозы»', rifle: 'Мощный автомат, в голову — сразу насмерть', dmr: 'Полуавтомат с приближением (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ), пробивает броню, убивает с одного попадания', kobra: 'Тяжёлый пистолет вместо «Осы»' };
-  $('buylist').innerHTML = BUY_LIST.map((k, i) => {
-    const key = i + 1, isA = k === 'armor', W = WEAPONS[k], price = isA ? ARMOR_PRICE : W.price, name = isA ? 'Бронежилет' : W.name;
+  const INFO = { smg: 'Быстрый, дешёвый, мало отдачи', uzi: 'Самый дешёвый автомат, сильно сыпет', aks74u: 'Укороченный автомат, бьёт сильнее ПП', p90: 'Магазин на 50, пробивает броню', shotgun: 'Помповый: вблизи убивает, издалека слабый', saiga: 'Самозарядный дробовик, стреляет быстро', g36: 'Дешёвая и точная винтовка', vihr: 'Точная винтовка, отдача меньше, чем у АК', rifle: 'Мощный автомат: в голову — насмерть даже в броне', scar: 'Тяжёлая винтовка: урон 40, магазин 20', dmr: 'Самозарядная снайперская, приближение (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ): голова или тело — насмерть', kobra: 'Самый мощный пистолет', beretta: 'Дешёвый пистолет на 15 патронов', fiveseven: 'Пистолет на 20 патронов, пробивает броню' };
+  const item = k => {
+    const isA = k === 'armor', W = WEAPONS[k], price = isA ? ARMOR_PRICE : W.price, name = isA ? 'Бронежилет' : W.name;
     const owned = isA ? p.ar >= 100 : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
     const info = isA ? 'Снижает урон на 40%' : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
-    return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><kbd>${key}</kbd><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>$${price}</b></button>`;
-  }).join('');
+    return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>$${price}</b></button>`;
+  };
+  const html = BUY_GROUPS.map(([t, ks]) => `<section><h4>${t}</h4>${ks.map(item).join('')}</section>`).join('');
+  if (html !== renderBuy.last) { $('buylist').innerHTML = html; renderBuy.last = html; }   // не пересоздаём кнопки зря, иначе клик срывается
   $('buytime').textContent = '· у вас $' + p.money;
 }
 $('buylist').addEventListener('click', e => { const b = e.target.closest('.item'); if (b && !b.disabled) doBuy(b.dataset.k); });
@@ -620,7 +622,7 @@ function updateCamera(dt) {
     camera.position.set(L.x, ey, L.z);
     camera.rotation.set(0, 0, 0, 'YXZ'); camera.rotation.order = 'YXZ';
     camera.rotation.y = L.yaw + L.recY; camera.rotation.x = L.pitch + L.recP;
-    const v = VMS[curW()]; v.visible = !L.scoped;
+    const v = VMS[vmOf(curW())]; v.visible = !L.scoped;
     L.kick = Math.max(0, (L.kick || 0) - dt * 12);
     const speed = Math.hypot(L.vx, L.vz); L.bob = (L.bob || 0) + dt * speed * 1.8;
     vm.position.set(vmBase.x + Math.sin(L.bob) * .012 * Math.min(1, speed / 4), vmBase.y + Math.abs(Math.cos(L.bob)) * .012 * Math.min(1, speed / 4) - (L.reload > 0 ? .15 : 0) - (L.swap || 0) * .4, vmBase.z + L.kick * .05);

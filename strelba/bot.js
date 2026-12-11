@@ -19,14 +19,14 @@ const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 
 function buyFor(g, p) {
   if (!p.prim) {
-    const r = Math.random();
-    if (p.money >= 4600 + 650 && r < .15) g.buy(p, 'sniper');
-    else if (p.money >= 4000 + 650 && r < .25) g.buy(p, 'lmg');
-    else if (p.money >= 3300 + 650 && r < .35) g.buy(p, 'dmr');
-    else if (p.money >= 2800 + 650) g.buy(p, r < .8 ? 'rifle' : 'vihr');
-    else if (p.money >= 2200 + 650) g.buy(p, 'vihr');
-    else if (p.money >= 1300 && r < .7) g.buy(p, r < .4 ? 'shotgun' : 'smg');
-    else if (p.money >= 700 && p.sec === 'pistol' && r < .3) g.buy(p, 'kobra');
+    // Боты чаще берут винтовки, иногда — что-то необычное
+    const W8 = { rifle: 6, vihr: 5, g36: 3, scar: 2, sniper: 1.2, dmr: .8, lmg: .5, p90: 1.5, aks74u: 1.5, smg: 2, uzi: 1.5, shotgun: 1, saiga: .8 };
+    const rich = p.money >= 2400 + 650;
+    const opts = Object.keys(W8).filter(k => WEAPONS[k].price <= p.money - (rich ? 650 : 0) && (!rich || WEAPONS[k].price >= 2000));
+    if (opts.length && (rich || Math.random() < .7)) {
+      let sum = opts.reduce((a, k) => a + W8[k], 0), r = Math.random() * sum;
+      for (const k of opts) { r -= W8[k]; if (r <= 0) { g.buy(p, k); break; } }
+    } else if (p.money >= 700 && p.sec === 'pistol' && Math.random() < .4) g.buy(p, pick(['kobra', 'fiveseven', 'beretta']));
   }
   if (p.ar < 100 && p.money >= 650) g.buy(p, 'armor');
 }

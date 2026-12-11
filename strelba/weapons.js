@@ -2,15 +2,31 @@
 // rec — отдача за выстрел, pen — доля брони, которую пробивает (0 — броня гасит 42% урона),
 // pellets — дробинок за выстрел, fall/fallMin — падение урона с расстояния, zoom — угол обзора в оптике, speed — скорость бега
 export const WEAPONS = {
-  pistol:  { name: 'Пистолет «Оса»', short: 'Оса', slot: 'pistol', price: 0, dmg: 27, head: 3.6, rate: .16, auto: false, mag: 12, res: 48, reload: 1.6, spread: .008, move: .035, rec: .018, kill: 300, snd: 'pistol', speed: 5.4 },
-  kobra:   { name: 'Пистолет «Кобра»', short: 'Кобра', slot: 'pistol', price: 700, dmg: 52, head: 3.2, rate: .38, auto: false, mag: 7, res: 35, reload: 2.1, spread: .006, move: .07, rec: .06, kill: 300, snd: 'heavy', speed: 5.3, pen: .3 },
-  smg:     { name: 'ПП «Шершень»', short: 'Шершень', slot: 'primary', price: 1300, dmg: 23, head: 3.2, rate: .075, auto: true, mag: 30, res: 120, reload: 2.1, spread: .018, move: .02, rec: .012, kill: 500, snd: 'smg', speed: 5.3 },
-  shotgun: { name: 'Дробовик «Буран»', short: 'Буран', slot: 'primary', price: 1100, dmg: 19, head: 2, rate: .85, auto: false, mag: 8, res: 32, reload: 2.8, spread: .075, move: .02, rec: .08, kill: 600, snd: 'shotgun', speed: 5.1, pellets: 9, fall: 22, fallMin: .15 },
-  vihr:    { name: 'Автомат «Вихрь»', short: 'Вихрь', slot: 'primary', price: 2200, dmg: 27, head: 4, rate: .09, auto: true, mag: 30, res: 90, reload: 2.3, spread: .005, move: .05, rec: .014, kill: 300, snd: 'rifle', speed: 5.1 },
-  rifle:   { name: 'Винтовка «Гроза»', short: 'Гроза', slot: 'primary', price: 2800, dmg: 33, head: 4, rate: .1, auto: true, mag: 30, res: 90, reload: 2.4, spread: .006, move: .06, rec: .02, kill: 300, snd: 'rifle', speed: 5, pen: .2 },
-  dmr:     { name: 'Марксманская «Ястреб»', short: 'Ястреб', slot: 'primary', price: 3300, dmg: 58, head: 3, rate: .28, auto: false, mag: 15, res: 45, reload: 2.6, spread: .02, scoped: .002, zoom: 42, move: .09, rec: .035, kill: 300, snd: 'heavy', speed: 4.8, pen: .5 },
-  lmg:     { name: 'Пулемёт «Молот»', short: 'Молот', slot: 'primary', price: 4000, dmg: 31, head: 3.5, rate: .08, auto: true, mag: 100, res: 100, reload: 4.5, spread: .016, move: .08, rec: .016, kill: 300, snd: 'lmg', speed: 4.3, pen: .3 },
-  sniper:  { name: 'Снайперская «Сокол»', short: 'Сокол', slot: 'primary', price: 4600, dmg: 115, head: 2, rate: 1.4, auto: false, mag: 5, res: 20, reload: 3, spread: .08, scoped: .0015, zoom: 20, move: .14, rec: .06, kill: 100, snd: 'sniper', speed: 4.5, pen: 1, oneShot: true },
+  pistol:  { name: 'Glock-17', short: 'Glock', slot: 'pistol', price: 0, dmg: 27, head: 3.6, rate: .16, auto: false, mag: 12, res: 48, reload: 1.6, spread: .008, move: .035, rec: .018, kill: 300, snd: 'pistol', speed: 5.4 },
+  kobra:   { name: 'Desert Eagle', short: 'Deagle', slot: 'pistol', price: 700, dmg: 52, head: 3.2, rate: .38, auto: false, mag: 7, res: 35, reload: 2.1, spread: .006, move: .07, rec: .06, kill: 300, snd: 'heavy', speed: 5.3, pen: .3 },
+  beretta: { name: 'Beretta M9', short: 'M9', slot: 'pistol', price: 300, dmg: 30, head: 3.5, rate: .14, auto: false, mag: 15, res: 45, reload: 1.8, spread: .007, move: .035, rec: .02, kill: 300, snd: 'pistol', speed: 5.4, vm: 'pistol' },
+  fiveseven: { name: 'FN Five-seveN', short: 'Five-seveN', slot: 'pistol', price: 500, dmg: 31, head: 3.6, rate: .14, auto: false, mag: 20, res: 100, reload: 2, spread: .007, move: .03, rec: .018, kill: 300, snd: 'pistol', speed: 5.4, pen: .6, vm: 'pistol' },
+  uzi:     { name: 'UZI', short: 'UZI', slot: 'primary', price: 1050, dmg: 20, head: 3, rate: .065, auto: true, mag: 32, res: 128, reload: 2, spread: .022, move: .018, rec: .011, kill: 600, snd: 'smg', speed: 5.4, vm: 'smg', fall: 40, fallMin: .6 },
+  aks74u:  { name: 'АКС-74У', short: 'АКС-74У', slot: 'primary', price: 1700, dmg: 27, head: 3.6, rate: .085, auto: true, mag: 30, res: 90, reload: 2.2, spread: .012, move: .035, rec: .02, kill: 400, snd: 'rifle', speed: 5.2, pen: .3, vm: 'smg' },
+  p90:     { name: 'FN P90', short: 'P90', slot: 'primary', price: 2350, dmg: 25, head: 3, rate: .07, auto: true, mag: 50, res: 100, reload: 3.1, spread: .016, move: .02, rec: .01, kill: 300, snd: 'smg', speed: 5.3, pen: .5, vm: 'smg' },
+  saiga:   { name: 'Сайга-12', short: 'Сайга', slot: 'primary', price: 2000, dmg: 15, head: 2, rate: .28, auto: false, mag: 8, res: 32, reload: 3, spread: .085, move: .02, rec: .06, kill: 500, snd: 'shotgun', speed: 5, pellets: 8, fall: 20, fallMin: .15, vm: 'shotgun' },
+  g36:     { name: 'HK G36', short: 'G36', slot: 'primary', price: 2400, dmg: 28, head: 3.8, rate: .09, auto: true, mag: 30, res: 90, reload: 2.4, spread: .006, move: .05, rec: .015, kill: 300, snd: 'rifle', speed: 5.1, pen: .35, vm: 'vihr' },
+  scar:    { name: 'FN SCAR-H', short: 'SCAR-H', slot: 'primary', price: 3300, dmg: 40, head: 3.6, rate: .12, auto: true, mag: 20, res: 80, reload: 2.6, spread: .005, move: .065, rec: .03, kill: 300, snd: 'heavy', speed: 4.9, pen: .6, vm: 'rifle' },
+  smg:     { name: 'MP5', short: 'MP5', slot: 'primary', price: 1300, dmg: 23, head: 3.2, rate: .075, auto: true, mag: 30, res: 120, reload: 2.1, spread: .018, move: .02, rec: .012, kill: 500, snd: 'smg', speed: 5.3 },
+  shotgun: { name: 'Remington 870', short: 'R870', slot: 'primary', price: 1100, dmg: 19, head: 2, rate: .85, auto: false, mag: 8, res: 32, reload: 2.8, spread: .075, move: .02, rec: .08, kill: 600, snd: 'shotgun', speed: 5.1, pellets: 9, fall: 22, fallMin: .15 },
+  vihr:    { name: 'M4A1', short: 'M4A1', slot: 'primary', price: 3000, dmg: 29, head: 4, rate: .088, auto: true, mag: 30, res: 90, reload: 2.3, spread: .005, move: .05, rec: .014, kill: 300, snd: 'rifle', speed: 5.1, pen: .4 },
+  rifle:   { name: 'АК-47', short: 'АК-47', slot: 'primary', price: 2700, dmg: 35, head: 4, rate: .1, auto: true, mag: 30, res: 90, reload: 2.4, spread: .006, move: .06, rec: .024, kill: 300, snd: 'rifle', speed: 5, pen: .55 },
+  dmr:     { name: 'СВД', short: 'СВД', slot: 'primary', price: 3300, dmg: 58, head: 3, rate: .28, auto: false, mag: 15, res: 45, reload: 2.6, spread: .02, scoped: .002, zoom: 42, move: .09, rec: .035, kill: 300, snd: 'heavy', speed: 4.8, pen: .5 },
+  lmg:     { name: 'Пулемёт ПКМ', short: 'ПКМ', slot: 'primary', price: 4000, dmg: 31, head: 3.5, rate: .08, auto: true, mag: 100, res: 100, reload: 4.5, spread: .016, move: .08, rec: .016, kill: 300, snd: 'lmg', speed: 4.3, pen: .3 },
+  sniper:  { name: 'Снайперская СВ-98', short: 'СВ-98', slot: 'primary', price: 4600, dmg: 115, head: 2, rate: 1.4, auto: false, mag: 5, res: 20, reload: 3, spread: .08, scoped: .0015, zoom: 20, move: .14, rec: .06, kill: 100, snd: 'sniper', speed: 4.5, pen: 1, oneShot: true },
 };
 export const ARMOR_PRICE = 650;
-export const BUY_LIST = ['smg', 'shotgun', 'vihr', 'rifle', 'dmr', 'lmg', 'sniper', 'kobra', 'armor'];
+export const BUY_GROUPS = [
+  ['Пистолеты', ['beretta', 'fiveseven', 'kobra']],
+  ['Пистолеты-пулемёты', ['uzi', 'smg', 'aks74u', 'p90']],
+  ['Дробовики', ['shotgun', 'saiga']],
+  ['Винтовки', ['g36', 'rifle', 'vihr', 'scar']],
+  ['Снайперские', ['dmr', 'sniper']],
+  ['Пулемёты и снаряжение', ['lmg', 'armor']],
+];
+export const BUY_LIST = BUY_GROUPS.flatMap(g => g[1]);

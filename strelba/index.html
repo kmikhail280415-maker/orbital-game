@@ -100,7 +100,8 @@ kbd{font:500 12px Rubik,sans-serif;background:#2b241b;border:1px solid #4a3f30;b
 #board tr.me td{color:var(--acc)}
 #board tr.dead td{opacity:.45}
 #buy{width:min(820px,96vw);max-height:94vh;overflow:auto;pointer-events:auto}
-#buylist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:0 10px}
+#buylist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:4px 12px}
+#buylist h4{margin:6px 0 2px;font:400 14px "Russo One",sans-serif;color:var(--acc)}
 #buy .item{margin:4px 0;min-height:48px;padding:6px 10px}
 #buy h3,#pause h3{margin:0 0 10px;font:400 22px "Russo One",sans-serif}
 .item{display:flex;gap:12px;align-items:center;width:100%;min-height:52px;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0006;cursor:pointer;text-align:left}
@@ -186,7 +187,7 @@ body.touch #buy .item{min-height:44px;padding:4px 10px}
 <div id="buy" class="hidden">
   <h3>Магазин <span class="note" id="buytime"></span></h3>
   <div id="buylist"></div>
-  <p class="note">Клавиши 1–9 или клик. Закрыть — <kbd>B</kbd> или <kbd>Esc</kbd>.</p>
+  <p class="note">Нажмите на оружие, чтобы купить. Закрыть — <kbd>B</kbd> или <kbd>Esc</kbd>.</p>
 </div>
 
 <div id="pause" class="hidden">
