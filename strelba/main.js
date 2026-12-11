@@ -17,7 +17,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('rubezh-' + k);
 let role = null;          // 'solo' | 'host' | 'client'
 let game = null, net = null, myId = 'me';
 const S = { ph: 'lobby', tm: 0, rd: 0, sc: [0, 0], cap: [0, 0], win: -1, players: new Map(), fill: true, diff: 'normal' };
-const L = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
+const L = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: 0, cr: false, crH: 0, ammo: { pistol: [12, 48], primary: [0, 0] }, prim: null, sec: 'pistol', fire: 0, reload: 0, recP: 0, recY: 0, spr: 0, scoped: false, sp: -1, sp2: -1, stepT: 0, lastSend: 0, cur: 'pistol', prevCur: 'primary', spec: null, deathInfo: '' };
 const keys = {}; let mouseDown = false, locked = false, paused = false, inGame = false;
 const settings = { sens: store.get('sens', 1), vol: store.get('vol', .6), fov: store.get('fov', 80) };
 
@@ -164,6 +164,11 @@ function vbox(g, w, h, d, m, x, y, z) { const b = new THREE.Mesh(new THREE.BoxGe
   g = new THREE.Group(); vbox(g, .06, .08, .34, vmM.dark, 0, 0, 0); vbox(g, .03, .03, .14, vmM.dark, 0, .01, -.24); vbox(g, .035, .14, .05, vmM.dark, 0, -.1, -.02); vbox(g, .05, .06, .12, vmM.dark, 0, -.01, .22); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .12); g.userData.tip = new THREE.Vector3(0, .01, -.31); VMS.smg = g;
   g = new THREE.Group(); vbox(g, .06, .09, .5, vmM.accent, 0, 0, 0); vbox(g, .03, .03, .22, vmM.dark, 0, .01, -.36); vbox(g, .045, .16, .06, vmM.dark, 0, -.11, -.06); vbox(g, .06, .1, .2, vmM.wood, 0, -.02, .32); vbox(g, .025, .04, .12, vmM.dark, 0, .07, 0); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .16); g.userData.tip = new THREE.Vector3(0, .01, -.47); VMS.rifle = g;
   g = new THREE.Group(); vbox(g, .06, .08, .6, vmM.wood, 0, 0, 0); vbox(g, .03, .03, .36, vmM.dark, 0, .01, -.45); const sc = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .24, 10), vmM.dark); sc.rotation.x = Math.PI / 2; sc.position.set(0, .08, -.02); g.add(sc); vbox(g, .06, .07, .08, vmM.glove, 0, -.08, .14); g.userData.tip = new THREE.Vector3(0, .01, -.64); VMS.sniper = g;
+  g = new THREE.Group(); vbox(g, .055, .085, .26, vmM.dark, 0, 0, 0); vbox(g, .045, .03, .08, vmM.dark, 0, .01, -.16); vbox(g, .05, .12, .06, vmM.wood, 0, -.09, .07); vbox(g, .06, .07, .08, vmM.glove, 0, -.12, .09); g.userData.tip = new THREE.Vector3(0, .01, -.2); VMS.kobra = g;
+  g = new THREE.Group(); vbox(g, .07, .08, .3, vmM.dark, 0, 0, 0); vbox(g, .045, .045, .36, vmM.dark, 0, .015, -.32); vbox(g, .05, .04, .22, vmM.wood, 0, -.035, -.3); vbox(g, .06, .1, .24, vmM.wood, 0, -.02, .25); vbox(g, .06, .07, .08, vmM.glove, 0, -.08, .1); g.userData.tip = new THREE.Vector3(0, .015, -.5); VMS.shotgun = g;
+  g = new THREE.Group(); vbox(g, .06, .085, .44, vmM.dark, 0, 0, 0); vbox(g, .028, .028, .2, vmM.dark, 0, .01, -.32); vbox(g, .045, .15, .06, vmM.accent, 0, -.1, -.05); vbox(g, .055, .09, .18, vmM.dark, 0, -.01, .3); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .15); g.userData.tip = new THREE.Vector3(0, .01, -.42); VMS.vihr = g;
+  g = new THREE.Group(); vbox(g, .06, .09, .52, vmM.accent, 0, 0, 0); vbox(g, .03, .03, .26, vmM.dark, 0, .01, -.39); vbox(g, .045, .11, .06, vmM.dark, 0, -.09, -.04); vbox(g, .06, .1, .2, vmM.accent, 0, -.02, .33); const sc2 = new THREE.Mesh(new THREE.CylinderGeometry(.024, .024, .16, 10), vmM.dark); sc2.rotation.x = Math.PI / 2; sc2.position.set(0, .075, -.02); g.add(sc2); vbox(g, .06, .07, .08, vmM.glove, 0, -.09, .16); g.userData.tip = new THREE.Vector3(0, .01, -.52); VMS.dmr = g;
+  g = new THREE.Group(); vbox(g, .08, .11, .5, vmM.dark, 0, 0, 0); vbox(g, .04, .04, .3, vmM.dark, 0, .01, -.4); vbox(g, .1, .1, .12, vmM.accent, -.02, -.09, -.02); vbox(g, .06, .1, .2, vmM.dark, 0, -.02, .33); vbox(g, .015, .1, .015, vmM.dark, -.02, -.07, -.42); vbox(g, .015, .1, .015, vmM.dark, .02, -.07, -.42); vbox(g, .06, .07, .08, vmM.glove, 0, -.1, .16); g.userData.tip = new THREE.Vector3(0, .01, -.56); VMS.lmg = g;
   for (const k in VMS) { VMS[k].visible = false; vm.add(VMS[k]); VMS[k].traverse(o => o.renderOrder = 10); }
 }
 const flashTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(.3, 'rgba(255,200,80,.9)'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
@@ -190,8 +195,8 @@ function muzzleAt(pos) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ m
 
 // ---------------- Игровой процесс ----------------
 const me = () => S.players.get(myId);
-const curW = () => { const p = me(); return (L.cur === 'primary' && L.prim) ? L.prim : 'pistol'; };
-function refill(slot) { const k = slot === 'pistol' ? 'pistol' : L.prim; if (!k) return; const w = WEAPONS[k]; L.ammo[slot] = [w.mag, w.res]; }
+const curW = () => (L.cur === 'primary' && L.prim) ? L.prim : (L.sec || 'pistol');
+function refill(slot) { const k = slot === 'pistol' ? (L.sec || 'pistol') : L.prim; if (!k) return; const w = WEAPONS[k]; L.ammo[slot] = [w.mag, w.res]; }
 
 function startRole(r) {
   role = r; inGame = true;
@@ -218,7 +223,7 @@ addEventListener('keydown', e => {
   const k = e.code; keys[k] = true;
   if (k === 'Tab') { e.preventDefault(); $('board').classList.remove('hidden'); renderBoard(); }
   if (k === 'KeyB') toggleBuy();
-  if (!$('buy').classList.contains('hidden') && /^Digit[1-4]$/.test(k)) { doBuy(BUY_LIST[+k.slice(5) - 1][0]); return; }
+  if (!$('buy').classList.contains('hidden') && /^Digit[1-9]$/.test(k)) { const it = BUY_LIST[+k.slice(5) - 1]; if (it) doBuy(it); return; }
   if (k === 'Escape' && !$('buy').classList.contains('hidden')) { closeBuy(); return; }
   if (k === 'KeyR') startReload();
   if (k === 'Digit1' && L.prim) switchW('primary');
@@ -236,7 +241,7 @@ addEventListener('mousemove', e => {
 addEventListener('mousedown', e => {
   if (!inGame || !locked) return;
   if (e.button === 0) { mouseDown = true; L.clicked = true; }
-  if (e.button === 2 && curW() === 'sniper') { L.scoped = !L.scoped; }
+  if (e.button === 2 && WEAPONS[curW()].zoom) { L.scoped = !L.scoped; }
 });
 addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
 addEventListener('contextmenu', e => { if (inGame) e.preventDefault(); });
@@ -259,9 +264,15 @@ function localUpdate(dt) {
   // Новый раунд или покупка — сверяемся с хостом
   if (p.sp !== L.sp) {
     L.sp = p.sp; L.x = p.x; L.z = p.z; L.yaw = p.yaw; L.pitch = 0; L.y = 0; L.vy = 0; L.vx = L.vz = 0; L.cr = false;
-    L.prim = p.prim; refill('pistol'); if (L.prim) refill('primary'); L.cur = L.prim ? 'primary' : 'pistol'; L.reload = 0; L.scoped = false; L.spec = null; L.deathInfo = '';
+    L.prim = p.prim; L.sec = p.sec || 'pistol'; refill('pistol'); if (L.prim) refill('primary'); L.cur = L.prim ? 'primary' : 'pistol'; L.reload = 0; L.scoped = false; L.spec = null; L.deathInfo = '';
   }
-  if (p.sp2 !== L.sp2) { if (L.sp2 !== -1 && p.prim) { L.prim = p.prim; refill('primary'); L.cur = 'primary'; L.reload = 0; L.scoped = false; } L.sp2 = p.sp2; }
+  if (p.sp2 !== L.sp2) {
+    if (L.sp2 !== -1) {
+      if (p.prim && p.prim !== L.prim) { L.prim = p.prim; refill('primary'); L.cur = 'primary'; L.reload = 0; L.scoped = false; }
+      if (p.sec && p.sec !== L.sec) { L.sec = p.sec; refill('pistol'); L.cur = 'pistol'; L.reload = 0; L.scoped = false; }
+    }
+    L.sp2 = p.sp2;
+  }
   if (p.prim !== L.prim && !p.prim) { L.prim = null; L.cur = 'pistol'; }
   if (!p.alive) { L.scoped = false; mouseDown = false; return; }
   const w = WEAPONS[curW()];
@@ -278,7 +289,7 @@ function localUpdate(dt) {
     const m = Math.hypot(fx, fz); if (m > 1) { fx /= m; fz /= m; }
   }
   const walk = keys.ShiftLeft || keys.ShiftRight;
-  const top = { pistol: 5.4, smg: 5.3, rifle: 5, sniper: 4.5 }[curW()] * (L.cr ? .42 : walk ? .5 : 1) * (L.scoped ? .55 : 1);
+  const top = (w.speed || 5) * (L.cr ? .42 : walk ? .5 : 1) * (L.scoped ? .55 : 1);
   const acc = L.y > 0 ? 8 : 40;
   L.vx += (fx * top - L.vx) * Math.min(1, acc * dt / Math.max(top, 1));
   L.vz += (fz * top - L.vz) * Math.min(1, acc * dt / Math.max(top, 1));
@@ -297,24 +308,30 @@ function localUpdate(dt) {
     if (am[0] <= 0) { if (am[1] > 0) startReload(); else if (L.clicked) SND.beep(200, .05, .1); }
     else {
       am[0]--; L.fire = w.rate;
-      let spread = (curW() === 'sniper' && L.scoped ? w.scoped : w.spread) + w.move * Math.min(1, speed / 4.5) + (L.y > 0 ? .12 : 0) + L.spr;
+      let spread = (w.zoom && L.scoped ? w.scoped : w.pellets ? 0 : w.spread) + w.move * Math.min(1, speed / 4.5) + (L.y > 0 ? .12 : 0) + L.spr;
       if (L.cr) spread *= .7;
       const g = () => (Math.random() + Math.random() - 1);
-      const yaw = L.yaw + L.recY + g() * spread, pitch = L.pitch + L.recP + g() * spread;
-      const d = dirOf(yaw, pitch), ey = L.y + 1.62 - .47 * L.crH, o = [L.x, ey, L.z];
+      const by = L.yaw + L.recY + g() * spread, bp = L.pitch + L.recP + g() * spread;
+      const ey = L.y + 1.62 - .47 * L.crH, o = [L.x, ey, L.z];
       const targets = [...S.players.values()].map(q => ({ id: q.id, team: q.team, alive: q.alive, cr: q.cr, x: q.id === myId ? q.x : (q.rx ?? q.x), z: q.id === myId ? q.z : (q.rz ?? q.z) }));
       const tmap = new Map(targets.map(t => [t.id, t]));
-      const r = hitscan(tmap, { id: myId, team: p.team }, o, d);
-      const end = [o[0] + d[0] * r.t, o[1] + d[1] * r.t, o[2] + d[2] * r.t];
-      if (DEBUG) L.lastShot = { hit: r.hit && r.hit.id, t: r.t, o, d, n: targets.length };
-      if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, legs: r.legs, w: slot });
-      else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW(), 1, r.legs);
+      const tipW = VMS[curW()].userData.tip.clone(); VMS[curW()].localToWorld(tipW);
+      let anyHit = false, anyHead = false;
+      for (let i = 0; i < (w.pellets || 1); i++) {
+        const ps = w.pellets ? w.spread : 0;
+        const d = dirOf(by + g() * ps, bp + g() * ps);
+        const r = hitscan(tmap, { id: myId, team: p.team }, o, d);
+        const end = [o[0] + d[0] * r.t, o[1] + d[1] * r.t, o[2] + d[2] * r.t];
+        if (DEBUG) L.lastShot = { hit: r.hit && r.hit.id, t: r.t, o, d, n: targets.length };
+        if (role === 'client') net.send({ t: 'shot', o, d, dist: +r.t.toFixed(2), hit: r.hit ? r.hit.id : null, head: r.head, legs: r.legs, w: slot });
+        else game.shotResult(game.players.get(myId), o, d, r.t, r.hit ? game.players.get(r.hit.id) : null, r.head, curW(), 1, r.legs);
+        if (!w.pellets || i < 4) tracer([tipW.x, tipW.y, tipW.z], end);
+        if (r.hit) { anyHit = true; anyHead = anyHead || r.head; puff(end, 0xb01818, .45); } else puff(end, 0xcbb894, w.pellets ? .18 : .3);
+      }
+      if (anyHit) hitMark(anyHead);
       // Эффекты
       SND.shot(w.snd, 0, 0); flash.visible = true; flash.userData.t = .045; flashLight.intensity = 6;
       L.kick = 1; L.recP += w.rec * (.8 + Math.random() * .4); L.recY += (Math.random() - .5) * w.rec * .8; L.spr = Math.min(.08, L.spr + w.rec * .3);
-      const tipW = VMS[curW()].userData.tip.clone(); VMS[curW()].localToWorld(tipW);
-      tracer([tipW.x, tipW.y, tipW.z], end);
-      if (r.hit) { hitMark(r.head); puff(end, 0xb01818, .45); } else puff(end, 0xcbb894, .3);
       if (curW() === 'sniper') L.scoped = false;
       if (am[0] === 0 && am[1] > 0) setTimeout(() => startReload(), 150);
     }
@@ -448,7 +465,7 @@ function handleEvent(e) {
   else if (type === 'over') { const win = e[1]; showCenter(p && p.team === win ? 'Победа!' : 'Поражение', 'Матч окончен: ' + S.sc[0] + ' : ' + S.sc[1], 60); setTimeout(showOver, 1500); }
   else if (type === 'msg') { showSub(e[1], 2.5); }
 }
-const wShort = k => ({ pistol: 'Оса', smg: 'Шершень', rifle: 'Гроза', sniper: 'Сокол' }[k] || k);
+const wShort = k => (WEAPONS[k] ? WEAPONS[k].short : k);
 function panOf(x, z) { const a = Math.atan2(-(x - L.x), -(z - L.z)) - L.yaw; return -Math.sin(a); }
 let hitT = 0; function hitMark(head) { const h = $('hitm'); h.className = ''; void h.offsetWidth; h.className = 'on' + (head ? ' head' : ''); hitT = head ? .32 : .2; SND.hitTick(head); }
 let centerT = 0; function showCenter(t, s, sec = 2) { $('center').innerHTML = esc(t) + (s ? '<small>' + esc(s) + '</small>' : ''); centerT = sec; }
@@ -465,10 +482,11 @@ function doBuy(item) {
 }
 function renderBuy() {
   const p = me(); if (!p) return;
-  $('buylist').innerHTML = BUY_LIST.map(([k, key]) => {
-    const isA = k === 'armor', price = isA ? ARMOR_PRICE : WEAPONS[k].price, name = isA ? 'Бронежилет' : WEAPONS[k].name;
-    const owned = isA ? p.ar >= 100 : p.prim === k;
-    const info = isA ? 'Снижает урон на 40%' : `Урон ${WEAPONS[k].dmg}, магазин ${WEAPONS[k].mag}${WEAPONS[k].auto ? ', автомат' : ''}`;
+  const INFO = { smg: 'Быстрый, дёшево, мало отдачи', shotgun: 'Дробь: вблизи убивает, издалека слабый', vihr: 'Точный автомат, дешевле «Грозы»', rifle: 'Мощный автомат, в голову — сразу насмерть', dmr: 'Полуавтомат с приближением (ПКМ)', lmg: '100 патронов, но бегаешь медленнее', sniper: 'Оптика (ПКМ), пробивает броню, убивает с одного попадания', kobra: 'Тяжёлый пистолет вместо «Осы»' };
+  $('buylist').innerHTML = BUY_LIST.map((k, i) => {
+    const key = i + 1, isA = k === 'armor', W = WEAPONS[k], price = isA ? ARMOR_PRICE : W.price, name = isA ? 'Бронежилет' : W.name;
+    const owned = isA ? p.ar >= 100 : (W.slot === 'pistol' ? p.sec === k : p.prim === k);
+    const info = isA ? 'Снижает урон на 40%' : `${INFO[k] || ''} · урон ${W.pellets ? W.pellets + '×' : ''}${W.dmg}, магазин ${W.mag}`;
     return `<button class="item" data-k="${k}" ${owned || p.money < price ? 'disabled' : ''}><kbd>${key}</kbd><span>${name}<small>${owned ? 'Уже есть' : info}</small></span><b>$${price}</b></button>`;
   }).join('');
   $('buytime').textContent = '· у вас $' + p.money;
@@ -595,7 +613,7 @@ function updateModels(dt) {
 }
 function updateCamera(dt) {
   const p = me();
-  camera.fov += ((L.scoped ? 20 : settings.fov) - camera.fov) * Math.min(1, dt * 20); camera.updateProjectionMatrix();
+  camera.fov += ((L.scoped ? (WEAPONS[curW()].zoom || 20) : settings.fov) - camera.fov) * Math.min(1, dt * 20); camera.updateProjectionMatrix();
   for (const k in VMS) VMS[k].visible = false;
   if (p && p.alive) {
     const ey = L.y + 1.62 - .47 * L.crH;
@@ -785,7 +803,7 @@ function touchAct(a) {
   else if (a === 'crouch') { T.crouch = !T.crouch; $('tCr').classList.toggle('lit', T.crouch); }
   else if (a === 'reload') startReload();
   else if (a === 'swap') switchW(L.cur === 'primary' ? 'pistol' : 'primary');
-  else if (a === 'scope') { if (curW() === 'sniper') L.scoped = !L.scoped; }
+  else if (a === 'scope') { if (WEAPONS[curW()].zoom) L.scoped = !L.scoped; }
   else if (a === 'buy') toggleBuy();
   else if (a === 'board') { const b = $('board'); b.classList.toggle('hidden'); if (!b.classList.contains('hidden')) renderBoard(); }
   else if (a === 'pause') { paused = true; locked = false; $('pause').classList.remove('hidden'); $('pausenote').textContent = role === 'solo' ? 'Игра на паузе.' : 'Онлайн-игра не останавливается.'; }

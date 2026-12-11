@@ -51,7 +51,7 @@ export class Game {
     this.time = 0; this.callout = [null, null]; this.plan = 'a'; this.winner = -1; this.botSeq = 0; this.capWarn = { a: 0, b: 0 };
   }
   addPlayer(id, name, team, bot = false) {
-    const p = { id, name, team, bot, x: 0, z: 0, yaw: 0, pitch: 0, cr: false, hp: 100, ar: 0, alive: false, money: 800, k: 0, d: 0, prim: null, cur: 'pistol', sp: 0, mv: 0 };
+    const p = { id, name, team, bot, x: 0, z: 0, yaw: 0, pitch: 0, cr: false, hp: 100, ar: 0, alive: false, money: 800, k: 0, d: 0, prim: null, sec: 'pistol', cur: 'pistol', sp: 0, mv: 0 };
     this.players.set(id, p); return p;
   }
   removePlayer(id) { this.players.delete(id); }
@@ -72,7 +72,7 @@ export class Game {
   }
   startMatch() {
     this.sc = [0, 0]; this.rd = 0; this.loss = [0, 0]; this.winner = -1;
-    for (const p of this.players.values()) Object.assign(p, { money: 800, k: 0, d: 0, prim: null, ar: 0, alive: false });
+    for (const p of this.players.values()) Object.assign(p, { money: 800, k: 0, d: 0, prim: null, sec: 'pistol', ar: 0, alive: false });
     this.newRound();
   }
   newRound() {
@@ -83,7 +83,7 @@ export class Game {
       const cells = SPAWN[p.team]; let c;
       for (let i = 0; i < 50; i++) { c = cells[Math.random() * cells.length | 0]; if (!used[p.team].has(c)) break; }
       used[p.team].add(c);
-      if (!p.alive) { p.prim = null; p.ar = 0; }
+      if (!p.alive) { p.prim = null; p.sec = 'pistol'; p.ar = 0; }
       Object.assign(p, { x: center(c[0]), z: center(c[1]), yaw: p.team === 0 ? 0 : Math.PI, pitch: 0, hp: 100, alive: true, cr: false });
       p.cur = p.prim ? 'primary' : 'pistol'; p.sp++;
     }
@@ -96,8 +96,10 @@ export class Game {
   buy(p, item) {
     if (!this.canBuy(p)) return false;
     if (item === 'armor') { if (p.ar >= 100 || p.money < ARMOR_PRICE) return false; p.money -= ARMOR_PRICE; p.ar = 100; return true; }
-    const w = WEAPONS[item]; if (!w || w.slot !== 'primary' || p.prim === item || p.money < w.price) return false;
-    p.money -= w.price; p.prim = item; p.cur = 'primary'; p.sp2 = (p.sp2 || 0) + 1; return true;
+    const w = WEAPONS[item]; if (!w || !w.price || p.money < w.price) return false;
+    if (w.slot === 'pistol') { if (p.sec === item) return false; p.sec = item; p.cur = 'pistol'; }
+    else { if (p.prim === item) return false; p.prim = item; p.cur = 'primary'; }
+    p.money -= w.price; p.sp2 = (p.sp2 || 0) + 1; return true;
   }
   update(dt) {
     this.time += dt;
@@ -132,22 +134,23 @@ export class Game {
     const r = hitscan(this.players, p, o, d);
     this.shotResult(p, o, d, r.t, r.hit, r.head, wkey, r.hit && !r.hit.bot ? mul : 1, r.legs);
   }
+  wkeyOf(p) { return p.cur === 'primary' && p.prim ? p.prim : (p.sec || 'pistol'); }
   // Выстрел игрока, у которого попадание посчитал его собственный компьютер
   remoteShot(p, m) {
     if (!p || !p.alive || this.ph !== 'live') return;
-    const wkey = m.w === 'pistol' ? 'pistol' : p.prim; if (!wkey) return;
+    const wkey = m.w === 'pistol' ? (p.sec || 'pistol') : p.prim; if (!wkey) return;
     const v = m.hit ? this.players.get(m.hit) : null;
     this.shotResult(p, m.o, m.d, m.t, v && v.alive && v.team !== p.team ? v : null, !!m.head, wkey, 1, !m.head && !!m.legs);
   }
   shotResult(p, o, d, t, hit, head, wkey, mul = 1, legs = false) {
     const e = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
-    this.events.push(['tr', p.id, +o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), +e[0].toFixed(2), +e[1].toFixed(2), +e[2].toFixed(2), wkey, hit ? 1 : 0]);
+    if (!(m_quiet(this, p, wkey))) this.events.push(['tr', p.id, +o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), +e[0].toFixed(2), +e[1].toFixed(2), +e[2].toFixed(2), wkey, hit ? 1 : 0]);
     botHear(this, p);
-    if (hit) { const w = WEAPONS[wkey]; this.damage(hit, p, w.dmg * (head ? w.head : legs ? .75 : 1) * mul, head, wkey); }  // голова сильнее, ноги слабее
+    if (hit) { const w = WEAPONS[wkey]; const fall = w.fall ? Math.max(w.fallMin, 1 - t / w.fall) : 1; this.damage(hit, p, w.dmg * (head ? w.head : legs ? .75 : 1) * mul * fall, head, wkey); }  // голова сильнее, ноги слабее
   }
   damage(v, a, dmg, head, wkey) {
     if (!v.alive) return;
-    if (v.ar > 0 && !(head && wkey === 'sniper')) { const absorb = dmg * .42; v.ar = Math.max(0, v.ar - absorb * .8); dmg -= absorb; }
+    if (v.ar > 0) { const absorb = dmg * .42 * (1 - (WEAPONS[wkey].pen || 0)); v.ar = Math.max(0, v.ar - dmg * .3); dmg -= absorb; }
     v.hp -= dmg;
     this.events.push(['hit', v.id, +a.x.toFixed(1), +a.z.toFixed(1), a.id, head ? 1 : 0]);
     if (v.bot && v.ai) { v.ai.alert = { x: a.x, z: a.z, t: this.time }; }
@@ -160,9 +163,11 @@ export class Game {
     const r2 = v => Math.round(v * 100) / 100;
     return {
       t: 's', ph: this.ph, tm: Math.max(0, Math.round(this.tm * 10) / 10), rd: this.rd, sc: this.sc, cap: [r2(this.cap.a), r2(this.cap.b)], win: this.winner, diff: this.diff, fill: this.fill,
-      pl: [...this.players.values()].map(p => [p.id, p.name, p.team, p.bot ? 1 : 0, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.cr ? 1 : 0, Math.ceil(p.hp), Math.ceil(p.ar), p.alive ? 1 : 0, p.money, p.k, p.d, p.prim, p.cur, p.sp, p.sp2 || 0, r2(p.mv || 0)])
+      pl: [...this.players.values()].map(p => [p.id, p.name, p.team, p.bot ? 1 : 0, r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), p.cr ? 1 : 0, Math.ceil(p.hp), Math.ceil(p.ar), p.alive ? 1 : 0, p.money, p.k, p.d, p.prim, p.cur, p.sp, p.sp2 || 0, r2(p.mv || 0), p.sec || 'pistol'])
     };
   }
 }
-export const SNAP_KEYS = ['id', 'name', 'team', 'bot', 'x', 'z', 'yaw', 'pitch', 'cr', 'hp', 'ar', 'alive', 'money', 'k', 'd', 'prim', 'cur', 'sp', 'sp2', 'mv'];
+export const SNAP_KEYS = ['id', 'name', 'team', 'bot', 'x', 'z', 'yaw', 'pitch', 'cr', 'hp', 'ar', 'alive', 'money', 'k', 'd', 'prim', 'cur', 'sp', 'sp2', 'mv', 'sec'];
+// дробь: один трассер на выстрел, а не на каждую дробинку
+function m_quiet(g, p, wkey) { const w = WEAPONS[wkey]; if (!w || !w.pellets) return false; const k = p.id + ':' + g.time.toFixed(3); if (g._pq === k) return true; g._pq = k; return false; }
 export { SITES, CS };

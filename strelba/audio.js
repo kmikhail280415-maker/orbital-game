@@ -21,6 +21,9 @@ const SHOT = {
   smg:    { dur: .1,  f: 3200, g: .4, boom: 130 },
   rifle:  { dur: .17, f: 2200, g: .6, boom: 110 },
   sniper: { dur: .45, f: 1500, g: .9, boom: 70 },
+  heavy:  { dur: .22, f: 1900, g: .75, boom: 95 },
+  shotgun:{ dur: .3,  f: 1300, g: .9, boom: 80 },
+  lmg:    { dur: .15, f: 2000, g: .65, boom: 100 },
 };
 export function shot(kind, dist = 0, pan = 0) {
   if (!ac) return;

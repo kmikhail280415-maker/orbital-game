@@ -19,13 +19,19 @@ const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 
 function buyFor(g, p) {
   if (!p.prim) {
-    if (p.money >= 2800 + 650) g.buy(p, Math.random() < .15 && p.money >= 4600 + 650 ? 'sniper' : 'rifle');
-    else if (p.money >= 1300 && Math.random() < .7) g.buy(p, 'smg');
+    const r = Math.random();
+    if (p.money >= 4600 + 650 && r < .15) g.buy(p, 'sniper');
+    else if (p.money >= 4000 + 650 && r < .25) g.buy(p, 'lmg');
+    else if (p.money >= 3300 + 650 && r < .35) g.buy(p, 'dmr');
+    else if (p.money >= 2800 + 650) g.buy(p, r < .8 ? 'rifle' : 'vihr');
+    else if (p.money >= 2200 + 650) g.buy(p, 'vihr');
+    else if (p.money >= 1300 && r < .7) g.buy(p, r < .4 ? 'shotgun' : 'smg');
+    else if (p.money >= 700 && p.sec === 'pistol' && r < .3) g.buy(p, 'kobra');
   }
   if (p.ar < 100 && p.money >= 650) g.buy(p, 'armor');
 }
 function refill(p) {
-  const w = WEAPONS[p.cur === 'primary' ? p.prim : 'pistol'];
+  const w = WEAPONS[g_wkey(p)];
   p.ai.mag = w.mag; p.ai.res = w.res;
 }
 export function botRoundStart(g, p, idx) {
@@ -85,7 +91,7 @@ export function updateBot(g, p, dt) {
   const ai = p.ai; if (!ai) return;
   const D = DIFF[g.diff] || DIFF.normal;
   if (g.ph === 'end') { p.mv = 0; return; }
-  const wkey = p.cur === 'primary' ? p.prim : 'pistol', W = WEAPONS[wkey];
+  const wkey = g_wkey(p), W = WEAPONS[wkey];
   ai.think -= dt; ai.fire -= dt; ai.react -= dt;
   if (ai.think <= 0) { ai.think = .1 + Math.random() * .05; sense(g, p, D); }
   if (ai.reload > 0) { ai.reload -= dt; if (ai.reload <= 0) { const need = W.mag - ai.mag, take = Math.min(need, ai.res); ai.mag += take; ai.res -= take; } }
@@ -116,9 +122,12 @@ export function updateBot(g, p, dt) {
       if (ai.mag > 0) {
         const mvPen = (Math.hypot(mx, mz) > 0 ? W.move * .5 : 0);
         const settle = 1 + 1.8 * Math.max(0, 1 - (ai.track || 0) / D.settle);   // первые выстрелы после обнаружения неточные
-        const sp = (W.spread * (wkey === 'sniper' ? .05 : 1) + mvPen + D.err * Math.min(1.6, .55 + dh / 40)) * settle;
-        const d = dirOf(ai.aimY + gauss() * sp, ai.aimP + gauss() * sp);
-        g.fire(p, [p.x, eyeH(p), p.z], d, wkey, D.dmg);
+        const sp = ((W.pellets ? 0 : W.zoom ? W.scoped * 4 : W.spread) + mvPen + D.err * Math.min(1.6, .55 + dh / 40)) * settle;
+        const ay = ai.aimY + gauss() * sp, ap = ai.aimP + gauss() * sp;
+        for (let i = 0; i < (W.pellets || 1); i++) {
+          const pe = W.pellets ? W.spread : 0;
+          g.fire(p, [p.x, eyeH(p), p.z], dirOf(ay + gauss() * pe, ap + gauss() * pe), wkey, D.dmg);
+        }
         ai.mag--;
         ai.fire = (W.auto ? W.rate * (dh > 22 ? 2.6 + Math.random() * 1.5 : 1.15) : W.rate * (1.4 + Math.random() * .8)) * D.tap;
         if (ai.mag <= 0 && ai.res > 0) ai.reload = W.reload;
@@ -169,3 +178,4 @@ export function updateBot(g, p, dt) {
   }
 }
 export { solid, center };
+const g_wkey = p => p.cur === 'primary' && p.prim ? p.prim : (p.sec || 'pistol');
