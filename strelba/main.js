@@ -1650,6 +1650,17 @@ function probeFriends() {
 $('fbtn').onclick = () => { $('menu').classList.add('hidden'); $('friends').classList.remove('hidden'); probeFriends(); };
 $('fclose').onclick = () => { $('friends').classList.add('hidden'); $('menu').classList.remove('hidden'); };
 $('frefresh').onclick = probeFriends;
+// Промокоды: хранится только хеш кода; каждый код срабатывает один раз на устройстве
+const PROMOS = { '1hnp8sq': 10000 };
+const promoHash = s => { let x = 0x811c9dc5; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); };
+$('promobtn').onclick = () => {
+  const code = $('promo').value.trim().toUpperCase(), h = promoHash('rubezh:' + code), used = store.get('promo', []), msg = $('promomsg');
+  if (!code) return;
+  if (!PROMOS[h]) { msg.textContent = 'Такого промокода нет.'; return; }
+  if (used.includes(h)) { msg.textContent = 'Этот промокод уже использован на этом устройстве.'; return; }
+  used.push(h); store.set('promo', used); addCoins(PROMOS[h], 'промокод');
+  $('menucoins').textContent = inv.coins; $('promo').value = ''; msg.textContent = `Начислено ${PROMOS[h]} кр.!`; SND.initAudio(); SND.caseWin(2);
+};
 $('fadd').onclick = () => { if (addFriend($('fcode').value, $('fname').value)) { $('fcode').value = ''; $('fname').value = ''; $('ferr').textContent = ''; probeFriends(); } else $('ferr').textContent = 'Код друга — 5 символов (латиница и цифры), и это не ваш код.'; };
 $('fcopy').onclick = async () => { const u = inviteURL(myFC); try { await navigator.clipboard.writeText(u); $('fcopied').textContent = 'Скопировано: ' + u; } catch (e) { $('fcopied').textContent = u; } };
 $('flist').addEventListener('click', e => {
