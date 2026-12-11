@@ -146,7 +146,7 @@ export class Game {
     const e = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
     if (!(m_quiet(this, p, wkey))) this.events.push(['tr', p.id, +o[0].toFixed(2), +o[1].toFixed(2), +o[2].toFixed(2), +e[0].toFixed(2), +e[1].toFixed(2), +e[2].toFixed(2), wkey, hit ? 1 : 0]);
     botHear(this, p);
-    if (hit) { const w = WEAPONS[wkey]; const fall = w.fall ? Math.max(w.fallMin, 1 - t / w.fall) : 1; this.damage(hit, p, w.dmg * (head ? w.head : legs ? .75 : 1) * mul * fall, head, wkey); }  // голова сильнее, ноги слабее
+    if (hit) { const w = WEAPONS[wkey]; const fall = w.fall ? Math.max(w.fallMin, 1 - t / w.fall) : 1; const dmg = w.oneShot && !legs ? 1e4 : w.dmg * (head ? w.head : legs ? .75 : 1) * mul * fall; this.damage(hit, p, dmg, head, wkey); }  // снайперка: голова или тело — всегда насмерть  // голова сильнее, ноги слабее
   }
   damage(v, a, dmg, head, wkey) {
     if (!v.alive) return;

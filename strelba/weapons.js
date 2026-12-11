@@ -10,7 +10,7 @@ export const WEAPONS = {
   rifle:   { name: 'Винтовка «Гроза»', short: 'Гроза', slot: 'primary', price: 2800, dmg: 33, head: 4, rate: .1, auto: true, mag: 30, res: 90, reload: 2.4, spread: .006, move: .06, rec: .02, kill: 300, snd: 'rifle', speed: 5, pen: .2 },
   dmr:     { name: 'Марксманская «Ястреб»', short: 'Ястреб', slot: 'primary', price: 3300, dmg: 58, head: 3, rate: .28, auto: false, mag: 15, res: 45, reload: 2.6, spread: .02, scoped: .002, zoom: 42, move: .09, rec: .035, kill: 300, snd: 'heavy', speed: 4.8, pen: .5 },
   lmg:     { name: 'Пулемёт «Молот»', short: 'Молот', slot: 'primary', price: 4000, dmg: 31, head: 3.5, rate: .08, auto: true, mag: 100, res: 100, reload: 4.5, spread: .016, move: .08, rec: .016, kill: 300, snd: 'lmg', speed: 4.3, pen: .3 },
-  sniper:  { name: 'Снайперская «Сокол»', short: 'Сокол', slot: 'primary', price: 4600, dmg: 115, head: 2, rate: 1.4, auto: false, mag: 5, res: 20, reload: 3, spread: .08, scoped: .0015, zoom: 20, move: .14, rec: .06, kill: 100, snd: 'sniper', speed: 4.5, pen: 1 },
+  sniper:  { name: 'Снайперская «Сокол»', short: 'Сокол', slot: 'primary', price: 4600, dmg: 115, head: 2, rate: 1.4, auto: false, mag: 5, res: 20, reload: 3, spread: .08, scoped: .0015, zoom: 20, move: .14, rec: .06, kill: 100, snd: 'sniper', speed: 4.5, pen: 1, oneShot: true },
 };
 export const ARMOR_PRICE = 650;
 export const BUY_LIST = ['smg', 'shotgun', 'vihr', 'rifle', 'dmr', 'lmg', 'sniper', 'kobra', 'armor'];
