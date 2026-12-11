@@ -60,17 +60,39 @@ const noiseFill = (g, w, h, base, amt, n = 4000) => { g.fillStyle = base; g.fill
 const THEMES = {
   desert: { wall: '#d9b98a', band: 'rgba(120,80,40,.18)', floor: '#b8a07c', grout: 'rgba(70,50,30,.35)', metal: '#4f7466', wood: '#a8743c',
     sky: [[.33, .55, .86], [.98, .86, .66]], fog: 0xd9c7a8, hemi: [0xcfe3ff, 0xa88a62, 1.1], sun: [0xfff0d2, 2.4], deco: 'palm', at: [[8, 3.5], [31.5, 3.5], [8.5, 37], [30, 35]] },
-  port: { wall: '#aeb4b6', band: 'rgba(40,60,80,.2)', floor: '#93979a', grout: 'rgba(30,35,40,.3)', metal: '#e6e6e6', wood: '#a07a4c',
+  port: { style: 'metal', wall: '#5b7a93', band: 'rgba(40,60,80,.2)', floor: '#6c7073', grout: 'rgba(255,210,60,.0)', metal: '#e6e6e6', wood: '#a07a4c',
     boxes: [0xb8402e, 0x2f6aa8, 0x3f8a4a, 0xd08a2a, 0x7a7f86, 0x8a3a6a],
     sky: [[.36, .58, .85], [.85, .9, .95]], fog: 0xc6d2dc, hemi: [0xd8e8ff, 0x7c8690, 1.15], sun: [0xfff6ea, 2.3], deco: 'crane', at: [[1, 20], [38, 12]] },
-  winter: { wall: '#e6ebf1', band: 'rgba(80,100,130,.16)', floor: '#e9eef4', grout: 'rgba(120,140,170,.25)', metal: '#5f7184', wood: '#8a6a4a',
+  winter: { style: 'logs', wall: '#7a5636', band: 'rgba(80,100,130,.16)', floor: '#e9eef4', grout: 'rgba(120,140,170,.25)', metal: '#5f7184', wood: '#8a6a4a',
     sky: [[.56, .66, .8], [.93, .95, .98]], fog: 0xe4eaf1, hemi: [0xeef4ff, 0x9aa6b6, 1.05], sun: [0xf2f5ff, 1.7], deco: 'pine', at: [[9, 7.5], [15, 8], [21, 7.5], [9, 32.5], [15, 32], [21, 32.5], [6, 1], [33, 1]] },
-  factory: { wall: '#8e8a84', band: 'rgba(220,170,30,.35)', floor: '#77726b', grout: 'rgba(30,28,25,.35)', metal: '#8a5c38', wood: '#9a7448',
+  factory: { style: 'brick', wall: '#9a4a34', band: 'rgba(225,175,30,1)', floor: '#77726b', grout: 'rgba(30,28,25,.35)', metal: '#8a5c38', wood: '#9a7448',
     sky: [[.47, .52, .58], [.8, .75, .68]], fog: 0xaaa398, hemi: [0xd6dae0, 0x6a6258, 1.0], sun: [0xffe6c4, 2.1], deco: 'chimney', at: [[5, 2], [35, 2], [38, 26]] },
 };
 function makeTextures(th) {
   const plaster = tex(256, 512, (g, w, h) => {
     noiseFill(g, w, h, th.wall, .16, 9000);
+    if (th.style === 'brick') {
+      g.fillStyle = 'rgba(60,40,30,.55)';
+      for (let y = 0; y < h; y += 32) { g.fillRect(0, y, w, 4); for (let x = (y / 32) % 2 ? 0 : 32; x < w; x += 64) g.fillRect(x, y, 4, 32); }
+      for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,200,170'},.1)`; g.fillRect(Math.floor(Math.random() * 4) * 64 + 4, Math.floor(Math.random() * 16) * 32 + 4, 60, 28); }
+      g.fillStyle = th.band; g.fillRect(0, h - 70, w, 70);
+      for (let x = -70; x < w; x += 46) { g.fillStyle = 'rgba(25,25,25,.7)'; g.beginPath(); g.moveTo(x, h); g.lineTo(x + 23, h); g.lineTo(x + 70 + 23, h - 70); g.lineTo(x + 70, h - 70); g.fill(); }
+      return;
+    }
+    if (th.style === 'metal') {
+      for (let x = 0; x < w; x += 16) { const gr = g.createLinearGradient(x, 0, x + 16, 0); gr.addColorStop(0, 'rgba(0,0,0,.25)'); gr.addColorStop(.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(0,0,0,.25)'); g.fillStyle = gr; g.fillRect(x, 0, 16, h); }
+      g.fillStyle = 'rgba(120,70,30,.25)'; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, h - 60 - Math.random() * 120, 3 + Math.random() * 6, 40 + Math.random() * 120);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 8); g.fillRect(0, h - 40, w, 40);
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 150, w, 10);
+      return;
+    }
+    if (th.style === 'logs') {
+      for (let y = 0; y < h; y += 42) { const gr = g.createLinearGradient(0, y, 0, y + 42); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(.25, 'rgba(255,255,255,.12)'); gr.addColorStop(.7, 'rgba(0,0,0,.05)'); gr.addColorStop(1, 'rgba(0,0,0,.5)'); g.fillStyle = gr; g.fillRect(0, y, w, 42); }
+      g.strokeStyle = 'rgba(40,25,10,.25)'; g.lineWidth = 1; for (let i = 0; i < 40; i++) { const y = Math.random() * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (Math.random() - .5) * 6); g.stroke(); }
+      g.fillStyle = 'rgba(245,248,252,.95)'; g.fillRect(0, 0, w, 14); for (let x = 0; x < w; x += 9) g.fillRect(x, 14, 6, 4 + Math.random() * 14);
+      g.fillStyle = 'rgba(240,245,250,.85)'; g.fillRect(0, h - 30, w, 30);
+      return;
+    }
     g.fillStyle = th.band; g.fillRect(0, h - 70, w, 70);
     g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h - 72, w, 3);
     for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * .7, 40, 20, 0, 0, 7); g.fill(); }
@@ -172,7 +194,131 @@ function buildMap() {
   addDeco(th);
   if (th.boxes && inst.H && idx.H) { const c = new THREE.Color(); for (let i = 0; i < idx.H; i++) { c.setHex(th.boxes[(i * 7 + (i >> 2)) % th.boxes.length]); inst.H.setColorAt(i, c); } inst.H.instanceColor.needsUpdate = true; }
   else if (inst.H && inst.H.instanceColor) inst.H.instanceColor = null;
+  addThemeProps(th, inst);
   drawRadarBg();
+}
+// ---------- Объекты, которые отличают карты (на столкновения не влияют) ----------
+let mapAnim = null;
+const cellsOf = ch => { const o = []; for (let z = 0; z < GH; z++) for (let x = 0; x < GW; x++) if (MAP[z][x] === ch) o.push([x, z]); return o; };
+const isBorder = (x, z) => x === 0 || z === 0 || x === GW - 1 || z === GH - 1;
+function instanced(geo, mat, list, cast = true) {
+  const im = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)); im.count = list.length;
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+  list.forEach((it, i) => { e.set(0, it.ry || 0, it.rz || 0); q.setFromEuler(e); sc.set(it.sx || 1, it.sy || 1, it.sz || 1); m.compose(v.set(it.x, it.y, it.z), q, sc); im.setMatrixAt(i, m); if (it.c != null) im.setColorAt(i, new THREE.Color(it.c)); });
+  im.castShadow = cast; im.receiveShadow = true; mapGroup.add(im); return im;
+}
+const propM = {
+  white: new THREE.MeshLambertMaterial({ color: 0xffffff }), snow: new THREE.MeshLambertMaterial({ color: 0xf6f9fc }),
+  ice: new THREE.MeshLambertMaterial({ color: 0xcfe6f5, transparent: true, opacity: .85 }),
+  roof: new THREE.MeshLambertMaterial({ color: 0x6a3d2c }), steel: new THREE.MeshLambertMaterial({ color: 0x4a4d52 }),
+  pipe: new THREE.MeshLambertMaterial({ color: 0x7d8a6a }), lamp: new THREE.MeshBasicMaterial({ color: 0xfff1c0 }),
+  dark: new THREE.MeshLambertMaterial({ color: 0x2a2a2a }), yellow: new THREE.MeshLambertMaterial({ color: 0xe0b021 }),
+};
+function addThemeProps(th, inst) {
+  mapAnim = null;
+  const R = (a => () => { a = (a * 16807) % 2147483647; return a / 2147483647; })(12345);
+  if (builtMap === 'port') {
+    // Контейнеры: каждый ряд из H — отдельный контейнер с рёбрами и дверями
+    inst.H.visible = false;
+    const seen = new Set(), boxes = [], doors = [], ribs = [];
+    for (const [x0, z0] of cellsOf('H')) {
+      if (seen.has(x0 + ',' + z0)) continue;
+      let x1 = x0; while (MAP[z0][x1 + 1] === 'H') x1++;
+      for (let x = x0; x <= x1; x++) seen.add(x + ',' + z0);
+      const len = (x1 - x0 + 1) * CS - .1, cx = (x0 + x1 + 1) / 2 * CS, cz = z0 * CS + CS / 2, col = th.boxes[Math.floor(R() * th.boxes.length)];
+      boxes.push({ x: cx, y: 1.1, z: cz, sx: len, sy: 2.18, sz: CS - .12, c: col });
+      const end = R() < .5 ? -1 : 1;
+      doors.push({ x: cx + end * (len / 2 + .02), y: 1.1, z: cz, sx: .06, sy: 2.05, sz: CS - .25 });
+      for (let i = 0; i <= Math.floor(len / .6); i++) ribs.push({ x: cx - len / 2 + i * .6, y: 1.1, z: cz, sx: .07, sy: 2.2, sz: CS - .08, c: col });
+    }
+    instanced(new THREE.BoxGeometry(1, 1, 1), MAT.H, boxes);
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.steel, doors, false);
+    instanced(new THREE.BoxGeometry(1, 1, 1), MAT.H, ribs, false);
+    // Штабеля контейнеров за внешней стеной — вид на контейнерный терминал
+    const stack = [];
+    for (let i = 0; i < GW; i += 3) for (const [x, z, ry] of [[i, -1.5, 0], [i, GH + .5, 0], [-1.5, i, Math.PI / 2], [GW + .5, i, Math.PI / 2]])
+      for (let lv = 0; lv < 1 + Math.floor(R() * 3); lv++) stack.push({ x: x * CS + CS / 2, y: 1.3 + lv * 2.6, z: z * CS + CS / 2, ry, sx: 5.8, sy: 2.55, sz: 2.4, c: th.boxes[Math.floor(R() * th.boxes.length)] });
+    instanced(new THREE.BoxGeometry(1, 1, 1), MAT.H, stack, false);
+    // Жёлтые тумбы-кнехты и фонари на стенах
+    const posts = cellsOf('#').filter(([x, z]) => !isBorder(x, z) && R() < .06).map(([x, z]) => ({ x: x * CS + CS / 2, y: 5.4, z: z * CS + CS / 2 }));
+    instanced(new THREE.CylinderGeometry(.08, .08, 2.4, 6), propM.steel, posts);
+    instanced(new THREE.BoxGeometry(.5, .2, .5), propM.lamp, posts.map(p => ({ ...p, y: 6.6 })), false);
+  } else if (builtMap === 'winter') {
+    // Снег на стенах и ящиках, сосульки
+    const caps = [];
+    for (const ch of ['#', 'H', 'c']) for (const [x, z] of cellsOf(ch)) caps.push({ x: x * CS + CS / 2, y: HEIGHTS[ch] + .1, z: z * CS + CS / 2, sx: CS + .14, sy: .22 + R() * .12, sz: CS + .14 });
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.snow, caps);
+    const icic = [];
+    for (const [x, z] of cellsOf('#')) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= GW || nz >= GH || MAP[nz][nx] === '#' || R() > .35) continue;
+      icic.push({ x: x * CS + CS / 2 + dx * (CS / 2 + .03) + (dz ? (R() - .5) * 1.6 : 0), y: 3.8, z: z * CS + CS / 2 + dz * (CS / 2 + .03) + (dx ? (R() - .5) * 1.6 : 0), sx: 1, sy: .6 + R() * .7, sz: 1 });
+    }
+    instanced(new THREE.ConeGeometry(.07, 1, 5).rotateX(Math.PI), propM.ice, icic, false);
+    // Сугробы у стен (низкие, сквозь них можно пройти)
+    const drifts = [];
+    for (let z = 1; z < GH - 1; z++) for (let x = 1; x < GW - 1; x++) {
+      if (MAP[z][x] === '#' || MAP[z][x] === 'H' || MAP[z][x] === 'c') continue;
+      if (['#'].includes(MAP[z - 1][x]) && R() < .4) drifts.push({ x: x * CS + CS / 2, y: 0, z: z * CS + .05, sx: 1.9, sy: .14, sz: .5 });
+    }
+    instanced(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), propM.snow, drifts, false);
+    // Домики с крышами за внешней стеной
+    const roofGeo = new THREE.CylinderGeometry(1, 1, 1, 3, 1).rotateZ(Math.PI / 2), roofs = [], snowRoof = [], walls = [];
+    for (let i = 1; i < GW; i += 5) for (const [x, z, ry] of [[i, -2, 0], [i, GH + 1, 0], [-2, i, Math.PI / 2], [GW + 1, i, Math.PI / 2]]) {
+      const px = x * CS, pz = z * CS;
+      walls.push({ x: px, y: 2.5, z: pz, ry, sx: 7, sy: 5, sz: 5, c: [0x7a4a32, 0x5f6f84, 0x8a6a3a][Math.floor(R() * 3)] });
+      roofs.push({ x: px, y: 6.3, z: pz, ry, sx: 7.6, sy: 2.6, sz: 3.4 });
+      snowRoof.push({ x: px, y: 6.55, z: pz, ry, sx: 7.7, sy: 2.5, sz: 3.3 });
+    }
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.white, walls, false);
+    instanced(roofGeo, propM.roof, roofs, false);
+    instanced(roofGeo, propM.snow, snowRoof, false);
+    // Падающий снег вокруг камеры
+    const N = TOUCH ? 700 : 1600, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = (R() - .5) * 60; pos[i * 3 + 1] = R() * 22; pos[i * 3 + 2] = (R() - .5) * 60; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const flakes = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .9, depthWrite: false }));
+    flakes.frustumCulled = false; mapGroup.add(flakes);
+    mapAnim = dt => {
+      const a = g.attributes.position.array, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+      for (let i = 0; i < N; i++) {
+        let y = a[i * 3 + 1] - dt * (1.2 + (i % 5) * .15); if (y < cy - 8) y += 22; a[i * 3 + 1] = y;
+        a[i * 3] += Math.sin(y + i) * dt * .3;
+        if (a[i * 3] - cx > 30) a[i * 3] -= 60; else if (a[i * 3] - cx < -30) a[i * 3] += 60;
+        if (a[i * 3 + 2] - cz > 30) a[i * 3 + 2] -= 60; else if (a[i * 3 + 2] - cz < -30) a[i * 3 + 2] += 60;
+      }
+      g.attributes.position.needsUpdate = true;
+    };
+  } else if (builtMap === 'factory') {
+    // Бочки вместо ящиков
+    inst.c.visible = false;
+    const barrels = [], rims = [];
+    for (const [x, z] of cellsOf('c')) for (const [ox, oz] of [[-.45, -.45], [.45, .45], [.45, -.45], [-.45, .45]]) {
+      const col = [0x2f5f9a, 0xc0392b, 0xd4a017, 0x3c7a4a][Math.floor(R() * 4)];
+      barrels.push({ x: x * CS + CS / 2 + ox, y: .53, z: z * CS + CS / 2 + oz, sy: 1.05, c: col, ry: R() * 3 });
+      rims.push({ x: x * CS + CS / 2 + ox, y: .35, z: z * CS + CS / 2 + oz });
+      rims.push({ x: x * CS + CS / 2 + ox, y: .75, z: z * CS + CS / 2 + oz });
+    }
+    instanced(new THREE.CylinderGeometry(.48, .48, 1, 12), propM.white, barrels);
+    instanced(new THREE.TorusGeometry(.49, .03, 4, 14).rotateX(Math.PI / 2), propM.dark, rims, false);
+    // Трубы по верху длинных стен
+    const pipes = [], fl = [];
+    for (let z = 1; z < GH - 1; z++) { let x = 0; while (x < GW) { if (MAP[z][x] !== '#') { x++; continue; } let e = x; while (e + 1 < GW && MAP[z][e + 1] === '#') e++; const len = e - x + 1; if (len >= 5 && !(z === 0 || z === GH - 1)) { pipes.push({ x: (x + e + 1) / 2 * CS, y: 4.65, z: z * CS + CS / 2, sx: len * CS, rz: 0 }); for (let k = x; k <= e; k += 3) fl.push({ x: k * CS + CS / 2, y: 4.65, z: z * CS + CS / 2 }); } x = e + 1; } }
+    instanced(new THREE.CylinderGeometry(.28, .28, 1, 10).rotateZ(Math.PI / 2), propM.pipe, pipes);
+    instanced(new THREE.CylinderGeometry(.36, .36, .14, 10).rotateZ(Math.PI / 2), propM.steel, fl, false);
+    // Перекрытия цеха: балки над картой и лампы
+    const beams = [], lamps = [];
+    for (let i = 4; i < GH; i += 6) { beams.push({ x: GW * CS / 2, y: 8.5, z: i * CS, sx: GW * CS, sy: .6, sz: .5 }); for (let j = 4; j < GW; j += 8) lamps.push({ x: j * CS, y: 7.6, z: i * CS }); }
+    for (let j = 5; j < GW; j += 10) beams.push({ x: j * CS, y: 8.95, z: GH * CS / 2, sx: .5, sy: .4, sz: GH * CS });
+    instanced(new THREE.BoxGeometry(1, 1, 1), propM.yellow, beams, false);
+    instanced(new THREE.CylinderGeometry(.5, .7, .3, 10), propM.steel, lamps.map(l => ({ ...l, y: 7.9 })), false);
+    instanced(new THREE.CylinderGeometry(.45, .45, .06, 10), propM.lamp, lamps, false);
+    instanced(new THREE.BoxGeometry(.04, 1, .04), propM.dark, lamps.map(l => ({ ...l, y: 8.3, sy: .8 })), false);
+  } else {
+    // Пустыня: навесы из ткани над некоторыми проходами у стен
+    const cloth = [];
+    for (const [x, z] of cellsOf('#')) if (!isBorder(x, z) && R() < .035) cloth.push({ x: x * CS + CS / 2, y: 4.3, z: z * CS + CS / 2, sx: 2.2, sy: .05, sz: 2.2, c: [0xb8432f, 0x2f6aa8, 0xd9a030][Math.floor(R() * 3)] });
+    if (cloth.length) instanced(new THREE.BoxGeometry(1, 1, 1), propM.white, cloth, false);
+  }
 }
 const MAPS_KEY = () => curMapId;
 let curMapId = 'desert';
@@ -710,12 +856,12 @@ function frame(now) {
     if (role !== 'client') hostTick(dt);
     if (role === 'host') hostNetTick(dt);
     localUpdate(dt);
-    updateModels(dt); updateCamera(dt); updateFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
+    updateModels(dt); updateCamera(dt); if (mapAnim) mapAnim(dt); updateFx(dt); updateSpotted(dt); updateHud(dt); drawRadar();
     renderer.render(scene, camera);
   } else if (!$('menu').classList.contains('hidden') || !$('lobby').classList.contains('hidden')) {
     // Фон меню — облёт карты
     const t = now / 14000; camera.position.set(GW + Math.sin(t) * 34, 26, GH + Math.cos(t) * 34); camera.lookAt(GW, 0, GH);
-    camera.userData.sky.position.copy(camera.position);
+    camera.userData.sky.position.copy(camera.position); if (mapAnim) mapAnim(dt);
     for (const k in VMS) VMS[k].visible = false;
     renderer.render(scene, camera);
   }
