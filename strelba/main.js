@@ -1043,7 +1043,8 @@ function updateBombFx(dt) {
   if (b[0] === 'planted') {
     const left = Math.max(0, S.tm), per = left > 20 ? 1 : left > 10 ? .6 : left > 5 ? .35 : .18;
     bombBlink -= dt;
-    if (bombBlink <= 0) { bombBlink = per; bombLight.intensity = 6; bombMesh.userData.led.material.color.setHex(0xff2a1a); SND.bombBeep(Math.hypot(x - L.x, z - L.z)); }
+    if (bombBlink <= 0) { bombBlink = per; bombLight.intensity = Math.min(6, Math.max(.6, Math.hypot(x - L.x, z - L.z) * 2.2));   // вблизи слабее, чтобы не заливать экран красным
+      bombMesh.userData.led.material.color.setHex(0xff2a1a); SND.bombBeep(Math.hypot(x - L.x, z - L.z)); }
     else if (bombBlink < per - .08) { bombLight.intensity = 0; bombMesh.userData.led.material.color.setHex(0x401010); }
   } else bombLight.intensity = 0;
 }
