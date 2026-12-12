@@ -693,6 +693,11 @@ function localUpdate(dt) {
   if (p.prim !== L.prim && !p.prim) { L.prim = null; L.cur = p.ko ? 'knife' : 'pistol'; }
   if (p.ko && L.cur !== 'knife') L.cur = 'knife';
   if (!p.alive) { L.scoped = false; mouseDown = false; return; }
+  // Защита: если координаты или взгляд стали не числом — вернуть последние нормальные (иначе пропадает вся картинка)
+  if (![L.x, L.z, L.y, L.vx, L.vz, L.vy, L.yaw, L.pitch].every(Number.isFinite)) {
+    const g = L.good || { x: p.x, z: p.z, yaw: 0, pitch: 0 };
+    Object.assign(L, { x: g.x, z: g.z, y: 0, vx: 0, vz: 0, vy: 0, yaw: g.yaw, pitch: g.pitch });
+  } else L.good = { x: L.x, z: L.z, yaw: L.yaw, pitch: L.pitch };
   const w = WEAPONS[curW()];
   // Движение
   const move = canMove() && locked && !paused && !p.act;
@@ -1932,7 +1937,7 @@ if (TOUCH) {
     const p = T.ptrs.get(e.pointerId); if (!p) return; e.preventDefault();
     if (p.r === 'joy') joyMove(e.clientX - p.x, e.clientY - p.y);
     else if (p.r === 'swipe') carSet(Math.max(-90, Math.min(90, (e.clientX - p.x0) * .8)), false);
-    else {
+    else if (p.r === 'look') {
       const s = lookSens();
       L.yaw -= (e.clientX - p.x) * s; L.pitch = Math.max(-1.5, Math.min(1.5, L.pitch - (e.clientY - p.y) * s));
       p.x = e.clientX; p.y = e.clientY;
