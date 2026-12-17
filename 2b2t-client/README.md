@@ -17,7 +17,7 @@
 
 Включённые модули и бинды сохраняются в `config/orbit-client.txt`.
 
-## Модули (38)
+## Модули (36)
 
 **Бой:** Aura, TriggerBot, Criticals, AutoTotem, AutoArmor, Velocity, AutoLog
 **Движение:** ElytraFly, Flight, AutoSprint, NoFall, Step, SafeWalk, Parkour, Spider, AutoWalk
