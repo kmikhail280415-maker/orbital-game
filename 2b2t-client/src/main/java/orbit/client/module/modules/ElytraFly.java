@@ -1,6 +1,7 @@
 package orbit.client.module.modules;
 
 import net.minecraft.util.math.Vec3d;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 /**
@@ -13,7 +14,7 @@ public class ElytraFly extends Module {
     private static final double BOOST = 1.6;       // множитель при зажатом беге (Ctrl)
     private static final double VERTICAL = 0.6;
 
-    public ElytraFly() { super("ElytraFly", "Управляемый полёт на элитрах (Ctrl — быстрее)"); }
+    public ElytraFly() { super("ElytraFly", Category.MOVEMENT, "Управляемый полёт на элитрах (Ctrl — быстрее)"); }
 
     @Override public void onTick() {
         if (mc.player == null || !mc.player.isGliding()) return;

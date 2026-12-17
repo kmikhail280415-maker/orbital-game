@@ -7,13 +7,14 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 /** Сам бьёт ближайшего игрока или враждебного моба в радиусе удара, дожидаясь полной перезарядки. */
 public class Aura extends Module {
     private static final double RANGE = 4.2;
 
-    public Aura() { super("Aura", "Автоудар по игрокам и мобам рядом"); }
+    public Aura() { super("Aura", Category.COMBAT, "Автоудар по игрокам и мобам рядом"); }
 
     @Override public void onTick() {
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;

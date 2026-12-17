@@ -15,21 +15,28 @@ import orbit.client.module.ModuleManager;
 import orbit.client.module.modules.AutoReconnect;
 import orbit.client.module.modules.Freecam;
 import orbit.client.module.modules.QueueNotifier;
+import orbit.client.module.modules.Zoom;
 import org.lwjgl.glfw.GLFW;
 
 public class OrbitClient implements ClientModInitializer {
     public static final String NAME = "Orbit";
+    private static final KeyBinding.Category CATEGORY = KeyBinding.Category.create(Identifier.of("orbit-client", "main"));
 
     @Override
     public void onInitializeClient() {
         ModuleManager.init();
 
         KeyBinding guiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.orbit-client.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT,
-                KeyBinding.Category.create(Identifier.of("orbit-client", "main"))));
+                "key.orbit-client.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, CATEGORY));
+
+        KeyBinding zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.orbit-client.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C,
+                CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (guiKey.wasPressed()) client.setScreen(new ClickGuiScreen());
+            Zoom.held = zoomKey.isPressed();
+            ModuleManager.handleKeys(client);
             ModuleManager.get(AutoReconnect.class).clientTick();
             if (client.player != null) ModuleManager.tick();
         });

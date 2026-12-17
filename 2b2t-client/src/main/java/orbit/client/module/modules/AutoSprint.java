@@ -1,9 +1,10 @@
 package orbit.client.module.modules;
 
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 public class AutoSprint extends Module {
-    public AutoSprint() { super("AutoSprint", "Всегда бежать при движении вперёд"); }
+    public AutoSprint() { super("AutoSprint", Category.MOVEMENT, "Всегда бежать при движении вперёд"); }
 
     @Override public void onTick() {
         if (mc.player == null) return;

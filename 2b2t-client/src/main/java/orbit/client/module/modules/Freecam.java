@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.util.math.Vec3d;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 import java.util.UUID;
@@ -17,7 +18,7 @@ public class Freecam extends Module {
     private OtherClientPlayerEntity camera;
     private Perspective savedPerspective;
 
-    public Freecam() { super("Freecam", "Свободная камера сквозь стены, персонаж стоит"); }
+    public Freecam() { super("Freecam", Category.RENDER, "Свободная камера сквозь стены, персонаж стоит"); }
 
     public OtherClientPlayerEntity camera() { return isEnabled() ? camera : null; }
 

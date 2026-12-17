@@ -2,6 +2,7 @@ package orbit.client.module.modules;
 
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 import java.util.regex.Matcher;
@@ -13,7 +14,7 @@ public class QueueNotifier extends Module {
     public static int position = -1;
     private boolean warned;
 
-    public QueueNotifier() { super("QueueNotifier", "Позиция в очереди 2b2t и сигнал на 10"); }
+    public QueueNotifier() { super("QueueNotifier", Category.MISC, "Позиция в очереди 2b2t и сигнал на 10"); }
 
     public void onMessage(Text message) {
         Matcher m = POS.matcher(message.getString());

@@ -7,7 +7,14 @@
     "ClientPlayNetworkHandlerMixin",
     "KeyboardInputMixin",
     "EntityMixin",
-    "InGameHudMixin"
+    "InGameHudMixin",
+    "PlayerEntityMixin",
+    "GameRendererMixin",
+    "WorldMixin",
+    "FishingBobberAccessor",
+    "ClientPlayerInteractionManagerMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

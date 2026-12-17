@@ -2,10 +2,11 @@ package orbit.client.module.modules;
 
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 public class Fullbright extends Module {
-    public Fullbright() { super("Fullbright", "Видно в темноте (клиентское ночное зрение)"); }
+    public Fullbright() { super("Fullbright", Category.RENDER, "Видно в темноте (клиентское ночное зрение)"); }
 
     @Override public void onTick() {
         if (mc.player != null)

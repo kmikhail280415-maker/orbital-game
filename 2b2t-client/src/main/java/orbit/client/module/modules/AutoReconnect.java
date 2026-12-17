@@ -6,6 +6,7 @@ import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 /** Переподключается к последнему серверу через 5 секунд после кика (полезно в очереди). */
@@ -14,7 +15,7 @@ public class AutoReconnect extends Module {
     public static ServerInfo lastServer;
     private int timer = -1;
 
-    public AutoReconnect() { super("AutoReconnect", "Автоперезаход через 5 сек после кика"); }
+    public AutoReconnect() { super("AutoReconnect", Category.MISC, "Автоперезаход через 5 сек после кика"); }
 
     public int secondsLeft() { return timer < 0 ? -1 : (timer + 19) / 20; }
 

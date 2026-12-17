@@ -2,10 +2,11 @@ package orbit.client.module.modules;
 
 import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
+import orbit.client.module.Category;
 import orbit.client.module.Module;
 
 public class AutoTotem extends Module {
-    public AutoTotem() { super("AutoTotem", "Держит тотем бессмертия во второй руке"); }
+    public AutoTotem() { super("AutoTotem", Category.COMBAT, "Держит тотем бессмертия во второй руке"); }
 
     @Override public void onTick() {
         if (mc.player == null || mc.interactionManager == null) return;

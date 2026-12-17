@@ -1,20 +1,27 @@
 package orbit.client.module;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.text.Text;
 
 public abstract class Module {
     protected static final MinecraftClient mc = MinecraftClient.getInstance();
     private final String name;
     private final String description;
+    private final Category category;
     private boolean enabled;
+    /** GLFW-код клавиши для включения, -1 — без бинда. */
+    public int key = -1;
+    public boolean keyWasDown;
 
-    protected Module(String name, String description) {
+    protected Module(String name, Category category, String description) {
         this.name = name;
+        this.category = category;
         this.description = description;
     }
 
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public Category getCategory() { return category; }
     public boolean isEnabled() { return enabled; }
 
     public void toggle() { setEnabled(!enabled); }
@@ -28,4 +35,8 @@ public abstract class Module {
     public void onEnable() {}
     public void onDisable() {}
     public void onTick() {}
+
+    protected static void chat(String message) {
+        if (mc.player != null) mc.player.sendMessage(Text.literal("§5[Orbit] §r" + message), false);
+    }
 }

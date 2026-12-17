@@ -1,6 +1,8 @@
 package orbit.client.module;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.util.InputUtil;
 import orbit.client.module.modules.*;
 
 import java.io.IOException;
@@ -13,22 +15,29 @@ public final class ModuleManager {
     private static final Path CONFIG = FabricLoader.getInstance().getConfigDir().resolve("orbit-client.txt");
 
     public static void init() {
-        MODULES.add(new Fullbright());
-        MODULES.add(new AutoSprint());
-        MODULES.add(new AutoTotem());
-        MODULES.add(new NoFall());
-        MODULES.add(new PlayerESP());
-        MODULES.add(new Velocity());
-        MODULES.add(new AutoReconnect());
-        MODULES.add(new QueueNotifier());
-        MODULES.add(new ElytraFly());
-        MODULES.add(new Freecam());
-        MODULES.add(new Aura());
-        MODULES.add(new CoordsHud());
+        // Бой
+        add(new Aura(), new TriggerBot(), new Criticals(), new AutoTotem(), new AutoArmor(), new Velocity(), new AutoLog());
+        // Движение
+        add(new ElytraFly(), new Flight(), new AutoSprint(), new NoFall(), new Step(), new SafeWalk(),
+                new Parkour(), new Spider(), new AutoWalk());
+        // Визуал
+        add(new Fullbright(), new PlayerESP(), new MobESP(), new ItemESP(), new Freecam(), new Zoom(),
+                new NoHurtCam(), new NoWeather(), new CoordsHud());
+        // Игрок (DeathCoords раньше AutoRespawn — чтобы успеть записать место смерти)
+        add(new DeathCoords(), new AutoEat(), new AutoTool(), new FastPlace(), new AutoRespawn(), new AutoFish(),
+                new ChestStealer(), new AntiAFK());
+        // Разное
+        add(new VisualRange(), new AutoReconnect(), new QueueNotifier());
         load();
     }
 
+    private static void add(Module... modules) { MODULES.addAll(Arrays.asList(modules)); }
+
     public static List<Module> all() { return MODULES; }
+
+    public static List<Module> byCategory(Category c) {
+        return MODULES.stream().filter(m -> m.getCategory() == c).toList();
+    }
 
     @SuppressWarnings("unchecked")
     public static <T extends Module> T get(Class<T> type) {
@@ -39,20 +48,42 @@ public final class ModuleManager {
     public static boolean on(Class<? extends Module> type) { return get(type).isEnabled(); }
 
     public static void tick() {
-        for (Module m : MODULES) if (m.isEnabled()) m.onTick();
+        for (Module m : MODULES) if (m.isEnabled() && MinecraftClient.getInstance().player != null) m.onTick();
     }
 
+    /** Бинды работают, только когда не открыт никакой экран (чат, инвентарь и т. п.). */
+    public static void handleKeys(MinecraftClient mc) {
+        boolean changed = false;
+        for (Module m : MODULES) {
+            if (m.key < 0) continue;
+            boolean down = mc.currentScreen == null && InputUtil.isKeyPressed(mc.getWindow(), m.key);
+            if (down && !m.keyWasDown) { m.toggle(); changed = true; }
+            m.keyWasDown = down;
+        }
+        if (changed) save();
+    }
+
+    // Формат строки: Имя:вкл:клавиша
     public static void load() {
         if (!Files.exists(CONFIG)) return;
         try {
-            Set<String> enabled = new HashSet<>(Files.readAllLines(CONFIG));
-            for (Module m : MODULES) if (enabled.contains(m.getName())) m.setEnabled(true);
-        } catch (IOException ignored) {}
+            for (String line : Files.readAllLines(CONFIG)) {
+                String[] p = line.split(":");
+                for (Module m : MODULES) {
+                    if (!m.getName().equals(p[0])) continue;
+                    m.setEnabled(p.length < 2 || Boolean.parseBoolean(p[1]));
+                    if (p.length >= 3) m.key = Integer.parseInt(p[2]);
+                }
+            }
+        } catch (IOException | RuntimeException ignored) {}
     }
 
     public static void save() {
         List<String> lines = new ArrayList<>();
-        for (Module m : MODULES) if (m.isEnabled() && !(m instanceof Freecam)) lines.add(m.getName());
+        for (Module m : MODULES) {
+            boolean on = m.isEnabled() && !(m instanceof Freecam);
+            if (on || m.key >= 0) lines.add(m.getName() + ":" + on + ":" + m.key);
+        }
         try { Files.write(CONFIG, lines); } catch (IOException ignored) {}
     }
 }
