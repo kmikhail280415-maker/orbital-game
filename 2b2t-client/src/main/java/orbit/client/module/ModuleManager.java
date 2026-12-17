@@ -21,6 +21,9 @@ public final class ModuleManager {
         MODULES.add(new Velocity());
         MODULES.add(new AutoReconnect());
         MODULES.add(new QueueNotifier());
+        MODULES.add(new ElytraFly());
+        MODULES.add(new Freecam());
+        MODULES.add(new Aura());
         MODULES.add(new CoordsHud());
         load();
     }
@@ -49,7 +52,7 @@ public final class ModuleManager {
 
     public static void save() {
         List<String> lines = new ArrayList<>();
-        for (Module m : MODULES) if (m.isEnabled()) lines.add(m.getName());
+        for (Module m : MODULES) if (m.isEnabled() && !(m instanceof Freecam)) lines.add(m.getName());
         try { Files.write(CONFIG, lines); } catch (IOException ignored) {}
     }
 }

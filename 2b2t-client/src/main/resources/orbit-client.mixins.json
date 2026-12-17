@@ -4,7 +4,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "MinecraftClientMixin",
-    "ClientPlayNetworkHandlerMixin"
+    "ClientPlayNetworkHandlerMixin",
+    "KeyboardInputMixin",
+    "EntityMixin",
+    "InGameHudMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

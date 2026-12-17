@@ -13,6 +13,7 @@ import orbit.client.gui.ClickGuiScreen;
 import orbit.client.gui.Hud;
 import orbit.client.module.ModuleManager;
 import orbit.client.module.modules.AutoReconnect;
+import orbit.client.module.modules.Freecam;
 import orbit.client.module.modules.QueueNotifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -36,6 +37,7 @@ public class OrbitClient implements ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (client.getCurrentServerEntry() != null) AutoReconnect.lastServer = client.getCurrentServerEntry();
             ModuleManager.get(QueueNotifier.class).reset();
+            ModuleManager.get(Freecam.class).setEnabled(false);
         });
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
