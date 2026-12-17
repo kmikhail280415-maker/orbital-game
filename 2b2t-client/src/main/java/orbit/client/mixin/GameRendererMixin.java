@@ -21,6 +21,6 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void orbit$zoom(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Float> cir) {
-        if (Zoom.held && ModuleManager.on(Zoom.class)) cir.setReturnValue(cir.getReturnValueF() / 4f);
+        if (Zoom.held && ModuleManager.on(Zoom.class)) cir.setReturnValue(cir.getReturnValueF() / ModuleManager.get(Zoom.class).factor.getF());
     }
 }

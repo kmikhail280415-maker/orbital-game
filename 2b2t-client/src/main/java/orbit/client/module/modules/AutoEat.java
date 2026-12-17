@@ -4,11 +4,12 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import orbit.client.module.Category;
+import orbit.client.setting.NumberSetting;
 import orbit.client.module.Module;
 
 /** Ест еду из хотбара, когда голод опускается до 8 окорочков. */
 public class AutoEat extends Module {
-    private static final int HUNGER = 16;
+    private final NumberSetting hunger = number("Голод", 16, 1, 19, 1);
     private int prevSlot = -1;
 
     public AutoEat() { super("AutoEat", Category.PLAYER, "Сам ест, когда проголодался"); }
@@ -31,7 +32,7 @@ public class AutoEat extends Module {
             return;
         }
         if (mc.currentScreen != null || mc.player.isUsingItem()) return;
-        if (mc.player.getHungerManager().getFoodLevel() > HUNGER) return;
+        if (mc.player.getHungerManager().getFoodLevel() > hunger.getInt()) return;
         for (int i = 0; i < 9; i++) {
             if (isGoodFood(inv.getStack(i))) {
                 prevSlot = inv.getSelectedSlot();

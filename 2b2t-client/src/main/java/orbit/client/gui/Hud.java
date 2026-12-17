@@ -15,7 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 
 public final class Hud {
-    private static final int ACCENT = 0xFF7F5CFF;
+    private static final int ACCENT = 0xFFC084FC;
 
     public static void render(DrawContext ctx, RenderTickCounter tick) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -24,17 +24,29 @@ public final class Hud {
         int w = ctx.getScaledWindowWidth();
         int h = ctx.getScaledWindowHeight();
 
-        ctx.drawTextWithShadow(tr, OrbitClient.NAME + " §7" + mc.getCurrentFps() + " FPS", 2, 2, ACCENT);
+        // водяной знак
+        int ping = mc.getNetworkHandler() != null && mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()) != null
+                ? mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid()).getLatency() : 0;
+        String info = " §7| §f" + mc.getCurrentFps() + " fps §7| §f" + ping + " ms";
+        int ww = tr.getWidth(OrbitClient.NAME + info) + 10;
+        Render2D.round(ctx, 3, 3, 3 + ww, 17, 4, 0xC0111117);
+        Render2D.round(ctx, 3, 3, 5, 17, 1, ClickGuiScreen.ACCENT);
+        ctx.drawTextWithShadow(tr, OrbitClient.NAME, 9, 6, 0xFFC084FC);
+        ctx.drawTextWithShadow(tr, info, 9 + tr.getWidth(OrbitClient.NAME), 6, 0xFFFFFFFF);
 
-        // Список включённых модулей справа сверху
+        // список включённых модулей справа сверху, цвет плавно переливается
         List<Module> on = ModuleManager.all().stream().filter(Module::isEnabled)
                 .sorted(Comparator.comparingInt((Module m) -> tr.getWidth(m.getName())).reversed()).toList();
-        int y = 2;
-        for (Module m : on) {
+        int y = 3;
+        long t = System.currentTimeMillis();
+        for (int i = 0; i < on.size(); i++) {
+            Module m = on.get(i);
             int tw = tr.getWidth(m.getName());
-            ctx.fill(w - tw - 5, y - 1, w, y + 10, 0x90000000);
-            ctx.fill(w - 1, y - 1, w, y + 10, ACCENT);
-            ctx.drawTextWithShadow(tr, m.getName(), w - tw - 3, y, 0xFFFFFFFF);
+            float wave = (float) (Math.sin((t / 600.0) - i * 0.45) * 0.5 + 0.5);
+            int color = Render2D.lerpColor(ClickGuiScreen.ACCENT, 0xFFC084FC, wave);
+            ctx.fill(w - tw - 9, y, w - 3, y + 11, 0xA0111117);
+            ctx.fill(w - 3, y, w - 1, y + 11, color);
+            ctx.drawTextWithShadow(tr, m.getName(), w - tw - 6, y + 2, color);
             y += 11;
         }
 

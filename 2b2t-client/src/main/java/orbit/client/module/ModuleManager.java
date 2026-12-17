@@ -5,14 +5,19 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.util.InputUtil;
 import orbit.client.module.modules.*;
 
+import orbit.client.setting.Setting;
+
 import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
 public final class ModuleManager {
     private static final List<Module> MODULES = new ArrayList<>();
-    private static final Path CONFIG = FabricLoader.getInstance().getConfigDir().resolve("orbit-client.txt");
+    private static final Path CONFIG = FabricLoader.getInstance().getConfigDir().resolve("orbit-client.properties");
 
     public static void init() {
         // Бой
@@ -63,27 +68,34 @@ public final class ModuleManager {
         if (changed) save();
     }
 
-    // Формат строки: Имя:вкл:клавиша
     public static void load() {
         if (!Files.exists(CONFIG)) return;
-        try {
-            for (String line : Files.readAllLines(CONFIG)) {
-                String[] p = line.split(":");
-                for (Module m : MODULES) {
-                    if (!m.getName().equals(p[0])) continue;
-                    m.setEnabled(p.length < 2 || Boolean.parseBoolean(p[1]));
-                    if (p.length >= 3) m.key = Integer.parseInt(p[2]);
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(CONFIG, StandardCharsets.UTF_8)) {
+            p.load(r);
+        } catch (IOException e) { return; }
+        for (Module m : MODULES) {
+            try {
+                for (Setting s : m.getSettings()) {
+                    String v = p.getProperty(m.getName() + "." + s.name);
+                    if (v != null) s.deserialize(v);
                 }
-            }
-        } catch (IOException | RuntimeException ignored) {}
+                m.key = Integer.parseInt(p.getProperty(m.getName() + ".key", "-1"));
+                m.setEnabled(Boolean.parseBoolean(p.getProperty(m.getName() + ".enabled", "false")));
+                m.anim = m.isEnabled() ? 1 : 0;
+            } catch (RuntimeException ignored) {}
+        }
     }
 
     public static void save() {
-        List<String> lines = new ArrayList<>();
+        Properties p = new Properties();
         for (Module m : MODULES) {
-            boolean on = m.isEnabled() && !(m instanceof Freecam);
-            if (on || m.key >= 0) lines.add(m.getName() + ":" + on + ":" + m.key);
+            p.setProperty(m.getName() + ".enabled", Boolean.toString(m.isEnabled() && !(m instanceof Freecam)));
+            p.setProperty(m.getName() + ".key", Integer.toString(m.key));
+            for (Setting s : m.getSettings()) p.setProperty(m.getName() + "." + s.name, s.serialize());
         }
-        try { Files.write(CONFIG, lines); } catch (IOException ignored) {}
+        try (Writer w = Files.newBufferedWriter(CONFIG, StandardCharsets.UTF_8)) {
+            p.store(w, "Orbit Client");
+        } catch (IOException ignored) {}
     }
 }

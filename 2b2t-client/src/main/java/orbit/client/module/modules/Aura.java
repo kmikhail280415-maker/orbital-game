@@ -8,11 +8,16 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import orbit.client.module.Category;
+import orbit.client.setting.BoolSetting;
+import orbit.client.setting.NumberSetting;
 import orbit.client.module.Module;
 
 /** Сам бьёт ближайшего игрока или враждебного моба в радиусе удара, дожидаясь полной перезарядки. */
 public class Aura extends Module {
-    private static final double RANGE = 4.2;
+    private final NumberSetting range = number("Радиус", 4.2, 3, 6, 0.1);
+    private final BoolSetting players = bool("Игроки", true);
+    private final BoolSetting mobs = bool("Мобы", true);
+    private final BoolSetting rotate = bool("Поворот к цели", true);
 
     public Aura() { super("Aura", Category.COMBAT, "Автоудар по игрокам и мобам рядом"); }
 
@@ -22,7 +27,7 @@ public class Aura extends Module {
         if (mc.player.getAttackCooldownProgress(0.5f) < 1f) return;
 
         LivingEntity target = null;
-        double best = RANGE * RANGE;
+        double best = range.get() * range.get();
         for (Entity e : mc.world.getEntities()) {
             if (!(e instanceof LivingEntity living) || !isTarget(living)) continue;
             double d = mc.player.squaredDistanceTo(e);
@@ -30,15 +35,15 @@ public class Aura extends Module {
         }
         if (target == null) return;
 
-        lookAt(target);
+        if (rotate.get()) lookAt(target);
         mc.interactionManager.attackEntity(mc.player, target);
         mc.player.swingHand(Hand.MAIN_HAND);
     }
 
     private boolean isTarget(LivingEntity e) {
         if (e == mc.player || !e.isAlive() || e.isInvulnerable()) return false;
-        if (e instanceof PlayerEntity p) return !p.isSpectator() && !p.isCreative();
-        return e instanceof Monster;
+        if (e instanceof PlayerEntity p) return players.get() && !p.isSpectator() && !p.isCreative();
+        return mobs.get() && e instanceof Monster;
     }
 
     private void lookAt(Entity target) {

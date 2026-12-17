@@ -5,6 +5,7 @@ import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.option.Perspective;
 import net.minecraft.util.math.Vec3d;
 import orbit.client.module.Category;
+import orbit.client.setting.NumberSetting;
 import orbit.client.module.Module;
 
 import java.util.UUID;
@@ -14,7 +15,7 @@ import java.util.UUID;
  * Ввод персонажа обнуляется в KeyboardInputMixin, мышь крутит камеру через EntityMixin.
  */
 public class Freecam extends Module {
-    private static final double SPEED = 1.0;
+    private final NumberSetting speed = number("Скорость", 1.0, 0.1, 5, 0.1);
     private OtherClientPlayerEntity camera;
     private Perspective savedPerspective;
 
@@ -50,7 +51,7 @@ public class Freecam extends Module {
         if (mc.options.rightKey.isPressed()) strafe--;
         if (mc.options.jumpKey.isPressed()) up++;
         if (mc.options.sneakKey.isPressed()) up--;
-        double speed = SPEED * (mc.options.sprintKey.isPressed() ? 2 : 1);
+        double speed = this.speed.get() * (mc.options.sprintKey.isPressed() ? 2 : 1);
 
         Vec3d move = ElytraFly.horizontal(camera.getYaw(), forward, strafe, speed).add(0, up * speed, 0);
         camera.lastX = camera.getX();

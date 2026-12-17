@@ -2,6 +2,7 @@ package orbit.client.module.modules;
 
 import net.minecraft.util.math.Vec3d;
 import orbit.client.module.Category;
+import orbit.client.setting.NumberSetting;
 import orbit.client.module.Module;
 
 /**
@@ -10,9 +11,9 @@ import orbit.client.module.Module;
  * Взлёт обычный: прыжок и ещё раз пробел в воздухе.
  */
 public class ElytraFly extends Module {
-    private static final double SPEED = 1.2;       // блоков за тик (24 б/с)
-    private static final double BOOST = 1.6;       // множитель при зажатом беге (Ctrl)
-    private static final double VERTICAL = 0.6;
+    private final NumberSetting speed = number("Скорость", 1.2, 0.3, 4, 0.1);       // блоков за тик
+    private final NumberSetting boost = number("Ускорение Ctrl", 1.6, 1, 3, 0.1);
+    private final NumberSetting vertical = number("Вертикаль", 0.6, 0.1, 2, 0.1);
 
     public ElytraFly() { super("ElytraFly", Category.MOVEMENT, "Управляемый полёт на элитрах (Ctrl — быстрее)"); }
 
@@ -24,10 +25,10 @@ public class ElytraFly extends Module {
         if (mc.options.backKey.isPressed()) forward--;
         if (mc.options.leftKey.isPressed()) strafe++;
         if (mc.options.rightKey.isPressed()) strafe--;
-        if (mc.options.jumpKey.isPressed()) up += VERTICAL;
-        if (mc.options.sneakKey.isPressed()) up -= VERTICAL;
+        if (mc.options.jumpKey.isPressed()) up += vertical.get();
+        if (mc.options.sneakKey.isPressed()) up -= vertical.get();
 
-        double speed = SPEED * (mc.options.sprintKey.isPressed() ? BOOST : 1);
+        double speed = this.speed.get() * (mc.options.sprintKey.isPressed() ? boost.get() : 1);
         Vec3d horizontal = horizontal(mc.player.getYaw(), forward, strafe, speed);
         // Без ввода чуть опускаемся: полное зависание сервер чаще считает подозрительным
         double y = up != 0 ? up : (horizontal.lengthSquared() == 0 ? -0.01 : 0);

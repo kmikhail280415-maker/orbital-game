@@ -5,11 +5,15 @@ import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
 import net.minecraft.screen.slot.SlotActionType;
 import orbit.client.module.Category;
+import orbit.client.setting.BoolSetting;
+import orbit.client.setting.NumberSetting;
 import orbit.client.module.Module;
 
 /** Забирает всё из сундука или шалкера в инвентарь и закрывает его. */
 public class ChestStealer extends Module {
     private int delay;
+    private final NumberSetting delayTicks = number("Задержка", 2, 0, 10, 1);
+    private final BoolSetting autoClose = bool("Закрывать", true);
 
     public ChestStealer() { super("ChestStealer", Category.PLAYER, "Забирает всё из открытого сундука"); }
 
@@ -21,10 +25,10 @@ public class ChestStealer extends Module {
         for (int i = 0; i < containerSlots; i++) {
             if (!handler.getSlot(i).getStack().isEmpty()) {
                 mc.interactionManager.clickSlot(handler.syncId, i, 0, SlotActionType.QUICK_MOVE, mc.player);
-                delay = 2;
+                delay = delayTicks.getInt();
                 return;
             }
         }
-        mc.player.closeHandledScreen();
+        if (autoClose.get()) mc.player.closeHandledScreen();
     }
 }
