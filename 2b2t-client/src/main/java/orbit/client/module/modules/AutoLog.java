@@ -10,16 +10,25 @@ import orbit.client.module.Module;
 public class AutoLog extends Module {
     private final NumberSetting hearts = number("Сердца", 3, 1, 10, 0.5);
 
-    public AutoLog() { super("AutoLog", Category.COMBAT, "Выход с сервера при 3 сердцах"); }
+    private final orbit.client.setting.BoolSetting onPlayer = bool("Игрок рядом", false);
+
+    public AutoLog() { super("AutoLog", Category.COMBAT, "Выход при низком HP или игроке рядом"); }
 
     @Override public void onTick() {
         if (mc.getNetworkHandler() == null || mc.player.getAbilities().creativeMode) return;
         float hp = mc.player.getHealth();
-        if (hp <= 0 || hp > hearts.get() * 2) return;
+        if (hp <= 0) return;
+        String reason = null;
+        if (hp <= hearts.get() * 2) reason = "осталось " + String.format("%.1f", hp / 2) + " сердца";
+        else if (onPlayer.get()) {
+            for (var p : mc.world.getPlayers())
+                if (p != mc.player && !AntiBot.isBot(p)) { reason = "рядом игрок " + p.getName().getString(); break; }
+        }
+        if (reason == null) return;
         ModuleManager.get(AutoReconnect.class).setEnabled(false);
         setEnabled(false);
         ModuleManager.save();
         mc.getNetworkHandler().getConnection().disconnect(
-                Text.literal("[Orbit] AutoLog: осталось " + String.format("%.1f", hp / 2) + " сердца"));
+                Text.literal("[Orbit] AutoLog: " + reason));
     }
 }

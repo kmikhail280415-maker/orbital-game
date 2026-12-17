@@ -9,7 +9,9 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import orbit.client.gui.ClickGuiScreen;
+import orbit.client.gui.EspRenderer;
 import orbit.client.gui.Hud;
 import orbit.client.module.ModuleManager;
 import orbit.client.module.modules.AutoReconnect;
@@ -53,5 +55,7 @@ public class OrbitClient implements ClientModInitializer {
         });
 
         HudRenderCallback.EVENT.register(Hud::render);
+        EspRenderer.init();
+        WorldRenderEvents.AFTER_ENTITIES.register(EspRenderer::render);
     }
 }

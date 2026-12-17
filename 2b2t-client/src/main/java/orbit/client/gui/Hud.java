@@ -8,6 +8,13 @@ import net.minecraft.world.World;
 import orbit.client.OrbitClient;
 import orbit.client.module.Module;
 import orbit.client.module.ModuleManager;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffectUtil;
+import net.minecraft.util.hit.EntityHitResult;
+import orbit.client.module.modules.Aura;
+import orbit.client.module.modules.PotionHud;
+import orbit.client.module.modules.TargetHud;
 import orbit.client.module.modules.CoordsHud;
 import orbit.client.module.modules.QueueNotifier;
 
@@ -62,8 +69,55 @@ public final class Hud {
             ctx.drawTextWithShadow(tr, main, 2, by, ACCENT);
             by -= 10;
         }
+        if (ModuleManager.on(TargetHud.class)) drawTarget(ctx, mc, tr, w, h);
+        if (ModuleManager.on(PotionHud.class)) drawPotions(ctx, mc, tr, w, h);
         if (ModuleManager.on(QueueNotifier.class) && QueueNotifier.position >= 0) {
             ctx.drawTextWithShadow(tr, "Очередь §f" + QueueNotifier.position, 2, by, ACCENT);
+        }
+    }
+
+    private static final String[] ROMAN = {"", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+
+    private static void drawTarget(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h) {
+        LivingEntity t = Aura.target;
+        if (t == null || !t.isAlive() || mc.player.distanceTo(t) > 10) {
+            t = mc.crosshairTarget instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity l ? l : null;
+        }
+        if (t == null || !t.isAlive()) return;
+        int bw = 124, bh = 34, x = w / 2 - bw / 2, y = h / 2 + 18;
+        Render2D.round(ctx, x, y, x + bw, y + bh, 6, 0xD0111117);
+        Render2D.round(ctx, x, y, x + 2, y + bh, 1, ClickGuiScreen.ACCENT);
+        String name = Render2D.trim(tr, t.getName().getString(), bw - 50);
+        ctx.drawTextWithShadow(tr, name, x + 8, y + 6, 0xFFFFFFFF);
+        String dist = String.format("%.1fм", mc.player.distanceTo(t));
+        ctx.drawTextWithShadow(tr, "§7" + dist, x + bw - 6 - tr.getWidth(dist), y + 6, 0xFFFFFFFF);
+        float hp = t.getHealth() + t.getAbsorptionAmount(), max = Math.max(1, t.getMaxHealth());
+        float frac = Math.min(1, hp / max);
+        int barX = x + 8, barW = bw - 16, barY = y + 22;
+        Render2D.round(ctx, barX, barY, barX + barW, barY + 5, 2, 0xFF2E2E3C);
+        int color = Render2D.lerpColor(0xFFFF4060, 0xFF4ADE80, frac);
+        Render2D.round(ctx, barX, barY, barX + Math.max(4, Math.round(barW * frac)), barY + 5, 2, color);
+        String hpText = String.format("%.1f", hp / 2) + " ❤";
+        Render2D.smallText(ctx, tr, hpText, x + bw - 8 - (int) (tr.getWidth(hpText) * 0.7f), y + 15, 0xFFB8B8C6, 0.7f);
+    }
+
+    private static void drawPotions(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h) {
+        var effects = mc.player.getStatusEffects();
+        if (effects.isEmpty()) return;
+        int y = h - 14;
+        float tickRate = mc.world.getTickManager().getTickRate();
+        for (StatusEffectInstance e : effects) {
+            String name = e.getEffectType().value().getName().getString();
+            int amp = e.getAmplifier();
+            if (amp > 0) name += " " + (amp < ROMAN.length ? ROMAN[amp] : Integer.toString(amp + 1));
+            String time = StatusEffectUtil.getDurationText(e, 1f, tickRate).getString();
+            String line = name + " §7" + time;
+            int lw = tr.getWidth(line);
+            int color = e.getEffectType().value().getColor() | 0xFF000000;
+            ctx.fill(w - lw - 9, y - 2, w - 3, y + 9, 0xA0111117);
+            ctx.fill(w - 3, y - 2, w - 1, y + 9, color);
+            ctx.drawTextWithShadow(tr, line, w - lw - 6, y, 0xFFFFFFFF);
+            y -= 11;
         }
     }
 }

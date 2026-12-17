@@ -24,7 +24,7 @@ public abstract class MinecraftClientMixin {
     @Inject(method = "hasOutline", at = @At("HEAD"), cancellable = true)
     private void orbit$esp(Entity entity, CallbackInfoReturnable<Boolean> cir) {
         MinecraftClient mc = (MinecraftClient) (Object) this;
-        if (entity == mc.player) return;
+        if (entity == mc.player || orbit.client.module.modules.AntiBot.isBot(entity)) return;
         if ((entity instanceof PlayerEntity && ModuleManager.on(PlayerESP.class))
                 || (entity instanceof Monster && ModuleManager.on(MobESP.class))
                 || (entity instanceof ItemEntity && ModuleManager.on(ItemESP.class)))

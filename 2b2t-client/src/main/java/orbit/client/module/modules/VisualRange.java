@@ -23,7 +23,7 @@ public class VisualRange extends Module {
         if (silent) { seen.clear(); world = mc.world; }
         Map<UUID, String> now = new HashMap<>();
         for (PlayerEntity p : mc.world.getPlayers()) {
-            if (p == mc.player) continue;
+            if (p == mc.player || AntiBot.isBot(p)) continue;
             now.put(p.getUuid(), p.getName().getString());
             if (!silent && !seen.containsKey(p.getUuid()))
                 chat("§c" + p.getName().getString() + " §7появился рядом §8(" + p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ() + ")");

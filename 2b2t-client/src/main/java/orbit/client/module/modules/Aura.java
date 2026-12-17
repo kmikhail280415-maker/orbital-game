@@ -19,7 +19,11 @@ public class Aura extends Module {
     private final BoolSetting mobs = bool("Мобы", true);
     private final BoolSetting rotate = bool("Поворот к цели", true);
 
+    public static LivingEntity target;
+
     public Aura() { super("Aura", Category.COMBAT, "Автоудар по игрокам и мобам рядом"); }
+
+    @Override public void onDisable() { target = null; }
 
     @Override public void onTick() {
         if (mc.player == null || mc.world == null || mc.interactionManager == null) return;
@@ -27,12 +31,14 @@ public class Aura extends Module {
         if (mc.player.getAttackCooldownProgress(0.5f) < 1f) return;
 
         LivingEntity target = null;
+        Aura.target = null;
         double best = range.get() * range.get();
         for (Entity e : mc.world.getEntities()) {
             if (!(e instanceof LivingEntity living) || !isTarget(living)) continue;
             double d = mc.player.squaredDistanceTo(e);
             if (d <= best) { best = d; target = living; }
         }
+        Aura.target = target;
         if (target == null) return;
 
         if (rotate.get()) lookAt(target);
@@ -41,7 +47,7 @@ public class Aura extends Module {
     }
 
     private boolean isTarget(LivingEntity e) {
-        if (e == mc.player || !e.isAlive() || e.isInvulnerable()) return false;
+        if (e == mc.player || !e.isAlive() || e.isInvulnerable() || AntiBot.isBot(e)) return false;
         if (e instanceof PlayerEntity p) return players.get() && !p.isSpectator() && !p.isCreative();
         return mobs.get() && e instanceof Monster;
     }

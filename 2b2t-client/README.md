@@ -1,11 +1,11 @@
-# Orbit Client 2.1 — Fabric-мод для 2b2t (Minecraft 1.21.11)
+# Orbit Client 2.2 — Fabric-мод для 2b2t (Minecraft 1.21.11)
 
 На 2b2t (сервер-анархия) читы разрешены. На других серверах за такие моды банят.
 
 ## Установка
 1. Поставь [Fabric Loader](https://fabricmc.net/use/) для 1.21.11.
 2. Положи в `.minecraft/mods`:
-   - `orbit-client-2.1.0.jar` (из `release/`),
+   - `orbit-client-2.2.0.jar` (из `release/`),
    - [Fabric API](https://modrinth.com/mod/fabric-api) для 1.21.11.
 3. Запусти профиль Fabric.
 
@@ -22,51 +22,54 @@
 
 ![Меню](screenshots/menu.png)
 ![Настройки модуля](screenshots/settings.png)
+![В игре: BlockESP, MobESP, Tracers, PotionHud](screenshots/world.png)
 
-## Модули (36)
+## Модули (53)
 
-**Бой:** Aura, TriggerBot, Criticals, AutoTotem, AutoArmor, Velocity, AutoLog
-**Движение:** ElytraFly, Flight, AutoSprint, NoFall, Step, SafeWalk, Parkour, Spider, AutoWalk
-**Визуал:** Fullbright, PlayerESP, MobESP, ItemESP, Freecam, Zoom, NoHurtCam, NoWeather, CoordsHud
-**Игрок:** DeathCoords, AutoEat, AutoTool, FastPlace, AutoRespawn, AutoFish, ChestStealer, AntiAFK
-**Разное:** VisualRange, AutoReconnect, QueueNotifier
+**Бой:** Aura, AimAssist, TriggerBot, Criticals, AutoTotem, AutoArmor, PotionThrower, MaceHelper, Velocity, AntiBot, AutoLog
+**Движение:** ElytraFly, Flight, AutoSprint, NoFall, Step, SafeWalk, Parkour, Spider, ScreenWalk, WindHop, AutoWalk
+**Визуал:** Fullbright, PlayerESP, MobESP, ItemESP, BlockESP, Tracers, TargetHud, PotionHud, Freecam, Zoom, SwingAnimation, NoHurtCam, NoWeather, CoordsHud
+**Игрок:** DeathCoords, AutoEat, AutoTool, FastBreak, FastPlace, Nuker, NoInteract, ItemScroller, AutoRespawn, AutoFish, ChestStealer, AntiAFK
+**Разное:** VisualRange, AutoReconnect, QueueNotifier, NoServerPack, ToggleSounds
 
 | Модуль | Что делает |
 |---|---|
-| Aura | Бьёт ближайшего игрока/враждебного моба в радиусе 4.2 |
+| Aura | Бьёт ближайшего игрока/моба в радиусе (радиус, цели, поворот — в настройках) |
+| AimAssist | Плавно доводит прицел до цели в поле зрения |
 | TriggerBot | Бьёт того, на кого наведён прицел |
 | Criticals | Каждый удар с земли — критический |
-| AutoTotem | Тотем всегда во второй руке |
-| AutoArmor | Надевает броню в пустые слоты |
+| AutoTotem | Тотем во второй руке (можно только ниже заданного HP) |
+| AutoArmor | Надевает лучшую броню, элитры не снимает |
+| PotionThrower | Кидает под ноги взрывное зелье исцеления при низком HP |
+| MaceHelper | При ударе в падении сам берёт булаву |
 | Velocity | Без отбрасывания |
-| AutoLog | Выходит с сервера при 3 сердцах (и выключает AutoReconnect) |
-| ElytraFly | Управляемый полёт на элитрах (WASD, пробел/Shift, Ctrl — быстрее) |
+| AntiBot | Aura, ESP, трейсеры и т. д. игнорируют ботов, которых нет в Tab |
+| AutoLog | Выход при низком HP или когда рядом игрок |
+| ElytraFly | Управляемый полёт на элитрах |
 | Flight | Полёт как в творческом (риск кика) |
-| AutoSprint | Бег сам |
-| NoFall | Без урона от падения |
-| Step | Шаг на целый блок |
-| SafeWalk | Не падаешь с края |
-| Parkour | Прыжок точно с края блока |
-| Spider | Лазанье по стенам |
-| AutoWalk | Идёт вперёд сам |
+| AutoSprint / NoFall / Step / SafeWalk / Parkour / Spider / AutoWalk | Бег, без урона от падения, шаг на блок, не падать с края, прыжок с края, по стенам, автоходьба |
+| ScreenWalk | Ходьба с открытым инвентарём/сундуком |
+| WindHop | Бросок заряда ветра под ноги + прыжок — максимальная высота |
 | Fullbright | Видно в темноте |
 | PlayerESP / MobESP / ItemESP | Подсветка игроков / мобов / предметов сквозь стены |
-| Freecam | Свободная камера |
-| Zoom | Приближение на C |
-| NoHurtCam | Экран не трясётся от урона |
-| NoWeather | Без дождя |
-| CoordsHud | Координаты + пересчёт для Ада |
-| DeathCoords | Координаты смерти в чат |
-| AutoEat | Ест, когда голоден |
-| AutoTool | Берёт нужный инструмент при копании |
-| FastPlace | Блоки ставятся без задержки |
-| AutoRespawn | Мгновенное возрождение |
-| AutoFish | Автоматическая рыбалка |
-| ChestStealer | Забирает всё из сундука/шалкера |
-| AntiAFK | Не кикает за бездействие |
+| BlockESP | Обводка сундуков, шалкеров, эндер-сундуков, бочек, спавнеров сквозь стены |
+| Tracers | Линии к игрокам (и мобам) |
+| TargetHud | Плашка цели: ник, HP, расстояние |
+| PotionHud | Эффекты с уровнем и временем |
+| Freecam / Zoom | Свободная камера / приближение на C |
+| SwingAnimation | Медленная плавная анимация удара |
+| NoHurtCam / NoWeather | Экран не трясётся / без дождя |
+| CoordsHud / DeathCoords | Координаты на экране / место смерти в чат |
+| AutoEat / AutoTool | Ест сам / берёт нужный инструмент |
+| FastBreak / FastPlace | Быстрое ломание / установка блоков |
+| Nuker | Ломает блоки вокруг |
+| NoInteract | ПКМ по сундуку/печке использует предмет в руке (жемчуг, еду) |
+| ItemScroller | Shift+ЛКМ, ведя по слотам, — быстрый перенос предметов |
+| AutoRespawn / AutoFish / ChestStealer / AntiAFK | Возрождение, рыбалка, забрать всё из сундука, против кика за AFK |
 | VisualRange | Пишет в чат, когда рядом появился игрок |
-| AutoReconnect | Перезаход через 5 сек после кика |
-| QueueNotifier | Позиция в очереди 2b2t, сигнал на 10 |
+| AutoReconnect / QueueNotifier | Перезаход после кика / позиция в очереди 2b2t |
+| NoServerPack | Не качает ресурс-пак сервера |
+| ToggleSounds | Щелчок при включении модулей |
 
 ## Сборка
 ```

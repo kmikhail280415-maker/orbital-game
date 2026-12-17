@@ -18,4 +18,11 @@ public abstract class InGameHudMixin {
         if (ModuleManager.on(Freecam.class) && MinecraftClient.getInstance().player != null)
             cir.setReturnValue(MinecraftClient.getInstance().player);
     }
+
+    /** С PotionHud ванильные иконки эффектов справа сверху не нужны и мешают списку модулей. */
+    @Inject(method = "renderStatusEffectOverlay", at = @At("HEAD"), cancellable = true)
+    private void orbit$hideVanillaEffects(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.render.RenderTickCounter tick,
+                                          org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (ModuleManager.on(orbit.client.module.modules.PotionHud.class)) ci.cancel();
+    }
 }

@@ -21,20 +21,26 @@ public final class ModuleManager {
 
     public static void init() {
         // Бой
-        add(new Aura(), new TriggerBot(), new Criticals(), new AutoTotem(), new AutoArmor(), new Velocity(), new AutoLog());
+        add(new Aura(), new AimAssist(), new TriggerBot(), new Criticals(), new AutoTotem(), new AutoArmor(),
+                new PotionThrower(), new MaceHelper(), new Velocity(), new AntiBot(), new AutoLog());
         // Движение
         add(new ElytraFly(), new Flight(), new AutoSprint(), new NoFall(), new Step(), new SafeWalk(),
-                new Parkour(), new Spider(), new AutoWalk());
+                new Parkour(), new Spider(), new ScreenWalk(), new WindHop(), new AutoWalk());
         // Визуал
-        add(new Fullbright(), new PlayerESP(), new MobESP(), new ItemESP(), new Freecam(), new Zoom(),
+        add(new Fullbright(), new PlayerESP(), new MobESP(), new ItemESP(), new BlockESP(), new Tracers(),
+                new TargetHud(), new PotionHud(), new Freecam(), new Zoom(), new SwingAnimation(),
                 new NoHurtCam(), new NoWeather(), new CoordsHud());
         // Игрок (DeathCoords раньше AutoRespawn — чтобы успеть записать место смерти)
-        add(new DeathCoords(), new AutoEat(), new AutoTool(), new FastPlace(), new AutoRespawn(), new AutoFish(),
-                new ChestStealer(), new AntiAFK());
+        add(new DeathCoords(), new AutoEat(), new AutoTool(), new FastBreak(), new FastPlace(), new Nuker(),
+                new NoInteract(), new ItemScroller(), new AutoRespawn(), new AutoFish(), new ChestStealer(), new AntiAFK());
         // Разное
-        add(new VisualRange(), new AutoReconnect(), new QueueNotifier());
+        add(new VisualRange(), new AutoReconnect(), new QueueNotifier(), new NoServerPack(), new ToggleSounds());
+        loaded = true;
         load();
     }
+
+    private static boolean loaded;
+    public static boolean loaded() { return loaded; }
 
     private static void add(Module... modules) { MODULES.addAll(Arrays.asList(modules)); }
 

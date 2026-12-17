@@ -52,6 +52,10 @@ public abstract class Module {
         if (enabled == value) return;
         enabled = value;
         if (value) onEnable(); else onDisable();
+        orbit.client.module.modules.ToggleSounds sounds = ModuleManager.loaded() ? ModuleManager.get(orbit.client.module.modules.ToggleSounds.class) : null;
+        if (sounds != null && sounds.isEnabled() && mc.player != null)
+            mc.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.ui(
+                    net.minecraft.sound.SoundEvents.UI_BUTTON_CLICK.value(), enabled ? 1.4f : 0.9f, sounds.volume.getF()));
     }
 
     public void onEnable() {}

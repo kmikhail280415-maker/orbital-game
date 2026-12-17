@@ -12,7 +12,10 @@
     "GameRendererMixin",
     "WorldMixin",
     "FishingBobberAccessor",
-    "ClientPlayerInteractionManagerMixin"
+    "ClientPlayerInteractionManagerMixin",
+    "LivingEntityMixin",
+    "HandledScreenAccessor",
+    "ClientCommonNetworkHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
