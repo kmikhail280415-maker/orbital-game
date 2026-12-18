@@ -157,7 +157,8 @@ gl_FragColor=vec4(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.009*w,
 }`}))
 lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
 let index=0,pos=new V(),yaw=0,speed=0,turn=0,roll=0,km=0,mode=0,orbit=.48,pitch=.17,drag,paused=false,keys={},audio,gain,osc=[],rpm=0,spin=0
-function reset(){pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
+let surge=0
+function reset(){surge=0;pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
 reset();orbit=.54;pitch=.19
 const lap=trial(L)
 let offset=0
@@ -255,6 +256,11 @@ window.onkeydown=e=>{
 if(orientationGate.open)return
 if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
 if(e.repeat||finished)return
+if(garageView){
+  if(e.code==='Escape'||e.code==='KeyG')garage(false)
+  return
+}
+if(e.code==='KeyG'&&!paused){garage(true);return}
 if(e.code==='Escape'||e.code==='KeyP')toggle()
 if(paused)return
 if(e.code==='KeyT'&&!lap.active)setTrial(true)
@@ -264,20 +270,24 @@ if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};if(speed&&!paused&&!orientationGate.open)toggle()}
+window.onblur=()=>{keys={};if(speed&&!paused&&!garageView&&!orientationGate.open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
 $('world').onpointerdown=e=>{if(mode>1)mode=0;drag=e;$('world').setPointerCapture(e.pointerId)}
-$('world').onpointermove=e=>{if(drag){orbit-=(e.clientX-drag.clientX)*.008;pitch=clamp(pitch+(e.clientY-drag.clientY)*.005,.03,.81);drag=e}}
+$('world').onpointermove=e=>{if(drag){dirty=true;orbit-=(e.clientX-drag.clientX)*.008;pitch=clamp(pitch+(e.clientY-drag.clientY)*.005,.03,.81);drag=e}}
 $('world').onlostpointercapture=()=>drag=null
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function drive(dt){
+const previousSpeed=speed
 let gas=+(!!(keys.KeyW||keys.ArrowUp)),stop=+(!!(keys.KeyS||keys.ArrowDown)),brake=keys.Space
 turn+=((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.ArrowRight))-turn)*(1-exp(-7*dt))
 let a=gas-stop
 if(a&&!brake)speed+=dt*a*(a*speed<0?18:a<0?5:10)
 speed=Math.sign(speed)*max(0,abs(speed)-dt*((brake?22:a?.18:1.9)+.00165*speed**2))
 speed=clamp(speed,-14,77)
+const acceleration=clamp((speed-previousSpeed)/dt,-20,10)
+surge+=((reduceMotion.matches?0:acceleration*.017)-surge)*(1-exp(-5*dt))
 yaw+=dt*turn*speed*(brake?1.6:1)*.29/(1+abs(speed)*.22+speed*speed*.011)
 pos.x-=sin(yaw)*speed*dt;pos.z-=cos(yaw)*speed*dt
 km+=abs(speed)*dt/1000;spin-=speed*dt/.35
@@ -310,19 +320,49 @@ if(!drag&&abs(speed)>.05){orbit*=exp(-dt*3);pitch+=(.17-pitch)*(1-exp(-dt*3))}
 function view(){
 part('glass').visible=mode!==2
 document.querySelector('footer').hidden=mode===2
-let a=yaw+orbit,d=(mode?10:6.65)+abs(speed)*.024
+let a=yaw+orbit,d=(mode?10:6.65)+abs(speed)*.024+surge
 if(mode<2){
 camera.position.copy(pos).add(new V(sin(a)*d*cos(pitch),.9+d*sin(pitch),cos(a)*d*cos(pitch)))
-camera.lookAt(pos.x-sin(a)*3,pos.y+1.18,pos.z-cos(a)*3)
+camera.position.addScaledVector(f(index).r,reduceMotion.matches?0:turn*min(.45,abs(speed)*.009))
+if(garageView)camera.lookAt(pos.x,pos.y+.64,pos.z)
+else camera.lookAt(pos.x-sin(a)*3,pos.y+1.18,pos.z-cos(a)*3)
 }else{
 camera.position.copy(car.localToWorld(mode===2?new V(-.346,1.032,.133):new V(0,1.02,-1.21)))
 camera.quaternion.copy(car.quaternion);camera.rotateX(mode===2?-.15:-.06)
 }
-camera.fov=mode===2?74:(camera.aspect<1?69:52)+abs(speed)*.13;camera.updateProjectionMatrix()
+camera.fov=garageView?48:mode===2?74:(camera.aspect<1?69:52)+abs(speed)*.13;camera.updateProjectionMatrix()
 dome.position.copy(pos);dome.position.y-=105;sun.target.position.copy(pos);sun.position.copy(pos).add(new V(-35,51,20))
 }
 const ctx=$('dial').getContext('2d'),map=$('map').getContext('2d')
+// Compare the road tangents across a 60 m window. Keep a single apex per bend.
+const bends=[]
+for(let j=0;j<N;j++){
+  const a=f(j-15).dir,b=f(j+15).dir
+  const angle=Math.atan2(a.z*b.x-a.x*b.z,a.dot(b))
+  if(abs(angle)<.47)continue
+  const prev=bends.at(-1)
+  if(prev&&j-prev.last<30&&angle*prev.angle>0){
+    prev.last=j
+    if(abs(angle)>abs(prev.angle))Object.assign(prev,{j,angle})
+  }else bends.push({j,angle,last:j})
+}
+const arrow=$('bend').querySelector('svg')
+function roadbook(){
+  let bend,distance=clamp(speed*4,80,230)
+  if(speed>13&&-sin(yaw)*f(index).dir.x-cos(yaw)*f(index).dir.z>.5){
+    for(const candidate of bends){
+      const d=wrap(candidate.j-index)*step
+      if(d>4&&d<distance){bend=candidate;distance=d}
+    }
+  }
+  $('bend').hidden=!bend
+  if(bend){
+    arrow.style.transform=bend.angle>0?'scaleX(-1)':''
+    $('meters').textContent=5*Math.round(distance/5)+' м'
+  }
+}
 function hud(){
+roadbook()
 if(lap.active)updateTiming()
 let v=Math.round(abs(speed)*3.6),gear=min(7,1+Math.floor(v/44))
 rpm=.1+.87*v/44
@@ -353,11 +393,72 @@ c.beginPath();c.arc(0,0,191,0,2*pi);c.strokeStyle='#ffffff40';c.lineWidth=2;c.st
 }
 let last=performance.now()
 let dirty=true,low=false; addEventListener("resize",()=>dirty=true);document.addEventListener("click",()=>dirty=true);document.addEventListener("keydown",()=>dirty=true)
+let garageView=null
+const paintOptions=[
+  ['Россо','#e80802'],['Лимон','#ffc000'],['Лазурь','#006bdd'],
+  ['Изумруд','#00704d'],['Сирень','#8851d8'],['Жемчуг','#e6ebf3'],['Графит','#22242a']
+]
+function paintCar(color){
+  const option=paintOptions.find(p=>p[1]===color)||paintOptions[0]
+  part('body').material.color.set(option[1])
+  $('paintName').textContent=option[0]
+  for(const b of $('palette').children)b.setAttribute('aria-pressed',String(b.title===option[0]))
+  dirty=true
+}
+for(const [name,color] of paintOptions){
+  const b=document.createElement('button')
+  b.title=name
+  b.setAttribute('aria-label',name)
+  b.style.setProperty('--paint',color)
+  b.onclick=()=>{
+    paintCar(color)
+    try{localStorage.setItem('alpine.paint',color)}catch{}
+  }
+  $('palette').append(b)
+}
+let savedPaint
+try{savedPaint=localStorage.getItem('alpine.paint')}catch{}
+paintCar(savedPaint)
+function garage(open){
+  if(open){
+    garageView={mode,orbit,pitch}
+    mode=0
+    orbit=.79
+    pitch=.19
+    keys={}
+    if(gain){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
+  }else{
+    ;({mode,orbit,pitch}=garageView)
+    garageView=null
+  }
+  drag=null
+  dirty=true
+  $('garage').hidden=!open
+  document.body.classList.toggle('garage',open)
+}
+$('customize').onclick=()=>garage(true)
+$('done').onclick=()=>garage(false)
+$('photo').onclick=()=>{
+  view()
+  renderer.render(scene,camera)
+  $('world').toBlob(blob=>{
+    if(!blob)return
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='Alpine-Run.png'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  })
+}
 function animate(t){
 requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
 if(paused||orientationGate.open)return
-if(software&&!lap.active&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
+if(garageView){
+  if(dirty){view();renderer.render(scene,camera);dirty=false}
+  return
+}
+if(software&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
 if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
 for(let i=0;i<12&&!paused;i++)drive(dt/12)

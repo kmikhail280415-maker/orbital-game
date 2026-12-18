@@ -18,3 +18,24 @@
  #overlay button{height:37px}
 }
 @media(max-width:615px){header small,header h1{display:none}#trial,#timing{left:var(--edge);transform:none}#hint{left:0;transform:none}}
+#touch button{background:#0c1524c9;border:1px solid #ffffff66;box-shadow:0 3px 9px #0003,inset 0 1px #fff2}
+#touch .pedal{border-radius:18px;width:clamp(58px,9vw,90px);font-size:12px;gap:1px;align-content:center}
+#touch .gas{background:linear-gradient(140deg,#ff5e38,#d82112)}
+#touch button:active{transform:translateY(2px);border-color:white;box-shadow:0 0 14px #ffffff72,inset 0 2px 9px #0006}
+#touch .hand{margin-left:auto;font-size:12px;color:#ffcf75}
+#touch svg{width:24px;height:24px}
+#bend{position:absolute;left:var(--edge);top:calc(var(--edge) + 75px);pointer-events:none;display:flex;align-items:center;gap:8px;background:#0b1625df;border-radius:9px;padding:6px 10px;font:15px Race}
+#bend svg{color:#ffca5a;stroke-width:2.6}
+@media(max-height:500px){#bend{top:calc(var(--edge) + 55px);font-size:12px;padding:4px 8px}#map{width:min(105px,24vh)}#dial{width:min(146px,35vh)}}
+@media(max-width:615px){#bend{top:var(--edge);left:54%}}
+@media(max-height:335px){#map{width:65px}#dial{width:93px}header small{display:none}#touch{bottom:9px}}
+body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){display:none!important}
+#garage{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-start;justify-content:space-between;padding:var(--edge)}
+#garage button{pointer-events:auto;font:14px Race;width:auto;padding:0 18px;background:#101a29d9}
+#garage #done{background:var(--red)}
+#palette{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px;background:#07121fcd;padding:10px 14px;border-radius:28px}
+#palette button{padding:0;width:35px;height:35px;background:linear-gradient(155deg,#fff6,transparent 42%,#0005),var(--paint);border:2px solid #fff5}
+#palette button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
+#paintName{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);font:16px Race;text-shadow:0 2px 5px #000}
+@media(max-height:430px){#garage button{height:36px}#palette button{width:32px;height:32px}#palette{bottom:7px;padding:7px 11px}}
+@media(max-width:695px){header small{display:none}header h1{font-size:14px}nav{right:10px}#bend{top:calc(var(--edge) + 48px)}}
