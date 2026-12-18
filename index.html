@@ -115,7 +115,7 @@ function showAuth(tab,err,pre){tab=tab||'new';nickEl.innerHTML='';nickEl.style.d
   const mk=(t,txt,css)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(css)e.style.cssText=css;nickEl.appendChild(e);return e};
   const lg=mk('div','','display:flex;align-items:center;gap:10px;margin-top:auto');lg.innerHTML=LOGO+'<span style="font-size:38px;font-weight:800;letter-spacing:1px">Lans</span>';
   mk('div','Один аккаунт для всех игр Lans','font-size:14px;opacity:.7;font-weight:600');
-  const covers=mk('div');covers.className='covers';covers.innerHTML='<i class="orbit"></i><i class="clash"></i><i class="front"></i>'
+  const covers=mk('div');covers.className='covers';covers.innerHTML='<i class="orbit"></i><i class="clash"></i><i class="front"></i><i class="alpine"></i>'
   const tb=mk('div','','display:flex;gap:6px;background:#14123a;padding:4px;border-radius:12px');
   [['new','Новый аккаунт'],['login','Уже есть аккаунт']].forEach(([k,t])=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='padding:9px 12px;border-radius:9px;font-size:14px;font-weight:800;'+(k===tab?'background:#ffd166;color:#0b0a1f':'color:#aaa6d6');d.onclick=()=>{if(k!==tab)showAuth(k,'',ni.value)};tb.appendChild(d)});
   const ni=mk('input');ni.id='nickIn';ni.maxLength=12;ni.placeholder='Ник';ni.autocomplete='off';ni.value=pre!==undefined?pre:(nick||'');
@@ -189,6 +189,9 @@ function showLans(){
   game('clash','Clash Lans','Карточная стратегия','Собери колоду рыцарей и магов. Сразись с ботом или брось вызов другу.',mmr+' MMR · 🪙 '+gold,lansOpenClash)
   game('front','Рубеж 5×5','Тактический шутер','Выбери оружие, займи позицию и приведи команду к победе.','5 на 5',()=>{
     location.href='strelba/?name='+encodeURIComponent(nick||'')
+  })
+  game('alpine','Alpine Run','Автосимулятор','Прокатись на Ferrari 458 Italia по горной дороге вдоль озера в Альпах.','4 камеры',()=>{
+    location.href='alpine/'
   })
 }
 function lansAcct(){lansEl.innerHTML='';
