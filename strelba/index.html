@@ -260,6 +260,7 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
 #modedesc{margin:6px 0 0;min-height:32px}
 @media(max-width:700px){#radar{width:120px;height:120px}.big{font-size:30px}}
 </style>
+<link rel="stylesheet" href="../art/front.css">
 </head>
 <body>
 <div id="view"></div>
@@ -341,7 +342,7 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
   <div class="menu">
     <div>
       <a href="../" class="note" style="display:inline-block;margin-bottom:10px;color:#d7cbb8">← Все игры Lans</a>
-      <h1>Рубеж <span>5×5</span></h1>
+      <div class="squad"><h1>Рубеж <span>5×5</span></h1></div>
       <p class="lead">Командный тактический шутер: террористы против спецназа. Закладка бомбы, захват точек, бой насмерть, дуэль, гонка вооружений и стрельбище. Оружие и гранаты покупаются в начале раунда, а за бои даются опыт, звания и кредиты — на них в «Арсенале» покупаются ножи, скины, наклейки и кейсы.</p>
       <div class="card" id="keyscard">
         <h3>Управление</h3>
@@ -377,15 +378,15 @@ body.touch #qcmenu button{padding:9px 8px;font-size:13px}body.touch #qcmenu kbd{
       <label class="f" for="mapsel" style="margin-top:6px">Карта</label>
       <select id="mapsel"></select>
       <div class="sep"></div>
+      <h3>Бой с ботами</h3>
+      <button class="btn" id="solo" style="width:100%">Начать бой</button>
+      <div class="sep"></div>
       <div class="row2 mbtns"><button class="btn ghost" id="arsbtn">Арсенал · <b id="menucoins">0</b> кр.</button><button class="btn ghost" id="profbtn">Профиль</button><button class="btn ghost" id="fbtn">Друзья</button><button class="btn ghost" id="edbtn">Редактор карт</button></div>
       <div class="row" style="margin-top:8px">
         <input type="text" id="promo" maxlength="16" placeholder="Промокод" style="text-transform:uppercase;letter-spacing:2px">
         <button class="btn ghost" id="promobtn">Ввести</button>
       </div>
       <p class="note" id="promomsg"></p>
-      <div class="sep"></div>
-      <h3>Бой с ботами</h3>
-      <button class="btn" id="solo" style="width:100%">Играть</button>
       <div class="sep"></div>
       <h3>Онлайн с друзьями</h3>
       <button class="btn ghost" id="host" style="width:100%">Создать комнату</button>

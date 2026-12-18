@@ -1,0 +1,58 @@
+@font-face{font-family:Lans;src:url(russo.ttf);font-display:swap}
+#nick,#lans,#skP,#achP{
+  background:radial-gradient(ellipse at 20% 0%,#31206199,transparent 57%),radial-gradient(ellipse at 95% 77%,#10467455,transparent 50%),#090c1b;
+  touch-action:pan-y;justify-content:flex-start
+}
+#nick>*{flex-shrink:0}
+#nick::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(#adbbff40 .7px,transparent 1px) 0 0/36px 36px}
+#nick>div:first-child span,.lans-brand span{font:40px Lans,sans-serif!important;letter-spacing:-1px!important}
+.covers{display:flex;width:min(90vw,620px);gap:6px;transform:skewX(-7deg);margin:6px 0 12px}
+.covers i{flex:1;aspect-ratio:1.22;border-radius:14px;border:1px solid #ffffff33;box-shadow:0 8px 26px #0006}
+.orbit,.clash,.front{background-image:url(lans.png);background-size:cover;background-repeat:no-repeat}
+.orbit{background-position:55% 0%}
+.clash{background-position:38% 47%}
+.front{background-position:30% 100%}
+.covers .orbit{background-position:62% 3%;background-size:200% auto}
+.covers .clash{background-position:29% 46%;background-size:200% auto}
+.covers .front{background-position:29% 100%;background-size:200% auto}
+#nick input,#nick button{width:min(88vw,340px);box-sizing:border-box;border-radius:14px;font-size:16px;min-height:48px}
+#nick input{background:#11162b;border:1px solid #424964;text-align:left}
+#nick input:focus{outline:2px solid #9f91ff}
+#nick button{background:linear-gradient(110deg,#92e5ff,#aa9dff);box-shadow:0 6px 24px #765cff33;cursor:pointer}
+#nick>div:nth-child(4){max-width:94vw;text-align:center;align-items:center}
+#lans{padding:clamp(18px,4vh,54px) 5vw 36px;gap:0}
+.library,.lans-top,.library-title{width:min(100%,1160px)}
+.lans-top,.lans-brand{display:flex;align-items:center;gap:10px}
+.lans-top{justify-content:space-between;padding-bottom:20px;border-bottom:1px solid #ffffff21}
+#lans button{font-family:inherit;color:inherit}
+#lans .chip{padding:10px 18px;max-width:55%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.library-title{font:clamp(26px,3vw,42px) Lans,sans-serif;letter-spacing:-.6px;margin:clamp(26px,7vh,82px) 0 22px}
+.library{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2vw,26px)}
+.library article{display:flex;flex-direction:column;background:linear-gradient(145deg,#202844,#101528);border:1px solid #ffffff22;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px #03030b55;transition:transform .25s,border-color .25s;--accent:#77eaff}
+.library article:nth-child(2){--accent:#cca0ff}.library article:nth-child(3){--accent:#ffbc72}
+.library article:hover{transform:translateY(-4px);border-color:var(--accent)}
+.cover{aspect-ratio:1.66;background-size:145% auto}
+.cover.orbit{background-position:60% 1%}.cover.clash{background-position:35% 47%}.cover.front{background-position:45% 98%}
+.info{padding:clamp(16px,2vw,26px);display:flex;flex-direction:column;flex:1}
+.info small{font-size:11px;letter-spacing:1.8px;color:var(--accent);text-transform:uppercase;font-weight:800}
+.info h2{font:clamp(23px,2.2vw,34px) Lans,sans-serif;margin:9px 0}
+.info p{font:500 15px/1.5 system-ui;color:#bcc4de;margin:0 0 20px;flex:1}
+.info footer{display:flex;align-items:center;justify-content:space-between;gap:9px;color:#dbe2fc;font-size:13px}
+#lans .play{border:0;border-radius:12px;background:var(--accent);color:#101329;padding:13px 21px;font-size:16px;font-weight:800;cursor:pointer}
+.play:before{content:'▶︎';margin-right:9px;font-size:12px}
+.play:hover,#nick button:hover{filter:brightness(1.12)}
+#skins button,#pauseBtn{background:#121933df;border:1px solid #b8d4ff36;box-shadow:0 4px 15px #0004;cursor:pointer}
+#skins button:hover{background:#303060}
+@media(max-width:800px){
+  .library{grid-template-columns:1fr;max-width:480px}.lans-top,.library-title{max-width:480px}
+  .cover{aspect-ratio:2.35;background-size:103% auto}
+  .info{padding:16px 19px}.info h2{margin:5px 0}.info p{font-size:14px;margin-bottom:12px}
+  .library-title{margin:20px 0 14px}.lans-top{padding-bottom:10px}
+  #skins{gap:4px}#skins button{font-size:12px;padding:7px 5px}
+}
+@media(max-height:680px){.covers{display:none}#nick{gap:8px}}
+@media(prefers-reduced-motion:reduce){.library article{transition:none}}
+@media(max-width:490px){
+  #skins{display:grid;grid-template-columns:repeat(3,1fr);max-width:350px;margin:auto}
+  #skins button{flex:0 0 28%}
+}

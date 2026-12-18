@@ -1,0 +1,42 @@
+@font-face{font-family:"Russo One";src:url(russo.ttf);font-display:swap}
+:root{--panel:#101922e8;--line:#aec5d029;--acc:#ffb553;--atk:#ff805b;--def:#6ecbff}
+body{background:#091017}
+.screen{background:radial-gradient(ellipse at 28% 3%,#283846,transparent 65%),#090f15}
+#menu{background:linear-gradient(120deg,#24334270,transparent 60%),repeating-linear-gradient(-45deg,#bbcadd05 0 1px,transparent 1px 18px),#090e14}
+.menu{width:min(1130px,100%);gap:clamp(20px,3vw,46px);grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.menu a{text-decoration:none;font-weight:bold}
+.squad{position:relative;isolation:isolate;aspect-ratio:2.08;display:flex;align-items:end;padding:0 5% 4%;border-radius:14px;border:1px solid #fff3;background:linear-gradient(transparent 32%,#060a10f2),url(lans.png) 44% 99%/104% auto;overflow:hidden}
+.squad h1{font-size:clamp(40px,6vw,76px);margin:0;text-transform:uppercase;letter-spacing:-2px;text-shadow:0 4px 24px #120c03}
+.lead{color:#bacad6;max-width:none;margin:15px 0 22px}
+.menu>.card{padding:clamp(16px,2vw,28px);box-shadow:0 16px 50px #0004;border-top:3px solid var(--acc)}
+.menu .card{background:linear-gradient(130deg,#1b2732,#101720)}
+label.f,.note,.keys,.lbl{color:#b6c6d5}
+.menu label.f{font-weight:bold;letter-spacing:.55px;text-transform:uppercase;font-size:11px}
+.menu>.card>label:first-of-type{margin-top:0}
+input[type=text],select,kbd{background:#0b121b;border-color:#435260;color:white}
+.menu button,.menu select,.menu input{border-radius:7px}
+.modes button{background:#111923;font:600 13px system-ui}
+.btn:not(.ghost,.def,.atk){background:linear-gradient(105deg,#ffcb73,#ff9a3a);color:#241609}
+.btn:hover,.modes button:hover{filter:brightness(1.12);border-color:var(--acc)}
+.btn.ghost{background:#ffffff05;font-size:15px}
+#solo{font-size:20px;letter-spacing:.6px}
+#hud .sc,#hud .clock,#radar,#buy,#pause{box-shadow:0 4px 18px #0004;backdrop-filter:blur(7px);border:1px solid #ffffff29}
+#hud .sc.t0{border-bottom:3px solid var(--atk)}
+#hud .sc.t1{border-bottom:3px solid var(--def)}
+body:not(.touch) #hud :is(.bl,.br){background:linear-gradient(115deg,#08121dee,#121f2ccc);border-left:3px solid var(--acc);border-radius:5px;padding:7px 14px}
+body:not(.touch) #hud .money{bottom:92px}
+body:not(.touch) #hud #buyhint{bottom:122px}
+#view:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 56%,#0d192832)}
+@media(max-width:820px){
+  #menu{padding:14px;align-items:start}
+  .menu{grid-template-columns:1fr;max-width:540px;gap:12px}
+  .menu>div:first-child{display:contents}
+  .menu a{margin-bottom:0!important}
+  .menu>.card{grid-row:3}
+  .lead{margin:0}
+  .squad h1{font-size:clamp(34px,10vw,55px)}
+}
+@media(max-width:480px){
+  #menu #name+.row{flex-direction:column;gap:0}
+  #menu #name+.row>div{flex:auto}
+}

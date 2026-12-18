@@ -434,7 +434,35 @@ function spetsPatch() {
   if (!spetsTex) spetsTex = canvasTex((g, w, h) => { g.fillStyle = '#1b1f26'; g.fillRect(0, 0, w, h); g.fillStyle = '#e8e8e8'; g.font = 'bold 44px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('СПЕЦНАЗ', w / 2, h / 2 + 2); }, 256, 64);
   return new THREE.MeshLambertMaterial({ map: spetsTex });
 }
-function cbox(w, h, d, m, x, y, z, parent, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; parent.add(b); return b; }
+// Скругляем только крупные детали. Геометрия общая для одинаковых размеров.
+const uniformParts = new Map();
+function uniformGeometry(w,h,d) {
+  const key = [w,h,d].join('/');
+  if (uniformParts.has(key)) return uniformParts.get(key);
+  const radius = Math.min(w,h,d) >= .1 ? Math.min(.05,w*.23,h*.23,d*.23) : 0;
+  const segments = radius ? 3 : 1;
+  const geo = new THREE.BoxGeometry(w,h,d,segments,segments,segments);
+  if (radius) {
+    const pos = geo.attributes.position, normal = geo.attributes.normal;
+    const half = new THREE.Vector3(w/2,h/2,d/2);
+    const limit = half.clone().addScalar(-radius);
+    const lower = limit.clone().negate();
+    for (let i=0; i<pos.count; i++) {
+      const point = new THREE.Vector3().fromBufferAttribute(pos,i);
+      for (const k of ['x','y','z']) {
+        if (Math.abs(point[k]) < half[k]*.9) point[k]=Math.sign(point[k])*limit[k];
+      }
+      const center = point.clone().clamp(lower,limit);
+      const n = point.sub(center).normalize();
+      center.addScaledVector(n,radius);
+      pos.setXYZ(i,center.x,center.y,center.z);
+      normal.setXYZ(i,n.x,n.y,n.z);
+    }
+  }
+  uniformParts.set(key,geo);
+  return geo;
+}
+function cbox(w, h, d, m, x, y, z, parent, rx = 0, ry = 0, rz = 0) { const b = new THREE.Mesh(uniformGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.set(rx, ry, rz); b.castShadow = true; parent.add(b); return b; }
 function ccyl(r, h, m, x, y, z, parent, seg = 10, r2 = r) { const b = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, seg), m); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; }
 // variant — число, по которому выбирается внешность (у каждого бойца своя)
 // Облики бойцов, которые можно выбрать в «Арсенале» (look 0…5). Для спецназа — расцветка формы, для террористов — одежда.
@@ -487,6 +515,11 @@ export function makeChar(team, variant = 0, look = -1) {
     for (let i = 0; i < 3; i++) { cbox(.1, .17, .06, pouch, -.12 + i * .12, .32, -.2, torso); cbox(.1, .03, .065, vest, -.12 + i * .12, .41, -.2, torso); }
     cbox(.06, .06, .3, vest, .14, .58, -.02, torso, .35); cbox(.06, .06, .3, vest, -.14, .58, -.02, torso, .35);
     cbox(.46, .08, .28, top, 0, .63, 0, torso);
+    for (const side of [-1,1]) {
+      cbox(.054,.48,.027,vest,side*.135,.413,.145,torso,0,0,-side*.14);
+      cbox(.068,.038,.031,dark,side*.135,.405,.16,torso);
+    }
+    cbox(.38,.048,.025,vest,0,.505,.158,torso);
     if (v % 3 === 0) cbox(.3, .32, .14, cm(0x3c3a2e), 0, .42, .2, torso);        // рюкзак
   }
   // Голова

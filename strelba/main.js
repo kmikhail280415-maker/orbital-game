@@ -41,7 +41,7 @@ function makeEnv(r) {
   const t = pm.fromScene(es, .03).texture; pm.dispose(); return t;
 }
 scene.environment = makeEnv(renderer);
-scene.fog = new THREE.Fog(0xd9c7a8, 45, 140);
+scene.fog = new THREE.Fog(0xf4d3ac, 50, 150);
 const camera = new THREE.PerspectiveCamera(settings.fov, 1, .03, 400);
 scene.add(camera);
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
@@ -50,13 +50,21 @@ addEventListener('resize', resize); resize();
 // Небо
 {
   const g = new THREE.SphereGeometry(300, 24, 12);
-  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color(.33, .55, .86) }, hor: { value: new THREE.Color(.98, .86, .66) } },
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new THREE.Color(.18, .46, .75) }, hor: { value: new THREE.Color(1., .83, .62) } },
     vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'uniform vec3 top;uniform vec3 hor;varying vec3 p;void main(){float h=normalize(p).y;gl_FragColor=vec4(mix(hor,top,smoothstep(-.02,.45,h)),1.);}' });
+    fragmentShader: `uniform vec3 top, hor;
+      varying vec3 p;
+      void main(){
+        vec3 d=normalize(p);
+        vec3 skyColor=mix(hor,top,smoothstep(-.06,.55,d.y));
+        float light=max(dot(d,normalize(vec3(.43,1.,.257))),0.);
+        vec3 glow=vec3(1.,.77,.43)*(pow(light,20.)*.43+pow(light,350.)*.62);
+        gl_FragColor=vec4(skyColor+glow+smoothstep(.9995,.9998,light),1.);
+      }` });
   const sky = new THREE.Mesh(g, m); sky.renderOrder = -1; scene.add(sky); camera.userData.sky = sky;
 }
-const hemi = new THREE.HemisphereLight(0xcfe3ff, 0xa88a62, 1.1); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d2, 2.4);
+const hemi = new THREE.HemisphereLight(0xb5daff, 0xad8463, 1.18); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.65);
 sun.position.set(GW * CS / 2 + 30, 70, GH * CS / 2 + 18); sun.target.position.set(GW * CS / 2, 0, GH * CS / 2);
 sun.castShadow = true; sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 10, far: 180 });
@@ -72,7 +80,7 @@ const noiseFill = (g, w, h, base, amt, n = 4000) => { g.fillStyle = base; g.fill
 // Оформление карт
 const THEMES = {
   desert: { wall: '#d9b98a', band: 'rgba(120,80,40,.18)', floor: '#b8a07c', grout: 'rgba(70,50,30,.35)', metal: '#4f7466', wood: '#a8743c',
-    sky: [[.33, .55, .86], [.98, .86, .66]], fog: 0xd9c7a8, hemi: [0xcfe3ff, 0xa88a62, 1.1], sun: [0xfff0d2, 2.4], deco: 'palm', at: [[8, 3.5], [31.5, 3.5], [8.5, 37], [30, 35]] },
+    sky: [[.18, .46, .75], [1., .83, .62]], fog: 0xf4d3ac, hemi: [0xb5daff, 0xad8463, 1.18], sun: [0xffe2b8, 2.65], deco: 'palm', at: [[8, 3.5], [31.5, 3.5], [8.5, 37], [30, 35]] },
   port: { style: 'metal', wall: '#5b7a93', band: 'rgba(40,60,80,.2)', floor: '#6c7073', grout: 'rgba(255,210,60,.0)', metal: '#e6e6e6', wood: '#a07a4c',
     boxes: [0xb8402e, 0x2f6aa8, 0x3f8a4a, 0xd08a2a, 0x7a7f86, 0x8a3a6a],
     sky: [[.36, .58, .85], [.85, .9, .95]], fog: 0xc6d2dc, hemi: [0xd8e8ff, 0x7c8690, 1.15], sun: [0xfff6ea, 2.3], deco: 'crane', at: [[1, 20], [38, 12]] },
@@ -397,6 +405,37 @@ function addThemeProps(th, inst) {
     for (const [x, z] of cellsOf('H')) for (let k = 0; k < 4; k++) leds.push({ x: x * CS + CS / 2 + (R() - .5) * 1.4, y: .4 + k * .45, z: z * CS + CS / 2 + (R() < .5 ? -1.01 : 1.01), sx: .08, sy: .05, sz: .02, c: R() < .7 ? 0x33ff77 : 0xff5533 });
     instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), leds, false);
   } else if (TID() === 'desert') {
+    // Дальний план за границей арены. Два общих набора геометрии без теней.
+    const blocks = [], domes = [];
+    for (let side = 0; side < 4; side++) {
+      const alongX = side % 2 === 0;
+      const facing = side < 2 ? 1 : -1;
+      const length = (alongX ? GW : GH) * CS;
+      for (let i = -8; i < length + 10; i += 7) {
+        const offset = 9 + R() * 12;
+        const edge = facing > 0 ? -offset : (alongX ? GH : GW) * CS + offset;
+        const h = 9 + R() * 14, w = 5 + R() * 4;
+        const wall = [0xbe8d67,0xd7ae82,0xb57249,0xe3c8a2][Math.floor(R()*4)];
+        function block(u,y,v,width,height,depth,c){
+          blocks.push({x:alongX?i+u:edge+v*facing,z:alongX?edge+v*facing:i+u,
+            y,sx:alongX?width:depth,sy:height,sz:alongX?depth:width,c});
+        }
+        block(0,h/2,0,w,h,5,wall);
+        block(0,h,0,w+.4,.36,5.4,0x875b42);
+        for(let row=h-2;row>4;row-=3){
+          for(let j=-1;j<=1;j++)block(j*w*.29,row,2.51,.84,1.45,.09,0x433833);
+        }
+        if(R()<.22){
+          domes.push({x:alongX?i:edge,z:alongX?edge:i,y:h,sx:2.4,sy:2.15,sz:2.4,c:0x437e80});
+          block(0,h+2,0,.09,2,.09,0xc38a36);
+        }else if(R()<.5){
+          block(0,h+1.05,0,w*.58,2,3,wall);
+          block(1,h+2.9,0,.06,2,.06,0x483e35);
+        }
+      }
+    }
+    instanced(new THREE.BoxGeometry(),propM.white,blocks,false);
+    if(domes.length)instanced(new THREE.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI/2),propM.white,domes,false);
     // Пустыня: навесы из ткани над некоторыми проходами у стен
     const cloth = [];
     for (const [x, z] of cellsOf('#')) if (!isBorder(x, z) && R() < .035) cloth.push({ x: x * CS + CS / 2, y: 4.3, z: z * CS + CS / 2, sx: 2.2, sy: .05, sz: 2.2, c: [0xb8432f, 0x2f6aa8, 0xd9a030][Math.floor(R() * 3)] });
