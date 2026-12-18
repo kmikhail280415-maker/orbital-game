@@ -28,3 +28,26 @@ export function cameraRange(buildings,x,z,dx,dz,distance){
   }
   return distance
 }
+
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
+export function createDriveLook(){
+  let yaw=0,tilt=0,hold=0
+  return {
+    get yaw(){return yaw},
+    get tilt(){return tilt},
+    move(dx,dy,cabin){
+      yaw-=dx*.008
+      yaw=cabin?clamp(yaw,-.96,.96):Math.atan2(Math.sin(yaw),Math.cos(yaw))
+      tilt=clamp(tilt+dy*.005,cabin?-.36:-.14,cabin?.28:.46)
+      hold=.45
+    },
+    settle(dt,dragging,speed){
+      if(dragging||Math.abs(speed)<.4)return
+      hold=Math.max(0,hold-dt)
+      if(hold>0)return
+      const factor=Math.exp(-3*dt)
+      yaw*=factor;tilt*=factor
+    },
+    reset(){yaw=tilt=hold=0}
+  }
+}

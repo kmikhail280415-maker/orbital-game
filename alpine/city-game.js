@@ -9,7 +9,7 @@ import {cityTrees} from './city-trees.js'
 import {cityStreets} from './city-streets.js'
 import {cityArchitecture} from './city-architecture.js'
 import {detailCar,drivingDetail} from './city-car.js'
-import {cameraRange,cameraSpec} from './city-camera.js'
+import {cameraRange,cameraSpec,createDriveLook} from './city-camera.js'
 import * as T from './engine.js'
 import {CITY,CITY_LOTS,fitsCityCar,onStreet,atAlpineExit,advanceCity} from './city-map.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
@@ -173,7 +173,7 @@ function updateWeather(){
 $('weather').onclick=()=>{wet=!wet;updateWeather()}
 updateWeather()
 function flipCamera(){
-  cabinView=!cabinView;resetCamera=true;invalidateView=true
+  cabinView=!cabinView;drag=null;driveLook.reset();resetCamera=true;invalidateView=true
   const spec=cameraSpec(cabinView,wet,speed)
   camera.fov=spec.fov;camera.updateProjectionMatrix()
   if(windshield)windshield.visible=cabinView?false:initialGlass
@@ -242,6 +242,7 @@ for(const [name,color] of paintOptions){
 paintCar(chosen)
 const buildings=CITY_LOTS.flatMap(lot=>lot.buildings)
 let photoYaw=.9,photoTilt=.21,drag=null,queued=false
+const driveLook=createDriveLook()
 function nearWall(distance){
   if(camera.near===distance)return
   camera.near=distance;camera.updateProjectionMatrix()
@@ -269,17 +270,20 @@ $('wingToggle').onclick=()=>{
 }
 const world=$('world')
 world.onpointerdown=e=>{
-  if(garage.hidden||drag||e.button!==0)return
+  if(drag||e.button!==0||!menu.hidden||!route.hidden)return
+  e.preventDefault()
   const p=gamePointer(e)
-  drag={id:e.pointerId,x:p.x,y:p.y}
+  drag={id:e.pointerId,x:p.x,y:p.y,photo:!garage.hidden}
   world.setPointerCapture(e.pointerId)
 }
 world.onpointermove=e=>{
   if(!drag||e.pointerId!==drag.id)return
   const p=gamePointer(e)
-  photoYaw+=(p.x-drag.x)*.009
-  photoTilt=T.MathUtils.clamp(photoTilt+(p.y-drag.y)*.005,.032,1.20)
+  const dx=p.x-drag.x,dy=p.y-drag.y
   drag.x=p.x;drag.y=p.y
+  if(!drag.photo){driveLook.move(dx,dy,cabinView);return}
+  photoYaw+=dx*.009
+  photoTilt=T.MathUtils.clamp(photoTilt+dy*.005,.032,1.20)
   if(!queued){
     queued=true
     requestAnimationFrame(t=>{
@@ -320,8 +324,8 @@ $('photo').onclick=()=>{
   $('photo').blur()
 }
 const bind={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
-function clear(){keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
-const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;resetCamera=true}
+function clear(){drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
+const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;driveLook.reset();resetCamera=true}
 addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){
     e.preventDefault();if(!garage.hidden)showGarage(false);else if(!route.hidden)showRoute(false);else pause();return
@@ -374,23 +378,26 @@ function update(dt){
   wheels.forEach((wheel,i)=>{if(wheel)wheel.rotation.set(spin-Math.PI/2,i<2?steer*.28:0,0,'YXZ')})
   if(steering){steering.quaternion.copy(steeringNeutral);steering.rotateY(steer*1.4)}
   const spec=cameraSpec(cabinView,wet,speed)
+  driveLook.settle(dt,!!drag,speed)
   if(spec.cabin){
     nearWall(.08)
     eye.fromArray(spec.eye)
-    camera.position.copy(car.localToWorld(eye));camera.quaternion.copy(car.quaternion);camera.rotateX(spec.tilt)
+    camera.position.copy(car.localToWorld(eye));camera.quaternion.copy(car.quaternion)
+    camera.rotateY(driveLook.yaw);camera.rotateX(spec.tilt+driveLook.tilt)
   }else{
     const dist=spec.distance
     if(resetCamera||reduced.matches)followYaw=yaw
     else followYaw+=(yaw-followYaw)*(1-Math.exp(-8.7*dt))
-    const dx=-Math.sin(followYaw),dz=Math.cos(followYaw)
+    const viewYaw=followYaw+driveLook.yaw
+    const dx=-Math.sin(viewYaw),dz=Math.cos(viewYaw)
     const limit=cameraRange(buildings,x,z,dx,dz,dist)
     if(resetCamera||reduced.matches||limit<=followRange)followRange=limit
     else followRange+=(limit-followRange)*(1-Math.exp(-6*dt))
     resetCamera=false
-    const height=spec.height+Math.max(0,5.24-followRange)*1.34
+    const height=Math.max(.95,spec.height+Math.sin(driveLook.tilt)*Math.min(dist,7))+Math.max(0,5.24-followRange)*1.34
     camera.position.set(x+dx*followRange,rideY+height,z+dz*followRange)
     const lead=Math.min(3.4,.38+followRange*.49)
-    look.set(x+Math.sin(yaw)*lead,rideY+.97,z-Math.cos(yaw)*lead)
+    look.set(x+Math.sin(viewYaw)*lead,rideY+.97,z-Math.cos(viewYaw)*lead)
     // Keep the rear bumper above the bottom edge when the camera lifts.
     const tight=Math.min(1.48,Math.atan2(height-.16,followRange-2.45)-.37)
     look.y=Math.min(look.y,camera.position.y-Math.tan(tight)*Math.hypot(look.x-camera.position.x,look.z-camera.position.z))
