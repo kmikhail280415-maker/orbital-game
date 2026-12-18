@@ -1,5 +1,6 @@
+import {gameViewport} from './landscape.js'
 import * as T from './engine.js'
-import {CITY,onStreet,atAlpineExit,advanceCity} from './city-map.js'
+import {CITY,CITY_LOTS,onStreet,atAlpineExit,advanceCity} from './city-map.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {worldRain} from './world-rain.js'
 import {cityLighting,compass,createCitySound,nearestLampIndices} from './city-atmosphere.js'
@@ -17,8 +18,8 @@ sun.castShadow=!lite;sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:100})
 sun.shadow.normalBias=.035;sun.shadow.bias=-.00018
 const loader=new T.TextureLoader(),draco=new T.DRACOLoader().setDecoderPath('./')
-const [roadtex,env,ao,model]=await Promise.all([
-  loader.loadAsync('./asphalt_02.jpg'),loader.loadAsync('./env.jpg'),loader.loadAsync('./ao.png'),
+const [roadtex,env,ao,grassTex,model]=await Promise.all([
+  loader.loadAsync('./asphalt_02.jpg'),loader.loadAsync('./env.jpg'),loader.loadAsync('./ao.png'),loader.loadAsync('./grass_path_2.jpg'),
   new T.GLTFLoader().setDRACOLoader(draco).loadAsync('./ferrari.glb')
 ])
 roadtex.colorSpace=env.colorSpace=T.SRGBColorSpace;roadtex.wrapS=roadtex.wrapT=T.RepeatWrapping;roadtex.anisotropy=lite?1:4
@@ -58,7 +59,8 @@ const roadMesh=(()=>{
 const lambert=(color,map)=>new T.MeshLambertMaterial({color,map:map??null})
 const cube=new T.BoxGeometry(),pole=lambert(0x34404a),stone=lambert(0x8a979e),curb=lambert(0xb2b8b8),roof=lambert(0x454f57)
 const stripe=lambert(0xf1e5cf),amber=lambert(0xddb768),glass=new T.MeshBasicMaterial({color:0xffdd9e})
-const dryPark=lambert(0x5e7065),asphaltEdge=lambert(0x718089)
+grassTex.colorSpace=T.SRGBColorSpace;grassTex.wrapS=grassTex.wrapT=T.RepeatWrapping;grassTex.repeat.set(8,8)
+const dryPark=lambert(0x63765e,grassTex),asphaltEdge=lambert(0x718089)
 const items=new Map(),dummy=new T.Object3D()
 function box(m,x,y,z,w,h,d,yaw=0){
   if(!items.has(m))items.set(m,[])
@@ -84,27 +86,64 @@ const facades=[0,1,2,3].map(style=>lambert([0xc1c8ca,0xb2b9bb,0xddd3be,0x9faeb8]
 })))
 const {x:xs,z:zs,half,bounds}=CITY
 box(asphaltEdge,2,-.75,-45,580,1,500)
-for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
-  const ix=(xs[i]+xs[i+1])/2,iz=(zs[j]+zs[j+1])/2
-  const w=xs[i+1]-xs[i]-2*half-.3,d=zs[j+1]-zs[j]-2*half-.3
+const canopy=[0x35543a,0x496444,0x61775a,0x53664b].map(c=>lambert(c))
+const bark=lambert(0x665345),crownGeo=new T.SphereGeometry(1,10,7)
+function taper(){
+  const ps=[],faces=[],n=8
+  for(let j=0;j<=1;j++)for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=j?.48:1;ps.push(Math.sin(a)*r,j,Math.cos(a)*r)}
+  for(let i=0;i<n;i++){const a=(i+1)%n;faces.push(i,a,i+n,a,a+n,i+n)}
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(ps,3));geo.setIndex(faces);geo.computeVertexNormals()
+  return geo
+}
+const trunkGeo=taper(),foliage=new Map(),segment=new V(),upAxis=new V(0,1,0)
+function treePart(geo,material){
+  if(!foliage.has(material))foliage.set(material,{geo,list:[]})
+  dummy.updateMatrix();foliage.get(material).list.push(dummy.matrix.clone())
+}
+function treeBranch(x,y,z,dx,dy,dz,r){
+  dummy.position.set(x,y,z);segment.set(dx,dy,dz)
+  dummy.scale.set(r,segment.length(),r)
+  dummy.quaternion.setFromUnitVectors(upAxis,segment.normalize())
+  treePart(trunkGeo,bark)
+}
+function renderTree(x,z,k){
+  const h=3.8+(k%7)*.32, drift=Math.sin(k*.83)*.23
+  treeBranch(x,.1,z,drift,h*.81,.05,.125)
+  for(let j=0;j<5;j++){
+    const a=k*1.18+j*2.4,r=.60+(j%3)*.24
+    const dx=Math.cos(a)*r,dz=Math.sin(a)*r
+    const y=h*(.59+j*.072)
+    treeBranch(x+drift*.48,y-.64,z,dx,.96,dz,.07)
+    dummy.position.set(x+dx+drift,y+.58,z+dz)
+    dummy.rotation.set(.18*Math.sin(a),a,-.14);dummy.scale.set(.94+r*.38,.76+r*.31,.96)
+    treePart(crownGeo,canopy[(k+j)%canopy.length])
+  }
+  dummy.position.set(x+drift,h+.13,z);dummy.rotation.set(.14,k,.09);dummy.scale.set(1.08,.94,1.04)
+  treePart(crownGeo,canopy[k%canopy.length])
+}
+for(const [i,lot] of CITY_LOTS.entries()){
+  const {x:ix,z:iz,w,d,park,buildings}=lot
   box(stone,ix,-.006,iz,w,.22,d)
-  const park=(i*7+j*11)%9===3||(i===1&&j<2)
   if(park){
     box(dryPark,ix,.118,iz,w-4,.045,d-4)
     box(curb,ix,.151,iz,w-4,.046,2.5)
-    for(let k=0;k<8;k++){
-      const tx=ix+(k%4-1.5)*7,tz=iz+(k<4?-1:1)*11
-      box(pole,tx,.85,tz,.24,1.5,.24)
-      box(dryPark,tx,2.45,tz,1.8+(k%2),1.8,2,Math.PI*.25)
+    // Leave a clear center and an open entrance from every side.
+    for(let k=0;k<7;k++){
+      const tx=ix+(k%4-1.5)*7+Math.sin(i*2.1+k)*1.1
+      const tz=iz+(k<4?-1:1)*(d*.28)+Math.cos(i+k)*1.4
+      renderTree(tx,tz,i*11+k)
     }
-  }else{
-    for(let k=0;k<3;k++){
-      const bx=ix+(k-1)*(w*.29),bz=iz+(k%2?4:-6),bw=w*.25,bd=d*(k===1?.69:.50),h=(i<2||j===0?11:17)+(i*19+j*13+k*7)%23
-      box(facades[(i+j+k)%4],bx,h*.5+.10,bz,bw,h,bd)
-      box(roof,bx,h+.2,bz,bw+.32,.35,bd+.32)
-      if(k===1)box(stone,bx,h+.88,bz,bw*.31,1.6,bd*.31)
-    }
+  }else for(const b of buildings){
+    box(facades[b.style],b.x,b.h*.5+.10,b.z,b.w,b.h,b.d)
+    box(roof,b.x,b.h+.2,b.z,b.w+.32,.35,b.d+.32)
+    if(b.plant)box(stone,b.x,b.h+.88,b.z,b.w*.31,1.6,b.d*.31)
   }
+}
+for(const [material,{geo,list}] of foliage){
+  const batch=new T.InstancedMesh(geo,material,list.length)
+  list.forEach((matrix,i)=>batch.setMatrixAt(i,matrix))
+  batch.instanceMatrix.needsUpdate=true;batch.castShadow=!lite;batch.receiveShadow=true;scene.add(batch)
 }
 for(const x of xs)for(let z=zs[0]-4;z<zs.at(-1);z+=4.35){
   if(zs.some(q=>Math.abs(q-z)<8))continue
@@ -169,7 +208,7 @@ const rain=worldRain(scene,{lite,reduced,ground:({center},rand)=>{
   return {x,y:onStreet(x,z)?0:.105,z,receiver:onStreet(x,z)}
 }})
 const spray=puddleSpray(scene,{budget:lite?34:92,reduced})
-let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,selected=-1,reached=false,leaving=false
+let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,rideY=.005,selected=-1,reached=false,leaving=false
 let last=performance.now(),farView=false,sound=null,photoTimer
 const keys=new Set(),touches=new Map()
 const map=$('map').getContext('2d')
@@ -284,12 +323,13 @@ function update(dt){
     location.assign('./?from=city&weather='+(wet?'rain':'dry'))
     return
   }
-  center.set(x,.005,z);car.position.copy(center);car.rotation.y=-yaw
+  rideY+=((onStreet(x,z)?.005:.125)-rideY)*(1-Math.exp(-14*dt))
+  center.set(x,rideY,z);car.position.copy(center);car.rotation.y=-yaw
   for(const m of tail)m.emissiveIntensity=brake||hand?2.3:.61
   spin-=speed*dt/.35
   wheels.forEach((wheel,i)=>{if(wheel)wheel.rotation.set(spin-Math.PI/2,i<2?steer*.28:0,0,'YXZ')})
   const dist=(farView?7.55:5.15)+Math.abs(speed)*.042
-  desired.set(x-Math.sin(yaw)*dist,farView?3.45:wet?2.30:2.62,z+Math.cos(yaw)*dist)
+  desired.set(x-Math.sin(yaw)*dist,rideY+(farView?3.45:wet?2.30:2.62),z+Math.cos(yaw)*dist)
   if(resetCamera||reduced.matches){camera.position.copy(desired);resetCamera=false}else camera.position.lerp(desired,1-Math.exp(-10*dt))
   look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
@@ -299,8 +339,8 @@ function update(dt){
   $('hint').textContent=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':'Северный выезд ведёт в Альпы'
   drawMap()
 }
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(innerWidth,innerHeight)}
-window.addEventListener('resize',resize);resize()
+function resize(){const {width,height}=gameViewport();camera.aspect=width/height;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(width,height)}
+window.addEventListener('resize',resize);window.addEventListener('gameviewportchange',()=>{clear();resetCamera=true;resize()});resize()
 function drawFrame(t,force=false){
   lamps.update(x,z,steer,wet,t);drawLampGlow()
   if(wet)road.draw({camera,asphalt:roadMesh,hide:[shadow,rain.mesh,spray.mesh],frame:{p:center.clone().setY(0),dir,r:right},time:t,force})

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {CITY,onStreet,advanceCity,atAlpineExit} from '../alpine/city-map.js'
+import {CITY,CITY_LOTS,canDriveCity,onStreet,advanceCity,atAlpineExit} from '../alpine/city-map.js'
 import {dropImpact,rainBudget} from '../alpine/world-rain.js'
 
 test('city streets form a grid that can be driven in either direction',()=>{
@@ -14,12 +14,19 @@ test('city streets form a grid that can be driven in either direction',()=>{
   assert.ok(Math.abs(north.z+10)<.001&&!north.blocked)
   assert.ok(CITY.destinations.every(p=>onStreet(p.x,p.z)))
 })
-test('buildings block short and fast movements; no outside shortcut along the northern edge',()=>{
-  assert.equal(onStreet(26,15),false)
-  const blocked=advanceCity(0,20,60,0)
-  assert.equal(blocked.blocked,true)
-  assert.ok(blocked.x<6.4)
-  assert.equal(onStreet(61,CITY.z[0]-18),false)
+test('sidewalks and a lawn are drivable but actual facade footprints block fast movement',()=>{
+  const park=CITY_LOTS.find(q=>q.park)
+  assert.equal(onStreet(park.x,park.z),false)
+  assert.equal(canDriveCity(park.x,park.z),true)
+  const from=park.x-park.w/2-3,walk=advanceCity(from,park.z,park.x-from,0)
+  assert.ok(Math.abs(walk.x-park.x)<.001&&!walk.blocked)
+  const lot=CITY_LOTS.find(q=>!q.park),b=lot.buildings[0]
+  assert.equal(canDriveCity(b.x,b.z),false)
+  const start=b.x-b.w*.5-1.6
+  assert.ok(canDriveCity(start,b.z))
+  const hit=advanceCity(start,b.z,b.w+3,0)
+  assert.ok(hit.blocked&&hit.x<b.x-b.w*.5)
+  assert.equal(canDriveCity(61,CITY.z[0]-18),false)
 })
 test('driving toward the arch leads to Alpine Run, not reversing or crossing another lane',()=>{
   assert.equal(atAlpineExit(0,CITY.exit.z-1,0,7),true)

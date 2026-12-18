@@ -1,0 +1,17 @@
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+html.landscape-game body{
+  position:fixed;inset:0 auto auto 100vw;left:100dvw;
+  width:100vh;width:100dvh;height:100vw;height:100dvw;
+  transform:rotate(90deg);transform-origin:top left;
+}
+/* Dialogs live in the browser's top layer, outside the rotated body. */
+html.landscape-game dialog:modal{
+  position:fixed;inset:50% auto auto 50%;margin:0;
+  transform:translate(-50%,-50%) rotate(90deg);
+  max-height:calc(100dvw - 16px);max-width:calc(100dvh - 16px);overflow:auto;
+}
+html.landscape-game #menu:modal{width:min(80dvh,480px)}
+html.landscape-game #route:modal{width:min(90dvh,830px)}
+html.landscape-game #nav{width:108px;top:56px;padding:5px}
+html.landscape-game #nav label{display:none}
+html.landscape-game #cityLink{top:42px}
