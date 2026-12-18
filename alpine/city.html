@@ -2,11 +2,11 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#161b24"><link rel="icon" href="data:,"><title>Alpine Run · Прибрежный город</title><link rel="stylesheet" href="./drive-ui.css"><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./city.css"><link rel="stylesheet" href="./landscape.css"></head>
 <body><main id="driveStage"><canvas id="world" aria-label="Улицы прибрежного города"></canvas><div id="shade"></div>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Прибрежный город</small></header>
-<div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="palette"></div></div>
+<div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="palette"></div><button id="wingToggle" aria-pressed="true">Антикрыло</button></div>
 <nav><a id="cityLink" href="./" aria-label="На горную трассу" title="На горную трассу">Альпы</a><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)" aria-label="Звук" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)" aria-label="Вид из салона" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)" aria-label="Пауза"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
-<canvas id="map" role="button" tabindex="0" width="220" height="220" aria-label="Карта города (K)" title="Карта города (K)"></canvas>
+<canvas id="map" role="button" tabindex="0" width="440" height="440" aria-label="Карта города (K)" title="Карта города (K)"></canvas>
 <canvas id="dial" width="520" height="490" role="img" aria-label="Спидометр"></canvas>
 <div id="wetStatus">ДОЖДЬ · МОКРЫЙ АСФАЛЬТ</div><output id="cityHint" role="status"></output>
 <footer><kbd>W A S D</kbd> Управление <kbd>Пробел</kbd> Ручник <kbd>C</kbd> Камера <kbd>R</kbd> На старт</footer>
@@ -23,7 +23,7 @@
 <p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 
 <section id="cityRoute" role="dialog" aria-labelledby="mapTitle" hidden><div id="mapCard">
-<canvas id="cityMap" width="220" height="220" aria-label="Улицы города"></canvas>
+<canvas id="cityMap" width="440" height="440" aria-label="Улицы города"></canvas>
 <aside><p id="mapTitle">КАРТА ГОРОДА · <output id="heading">С</output></p><label for="destination">Точка на карте</label><select id="destination"><option value="">Без цели</option></select><output id="waypoint"></output><button id="closeRoute" type="button">К поездке</button></aside>
 </div></section><output id="photoNotice" role="status"></output><div id="loading" role="status">Загружается город…</div></main>
 <script type="module">import {startLandscape} from './landscape.js';startLandscape();import('./city-game.js').catch(e=>{console.error(e);document.getElementById('loading').textContent=/WebGL/i.test(e.message)?'Для города нужен браузер с WebGL 2.':'Не удалось загрузить город. Обновите страницу.'})</script></body></html>

@@ -6,3 +6,9 @@ Three.js (MIT) https://github.com/mrdoob/three.js
 Poly Haven (CC0) alps_field, asphalt_02, rocky_terrain_02, grass_path_2, rock_face_03
 Russo One (SIL OFL) see OFL.txt
 Draco decoder (Apache 2.0) https://github.com/google/draco — see draco-license.txt
+City environment and paving (CC0, resized, color graded)
+https://polyhaven.com/a/modern_evening_street
+https://polyhaven.com/a/concrete_pavement_02
+https://polyhaven.com/a/asphalt_02 (normal and color maps)
+https://polyhaven.com/a/shudu_lake (overcast panorama, cropped and resized)
+meshoptimizer 1.1 by Arseny Kapoulkine (MIT, see meshopt-license.txt) via Three.js

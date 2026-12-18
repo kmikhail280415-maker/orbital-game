@@ -3,7 +3,7 @@ export const CITY=Object.freeze({
   z:Object.freeze([-212,-160,-112,-61,-10,41,92,146]),
   half:6.4,bounds:Object.freeze([-224.4,231.4,-247,152.4]),
   exit:Object.freeze({x:0,z:-239,half:5.35}),
-  start:Object.freeze({x:0,z:80}),
+  start:Object.freeze({x:2.78,z:76}),
   destinations:Object.freeze([
     Object.freeze({name:'Вокзал',x:-58,z:-10}),
     Object.freeze({name:'Набережная',x:-218,z:41}),
@@ -35,7 +35,28 @@ export const CITY_LOTS=Object.freeze(CITY.x.slice(0,-1).flatMap((streetX,i)=>CIT
 })))
 const footprints=CITY_LOTS.flatMap(lot=>lot.buildings)
 
-export function canDriveCity(x,z){
+// Four separating axes for the oriented body and a rectangular building.
+// Keep the point query available to the map and route helpers.
+export function fitsCityCar(x,z,heading){
+  if(!Number.isFinite(x+z+heading))return false
+  const [xmin,xmax,zmin,zmax]=CITY.bounds
+  const s=Math.sin(heading),c=Math.cos(heading),u=Math.abs(s),v=Math.abs(c)
+  const width=1.01,length=2.28
+  const radiusX=width*v+length*u,radiusZ=width*u+length*v
+  if(x-radiusX<xmin||x+radiusX>xmax||z-radiusZ<zmin||z+radiusZ>zmax)return false
+  if(z-radiusZ<CITY.z[0]-CITY.half&&Math.abs(x)+radiusX>CITY.half)return false
+  for(const b of footprints){
+    const dx=x-b.x,dz=z-b.z,w=b.w*.5,d=b.d*.5
+    if(Math.abs(dx)>=w+radiusX||Math.abs(dz)>=d+radiusZ)continue
+    if(Math.abs(dx*c+dz*s)>=width+w*v+d*u)continue
+    if(Math.abs(dx*s-dz*c)>=length+w*u+d*v)continue
+    return false
+  }
+  return true
+}
+
+export function canDriveCity(x,z,heading){
+  if(heading!==undefined)return fitsCityCar(x,z,heading)
   const [xmin,xmax,zmin,zmax]=CITY.bounds
   if(!Number.isFinite(x)||!Number.isFinite(z)||!inRange(x,xmin+.86,xmax-.86)||!inRange(z,zmin+.85,zmax-.85))return false
   if(z<CITY.z[0]-CITY.half)return onStreet(x,z,.85)
@@ -48,14 +69,14 @@ export function atAlpineExit(x,z,heading,speed){
   return Math.abs(x-CITY.exit.x)<CITY.exit.half&&z<=CITY.exit.z&&onStreet(x,z)&&speed>2&&Math.cos(heading)>.56
 }
 // Split motion into short steps so a slow mobile frame cannot tunnel through a block.
-export function advanceCity(x,z,dx,dz){
+export function advanceCity(x,z,dx,dz,heading){
   const slices=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.75))
   let blocked=false
   for(let i=0;i<slices;i++){
     const nextX=x+dx/slices,nextZ=z+dz/slices
-    if(canDriveCity(nextX,nextZ)){x=nextX;z=nextZ;continue}
-    if(Math.abs(dx)>1e-6&&canDriveCity(nextX,z))x=nextX
-    if(Math.abs(dz)>1e-6&&canDriveCity(x,nextZ))z=nextZ
+    if(canDriveCity(nextX,nextZ,heading)){x=nextX;z=nextZ;continue}
+    if(Math.abs(dx)>1e-6&&canDriveCity(nextX,z,heading))x=nextX
+    if(Math.abs(dz)>1e-6&&canDriveCity(x,nextZ,heading))z=nextZ
     blocked=true
   }
   return {x,z,blocked}

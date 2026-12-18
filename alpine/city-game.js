@@ -1,16 +1,23 @@
 import {steeringControl} from './steering.js'
 import {drawDial} from './drive-dial.js'
 import {paintOptions} from './drive-paint.js'
-import {gameViewport,steeringAxis} from './landscape.js'
-import {cameraSpec} from './city-camera.js'
+import {gameViewport,gamePointer,steeringAxis} from './landscape.js'
+import {citySurface} from './city-road.js'
+import {windscreen} from './city-windscreen.js'
+import {waterfront} from './city-waterfront.js'
+import {cityTrees} from './city-trees.js'
+import {cityStreets} from './city-streets.js'
+import {cityArchitecture} from './city-architecture.js'
+import {detailCar,drivingDetail} from './city-car.js'
+import {cameraRange,cameraSpec} from './city-camera.js'
 import * as T from './engine.js'
-import {CITY,CITY_LOTS,onStreet,atAlpineExit,advanceCity} from './city-map.js'
+import {CITY,CITY_LOTS,fitsCityCar,onStreet,atAlpineExit,advanceCity} from './city-map.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {worldRain} from './world-rain.js'
-import {cityLighting,compass,createCitySound,nearestLampIndices} from './city-atmosphere.js'
+import {cityLighting,citySky,compass,createCitySound,nearestLampIndices} from './city-atmosphere.js'
 const $=id=>document.getElementById(id),V=T.Vector3
 const render=new T.WebGLRenderer({canvas:$('world'),antialias:true})
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.08,770)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(cameraSpec(false,true,0).fov,1,.08,770)
 const gl=render.getContext(),dbg=gl.getExtension('WEBGL_debug_renderer_info')
 const lite=!!(dbg&&/swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -22,12 +29,13 @@ sun.castShadow=!lite;sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{left:-28,right:28,top:28,bottom:-28,near:1,far:100})
 sun.shadow.normalBias=.035;sun.shadow.bias=-.00018
 const loader=new T.TextureLoader(),draco=new T.DRACOLoader().setDecoderPath('./')
-const [roadtex,env,ao,grassTex,model]=await Promise.all([
-  loader.loadAsync('./asphalt_02.jpg'),loader.loadAsync('./env.jpg'),loader.loadAsync('./ao.png'),loader.loadAsync('./grass_path_2.jpg'),
-  new T.GLTFLoader().setDRACOLoader(draco).loadAsync('./ferrari.glb')
+const [roadtex,env,ao,grassTex,model,paving,relief,panoramas]=await Promise.all([
+  loader.loadAsync('./asphalt_02.jpg'),loader.loadAsync('./city-env.jpg'),loader.loadAsync('./ao.png'),loader.loadAsync('./grass_path_2.jpg'),
+  new T.GLTFLoader().setDRACOLoader(draco).loadAsync('./ferrari.glb'),loader.loadAsync('./pavement.jpg'),loader.loadAsync('./road-normal.jpg'),loader.loadAsync('./city-sky.jpg')
 ])
 roadtex.colorSpace=env.colorSpace=T.SRGBColorSpace;roadtex.wrapS=roadtex.wrapT=T.RepeatWrapping;roadtex.anisotropy=lite?1:4
 env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=.75
+const sky=citySky(T,scene,panoramas)
 const shadow=new T.Mesh(new T.PlaneGeometry(2.62,5.1),new T.MeshBasicMaterial({map:ao,blending:T.MultiplyBlending,transparent:true,premultipliedAlpha:true,depthWrite:false}))
 shadow.rotation.x=-Math.PI/2;shadow.position.y=.009
 const ferrari=model.scene.children[0],car=new T.Group()
@@ -35,18 +43,14 @@ scene.add(car);car.add(ferrari,shadow)
 const part=name=>ferrari.getObjectByName(name),body=part('body')
 let chosen
 try{chosen=localStorage.getItem('alpine.paint')}catch{}
-if(body)body.material=new T.MeshPhysicalMaterial({color:/^#[a-f0-9]{6}$/i.test(chosen??'')?chosen:0x8851d8,metalness:.35,roughness:.20,clearcoat:1,clearcoatRoughness:.09})
-const tail=new Set()
-ferrari.traverse(o=>{
-  if(!o.isMesh)return;o.castShadow=true
-  if(o.material?.name==='Taillight_Glass'){
-    o.material.emissive.set(0xff193a);tail.add(o.material)
-  }
-})
+const details=detailCar({model:ferrari,renderer:render,scene,car,software:lite,makeTexture})
+const carDetail=drivingDetail(ferrari)
 const wheels=['fl','fr','rl','rr'].map(n=>part('wheel_'+n))
 const steering=part('steering_wheel'),steeringNeutral=steering?.quaternion.clone(),windshield=part('glass')
+const drops=windscreen(ferrari,windshield,reduced)
 const initialGlass=windshield?.visible??true
-const road=rainyRoad({T,renderer:render,scene,map:roadtex,enabled:!lite})
+const surface=citySurface({map:roadtex,relief,makeTexture})
+const road=rainyRoad({T,renderer:render,scene,map:roadtex,enabled:true,surface,interval:lite?128:44})
 const asphaltDry=new T.MeshLambertMaterial({color:0x777d84,map:roadtex,side:T.DoubleSide})
 const roadMesh=(()=>{
   const ps=[],uv=[],ix=[]
@@ -55,199 +59,113 @@ const roadMesh=(()=>{
     uv.push(x1/7,z1/7,x1/7,z2/7,x2/7,z2/7,x2/7,z1/7)
     ix.push(n,n+1,n+2,n,n+2,n+3)
   }
-  const {x,z,half,bounds}=CITY
-  for(const j of x)quad(j-half,j===0?bounds[2]:z[0]-half,j+half,z.at(-1)+half)
+  const {x,z,half}=CITY
+  for(const j of x)quad(j-half,j===0?z[0]-half-136:z[0]-half,j+half,z.at(-1)+half)
   for(const k of z)for(let i=0;i<x.length-1;i++)quad(x[i]+half,k-half,x[i+1]-half,k+half)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals()
   const o=new T.Mesh(g,road.material);o.receiveShadow=true;scene.add(o);return o
 })()
-const lambert=(color,map)=>new T.MeshLambertMaterial({color,map:map??null})
-const cube=new T.BoxGeometry(),pole=lambert(0x34404a),stone=lambert(0x8a979e),curb=lambert(0xb2b8b8),roof=lambert(0x454f57)
-const stripe=lambert(0xf1e5cf),amber=lambert(0xddb768),glass=new T.MeshBasicMaterial({color:0xffdd9e})
-grassTex.colorSpace=T.SRGBColorSpace;grassTex.wrapS=grassTex.wrapT=T.RepeatWrapping;grassTex.repeat.set(8,8)
-const dryPark=lambert(0x63765e,grassTex),asphaltEdge=lambert(0x718089)
-const items=new Map(),dummy=new T.Object3D()
-function box(m,x,y,z,w,h,d,yaw=0){
-  if(!items.has(m))items.set(m,[])
-  dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(w,h,d);dummy.updateMatrix()
-  items.get(m).push(dummy.matrix.clone())
-}
 function makeTexture(w,h,draw){
   const c=document.createElement('canvas');c.width=w;c.height=h
   draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
-const facades=[0,1,2,3].map(style=>lambert([0xc1c8ca,0xb2b9bb,0xddd3be,0x9faeb8][style],makeTexture(256,320,g=>{
-  g.fillStyle=['#a5abb1','#838e96','#aba59c','#7b8b99'][style];g.fillRect(0,0,256,320)
-  for(let row=0;row<5;row++){
-    const y=13+row*60;g.fillStyle='#b6b9b5';g.fillRect(0,y-6,256,6);g.fillStyle='#434f5b';g.fillRect(0,y+32,256,2)
-    for(let col=0;col<4;col++){
-      const x=12+col*62,on=(row*5+col*3+style)%9===0
-      g.fillStyle='#404d59';g.fillRect(x-2,y-2,48,34)
-      g.fillStyle=on?'#e4c398':'#526477';g.fillRect(x,y,44,30)
-      g.fillStyle=on?'#f3ddb6':'#8496a9';g.fillRect(x+2,y+2,40,9)
-      g.fillStyle='#969e9d';g.fillRect(x+20,y,2,31)
-    }
-  }
-})))
-const {x:xs,z:zs,half,bounds}=CITY
-box(asphaltEdge,2,-.75,-45,580,1,500)
-const canopy=[0x35543a,0x496444,0x61775a,0x53664b].map(c=>lambert(c))
-const bark=lambert(0x665345),crownGeo=new T.SphereGeometry(1,10,7)
-function taper(){
-  const ps=[],faces=[],n=8
-  for(let j=0;j<=1;j++)for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=j?.48:1;ps.push(Math.sin(a)*r,j,Math.cos(a)*r)}
-  for(let i=0;i<n;i++){const a=(i+1)%n;faces.push(i,a,i+n,a,a+n,i+n)}
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(ps,3));geo.setIndex(faces);geo.computeVertexNormals()
-  return geo
-}
-const trunkGeo=taper(),foliage=new Map(),segment=new V(),upAxis=new V(0,1,0)
-function treePart(geo,material){
-  if(!foliage.has(material))foliage.set(material,{geo,list:[]})
-  dummy.updateMatrix();foliage.get(material).list.push(dummy.matrix.clone())
-}
-function treeBranch(x,y,z,dx,dy,dz,r){
-  dummy.position.set(x,y,z);segment.set(dx,dy,dz)
-  dummy.scale.set(r,segment.length(),r)
-  dummy.quaternion.setFromUnitVectors(upAxis,segment.normalize())
-  treePart(trunkGeo,bark)
-}
-function renderTree(x,z,k){
-  const h=3.8+(k%7)*.32, drift=Math.sin(k*.83)*.23
-  treeBranch(x,.1,z,drift,h*.81,.05,.125)
-  for(let j=0;j<5;j++){
-    const a=k*1.18+j*2.4,r=.60+(j%3)*.24
-    const dx=Math.cos(a)*r,dz=Math.sin(a)*r
-    const y=h*(.59+j*.072)
-    treeBranch(x+drift*.48,y-.64,z,dx,.96,dz,.07)
-    dummy.position.set(x+dx+drift,y+.58,z+dz)
-    dummy.rotation.set(.18*Math.sin(a),a,-.14);dummy.scale.set(.94+r*.38,.76+r*.31,.96)
-    treePart(crownGeo,canopy[(k+j)%canopy.length])
-  }
-  dummy.position.set(x+drift,h+.13,z);dummy.rotation.set(.14,k,.09);dummy.scale.set(1.08,.94,1.04)
-  treePart(crownGeo,canopy[k%canopy.length])
-}
-for(const [i,lot] of CITY_LOTS.entries()){
-  const {x:ix,z:iz,w,d,park,buildings}=lot
-  box(stone,ix,-.006,iz,w,.22,d)
-  if(park){
-    box(dryPark,ix,.118,iz,w-4,.045,d-4)
-    box(curb,ix,.151,iz,w-4,.046,2.5)
-    // Leave a clear center and an open entrance from every side.
-    for(let k=0;k<7;k++){
-      const tx=ix+(k%4-1.5)*7+Math.sin(i*2.1+k)*1.1
-      const tz=iz+(k<4?-1:1)*(d*.28)+Math.cos(i+k)*1.4
-      renderTree(tx,tz,i*11+k)
-    }
-  }else for(const b of buildings){
-    box(facades[b.style],b.x,b.h*.5+.10,b.z,b.w,b.h,b.d)
-    box(roof,b.x,b.h+.2,b.z,b.w+.32,.35,b.d+.32)
-    if(b.plant)box(stone,b.x,b.h+.88,b.z,b.w*.31,1.6,b.d*.31)
-  }
-}
-for(const [material,{geo,list}] of foliage){
-  const batch=new T.InstancedMesh(geo,material,list.length)
-  list.forEach((matrix,i)=>batch.setMatrixAt(i,matrix))
-  batch.instanceMatrix.needsUpdate=true;batch.castShadow=!lite;batch.receiveShadow=true;scene.add(batch)
-}
-for(const x of xs)for(let z=zs[0]-4;z<zs.at(-1);z+=4.35){
-  if(zs.some(q=>Math.abs(q-z)<8))continue
-  for(const side of [-1,1]){
-    box(amber,x+side*.13,.009,z,.10,.016,3.79)
-    box(stripe,x+side*5.64,.01,z,.11,.016,3.91)
-  }
-}
-for(const z of zs)for(let x=xs[0]-4;x<xs.at(-1);x+=4.35){
-  if(xs.some(q=>Math.abs(q-x)<8))continue
-  for(const side of [-1,1]){
-    box(amber,x,.009,z+side*.13,3.79,.016,.10)
-    box(stripe,x,.01,z+side*5.64,3.91,.016,.11)
-  }
-}
-const lampPositions=[]
-for(const x of xs)for(const z of zs){
-  for(const side of [-1,1]){
-    if(onStreet(x,z+side*7.6))for(let i=-4;i<=4;i++)box(stripe,x+i*1.03,.019,z+side*7.6,.45,.015,2.05)
-    if(onStreet(x+side*7.6,z))for(let i=-4;i<=4;i++)box(stripe,x+side*7.6,.019,z+i*1.03,2.05,.015,.45)
-  }
-  box(pole,x+6.65,2.46,z+6.65,.105,4.95,.105)
-  box(pole,x+5.8,4.87,z+6.65,1.75,.10,.10)
-  box(glass,x+4.96,4.75,z+6.65,.37,.14,.26)
-  lampPositions.push({x:x+4.96,z:z+6.65})
-}
-for(let z=zs[0]-11;z>bounds[2]+4;z-=4)box(amber,0,.009,z,.13,.015,2.5)
-const gateZ=CITY.exit.z+5
-box(pole,-5.86,2.2,gateZ,.2,4.4,.23);box(pole,5.86,2.2,gateZ,.2,4.4,.23)
-box(pole,0,4.5,gateZ,11.9,.31,.32)
-const exitSign=new T.Mesh(new T.PlaneGeometry(5.9,1.2),new T.MeshBasicMaterial({map:makeTexture(512,104,g=>{
-  g.fillStyle='#265743';g.fillRect(0,0,512,104);g.strokeStyle='#eef7ee';g.lineWidth=5;g.strokeRect(8,7,496,90)
-  g.fillStyle='#f5fff8';g.font='bold 49px sans-serif';g.textAlign='center';g.fillText('АЛЬПЫ  ↑',256,70)
-})}))
-exitSign.position.set(0,4.32,gateZ+.21);scene.add(exitSign)
-for(const [m,arr] of items){
-  const o=new T.InstancedMesh(cube,m,arr.length)
-  arr.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true
-  o.receiveShadow=true;o.castShadow=facades.includes(m)||m===roof||m===pole
-  scene.add(o)
-}
+cityArchitecture({scene,makeTexture,environment:env,grassTex,paving})
+const {x:xs,z:zs,bounds}=CITY
+const coast=waterfront({scene,paving,grassTex,sky:panoramas,normal:relief})
+cityTrees(scene,makeTexture)
+const streets=cityStreets({scene,makeTexture,roadtex})
+const lampPositions=streets.points
 const lamps=cityLighting(scene,car,lampPositions,lite)
-const glowTexture=makeTexture(64,64,g=>{
-  const fade=g.createRadialGradient(32,32,1,32,32,30)
-  fade.addColorStop(0,'#ffecbbca');fade.addColorStop(.26,'#ffda9866');fade.addColorStop(1,'#ffcf8000')
-  g.fillStyle=fade;g.fillRect(0,0,64,64)
-})
-const bloom=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glowTexture,opacity:.52,transparent:true,depthWrite:false}),lite?8:16)
+const bloom=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:streets.glow,color:0xffdeb4,opacity:.86,transparent:true,depthWrite:false}),lite?8:16)
 bloom.count=0;bloom.frustumCulled=false;bloom.renderOrder=2;scene.add(bloom)
 const bloomPose=new T.Object3D()
 function drawLampGlow(){
   const close=wet?nearestLampIndices(lampPositions,x,z,lite?8:16):[]
+  for(let i=0;i<surface.streetLamps.length;i++){
+    const position=lamps.haloPoints[close[i]]
+    if(position)surface.streetLamps[i].copy(position)
+    else surface.streetLamps[i].set(1000,10,1000)
+  }
   close.forEach((index,i)=>{
     bloomPose.position.copy(lamps.haloPoints[index])
-    bloomPose.quaternion.copy(camera.quaternion);bloomPose.scale.set(1.50,.87,1);bloomPose.updateMatrix()
+    bloomPose.quaternion.copy(camera.quaternion);bloomPose.scale.set(3.68,2.64,1);bloomPose.updateMatrix()
     bloom.setMatrixAt(i,bloomPose.matrix)
   })
   bloom.count=close.length;bloom.instanceMatrix.needsUpdate=true
 }
-const rain=worldRain(scene,{lite,reduced,ground:({center},rand)=>{
-  const x=center.x+(rand()-.5)*36,z=center.z+(rand()-.5)*44
+const rainAxis=new V()
+const rain=worldRain(scene,{lite,reduced,heavy:true,ground:({camera},rand)=>{
+  camera.getWorldDirection(rainAxis)
+  const depth=3+rand()*(24+Math.max(0,speed)*.35)
+  const side=(rand()-.5)*(5+depth*camera.aspect)
+  const x=camera.position.x+depth*rainAxis.x-side*rainAxis.z
+  const z=camera.position.z+depth*rainAxis.z+side*rainAxis.x
   return {x,y:onStreet(x,z)?0:.105,z,receiver:onStreet(x,z)}
 }})
-const spray=puddleSpray(scene,{budget:lite?34:92,reduced})
+const spray=puddleSpray(scene,{budget:lite?54:118,reduced,film:.51})
+let invalidateView=true
 let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,rideY=.005,selected=-1,reached=false,leaving=false
 let last=performance.now(),cabinView=false,sound=null,photoTimer,distance=0
 const keys=new Set(),touches=new Map()
 const map=$('map').getContext('2d'), routeMap=$('cityMap').getContext('2d'), dial=$('dial').getContext('2d')
 const mapX=v=>16+(v-bounds[0])/(bounds[1]-bounds[0])*188,mapZ=v=>16+(v-bounds[2])/(bounds[3]-bounds[2])*188
-const mapBase=document.createElement('canvas');mapBase.width=mapBase.height=220
+const mapBase=document.createElement('canvas');mapBase.width=mapBase.height=440
+map.scale(2,2)
 {
-  const g=mapBase.getContext('2d');g.fillStyle='#101e2d';g.fillRect(0,0,220,220)
-  g.strokeStyle='#6b8397';g.lineWidth=4
-  for(const v of xs){g.beginPath();g.moveTo(mapX(v),mapZ(v===0?bounds[2]:zs[0]));g.lineTo(mapX(v),mapZ(zs.at(-1)));g.stroke()}
-  for(const v of zs){g.beginPath();g.moveTo(mapX(xs[0]),mapZ(v));g.lineTo(mapX(xs.at(-1)),mapZ(v));g.stroke()}
+  const g=mapBase.getContext('2d');g.scale(2,2)
+  g.fillStyle='#16415a';g.fillRect(0,0,220,220)
+  g.fillStyle='#162b32';g.fillRect(13,mapZ(zs[0])-5,210,210)
+  for(const lot of CITY_LOTS){
+    const place=(b,color)=>{
+      const x0=mapX(b.x-b.w/2),z0=mapZ(b.z-b.d/2)
+      g.fillStyle=color;g.fillRect(x0,z0,mapX(b.x+b.w/2)-x0,mapZ(b.z+b.d/2)-z0)
+    }
+    place(lot,lot.park?'#296354':'#142132')
+    for(const b of lot.buildings)place(b,'#2c4053')
+  }
+  g.beginPath()
+  for(const v of xs){g.moveTo(mapX(v),mapZ(v===0?bounds[2]:zs[0]));g.lineTo(mapX(v),mapZ(zs.at(-1)))}
+  for(const v of zs){g.moveTo(mapX(xs[0]),mapZ(v));g.lineTo(mapX(xs.at(-1)),mapZ(v))}
+  g.lineCap='round';g.strokeStyle='#101c2e';g.lineWidth=6.2;g.stroke()
+  g.strokeStyle='#657e92';g.lineWidth=4;g.stroke()
+  g.fillStyle='#d3dee4';g.textAlign='center';g.font='bold 10px Arial'
+  g.fillText('С',mapX(0),10)
 }
 for(const [i,d] of CITY.destinations.entries()){
   const o=document.createElement('option');o.value=String(i);o.textContent=d.name;$('destination').append(o)
 }
+const lastMap={}
 function drawMap(){
-  map.drawImage(mapBase,0,0)
+  const open=!$('cityRoute').hidden
+  if(lastMap.x===x&&lastMap.z===z&&lastMap.yaw===yaw&&lastMap.selected===selected&&lastMap.open===open)return
+  Object.assign(lastMap,{x,z,yaw,selected,open})
+  map.drawImage(mapBase,0,0,220,220)
+  map.strokeStyle='#16212e';map.lineWidth=1.7
   for(const [i,p] of CITY.destinations.entries()){
     map.fillStyle=i===selected?'#fed6a0':i===3?'#8af2b8':'#bedcf0'
-    map.beginPath();map.arc(mapX(p.x),mapZ(p.z),i===selected?6:4,0,Math.PI*2);map.fill()
+    map.beginPath();map.arc(mapX(p.x),mapZ(p.z),i===selected?6:3.9,0,Math.PI*2);map.fill();map.stroke()
   }
   map.save();map.translate(mapX(x),mapZ(z));map.rotate(yaw)
-  map.fillStyle='#ff707e';map.beginPath();map.moveTo(0,-8);map.lineTo(5,5);map.lineTo(-5,5);map.closePath();map.fill();map.restore()
+  map.strokeStyle='#fff4ed';map.fillStyle='#ff4936';map.lineJoin='round'
+  map.beginPath();map.moveTo(0,-10);map.lineTo(6,6);map.lineTo(0,3);map.lineTo(-6,6);map.closePath()
+  map.stroke();map.fill();map.restore()
   const target=CITY.destinations[selected]
   if(target){
     const d=Math.hypot(target.x-x,target.z-z);if(d<9)reached=true
     $('waypoint').textContent=reached?'На месте':Math.ceil(d)+' м до точки'
   }else $('waypoint').textContent=''
-  if(!$('cityRoute').hidden)routeMap.drawImage($('map'),0,0)
+  if(open)routeMap.drawImage($('map'),0,0)
 }
 function updateWeather(){
+  invalidateView=true
   roadMesh.material=wet?road.material:asphaltDry
-  scene.background.set(wet?0xa7b1b6:0xb9d7ec);scene.fog.color.set(wet?0xadb8bd:0xb5d0e1);scene.fog.density=wet?.009:.0048
-  sun.intensity=wet?1.05:2.35;scene.environmentIntensity=wet?.75:.58
+  sky.set(wet)
+  scene.fog.color.set(wet?0xa0a8b0:0xb9d1df);scene.fog.density=wet?.0145:.0057
+  scene.background.copy(scene.fog.color)
+  hemi.intensity=wet?1.26:1.53
+  sun.color.set(wet?0xe5edff:0xffe4b5)
+  sun.intensity=wet?.63:2.65;scene.environmentIntensity=wet?.62:.85
   $('wetStatus').hidden=!wet;$('weather').textContent=wet?'Погода: дождь':'Погода: сухо';$('weather').setAttribute('aria-pressed',String(wet));rain.set(wet)
   $('cityLink').href='./?from=city&weather='+(wet?'rain':'dry')
   if(!wet)spray.update({active:false})
@@ -255,7 +173,7 @@ function updateWeather(){
 $('weather').onclick=()=>{wet=!wet;updateWeather()}
 updateWeather()
 function flipCamera(){
-  cabinView=!cabinView;resetCamera=true
+  cabinView=!cabinView;resetCamera=true;invalidateView=true
   const spec=cameraSpec(cabinView,wet,speed)
   camera.fov=spec.fov;camera.updateProjectionMatrix()
   if(windshield)windshield.visible=cabinView?false:initialGlass
@@ -322,16 +240,67 @@ for(const [name,color] of paintOptions){
   $('palette').append(b)
 }
 paintCar(chosen)
+const buildings=CITY_LOTS.flatMap(lot=>lot.buildings)
+let photoYaw=.9,photoTilt=.21,drag=null,queued=false
+function nearWall(distance){
+  if(camera.near===distance)return
+  camera.near=distance;camera.updateProjectionMatrix()
+}
+function garageCamera(){
+  const angle=yaw+photoYaw,dx=Math.sin(angle),dz=-Math.cos(angle)
+  const radius=Math.max(5.1,5.55/camera.aspect)
+  const range=cameraRange(buildings,x,z,dx,dz,radius*Math.cos(photoTilt))
+  // When parked tight to a building, move up instead of putting the lens
+  // inside the car or behind the shop display.
+  const up=Math.sqrt(Math.max(0,radius*radius-range*range))
+  camera.position.set(x+dx*range,rideY+.65+up,z+dz*range)
+  camera.lookAt(x,rideY+.65,z)
+  nearWall(up>3.1?Math.max(.08,up-2.08):.08)
+}
+function wing(on){
+  details.wing.visible=on
+  $('wingToggle').setAttribute('aria-pressed',String(on))
+}
+try{wing(localStorage.getItem('alpine.city.wing')!=='off')}catch{wing(true)}
+$('wingToggle').onclick=()=>{
+  wing(!details.wing.visible)
+  try{localStorage.setItem('alpine.city.wing',details.wing.visible?'on':'off')}catch{}
+  drawFrame(performance.now(),true)
+}
+const world=$('world')
+world.onpointerdown=e=>{
+  if(garage.hidden||drag||e.button!==0)return
+  const p=gamePointer(e)
+  drag={id:e.pointerId,x:p.x,y:p.y}
+  world.setPointerCapture(e.pointerId)
+}
+world.onpointermove=e=>{
+  if(!drag||e.pointerId!==drag.id)return
+  const p=gamePointer(e)
+  photoYaw+=(p.x-drag.x)*.009
+  photoTilt=T.MathUtils.clamp(photoTilt+(p.y-drag.y)*.005,.032,1.20)
+  drag.x=p.x;drag.y=p.y
+  if(!queued){
+    queued=true
+    requestAnimationFrame(t=>{
+      queued=false
+      if(!garage.hidden){garageCamera();drawFrame(t,true)}
+    })
+  }
+}
+world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>{
+  if(drag?.id===e.pointerId)drag=null
+}
 function showGarage(open){
-  clear();garage.hidden=!open;document.body.classList.toggle('garage',open)
+  clear();drag=null;invalidateView=true;garage.hidden=!open;document.body.classList.toggle('garage',open)
   syncOverlay()
   const spec=cameraSpec(cabinView,wet,speed)
   camera.fov=open?48:spec.fov;camera.updateProjectionMatrix();resetCamera=true
   if(windshield)windshield.visible=open?initialGlass:!cabinView&&initialGlass
   if(open){
-    const angle=yaw+.9
-    camera.position.set(x+Math.sin(angle)*5,rideY+1.7,z-Math.cos(angle)*5)
-    camera.lookAt(x,rideY+.65,z);drawFrame(performance.now(),true)
+    photoYaw=.9;photoTilt=.21
+    garageCamera()
+    drawFrame(performance.now(),true)
     $('done').focus()
   }
 }
@@ -357,6 +326,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){
     e.preventDefault();if(!garage.hidden)showGarage(false);else if(!route.hidden)showRoute(false);else pause();return
   }
+  if(!garage.hidden&&e.code==='KeyG'&&!e.repeat){showGarage(false);return}
   if(blocked()||e.target.closest?.('button,select,a'))return
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
   if(e.code==='KeyR')reset()
@@ -374,7 +344,8 @@ for(const b of document.querySelectorAll('#touch [data-code]')){
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=up
 }
 function button(k){return keys.has(k)||[...touches.values()].includes(k)}
-const desired=new V(),look=new V(),center=new V(),eye=new V(),dir=new V(0,0,-1),right=new V(1,0,0)
+let followRange=0,followYaw=0,cockpitRPM=.1,cockpitGear='N',cockpitSpeed=0
+const look=new V(),center=new V(),eye=new V(),dir=new V(0,0,-1),right=new V(1,0,0)
 let resetCamera=true
 function update(dt){
   const gas=button('gas'),brake=button('brake'),hand=button('hand')
@@ -386,8 +357,9 @@ function update(dt){
   const drag=dt*((hand?23:gas||brake?.38:2.1)+speed*speed*.0035)
   speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag)
   speed=Math.max(-8,Math.min(wet?40:49,speed))
-  yaw+=steer*speed*dt*.29/(1+Math.abs(speed)*.13)*(hand?1.46:1)
-  const moved=advanceCity(x,z,Math.sin(yaw)*speed*dt,-Math.cos(yaw)*speed*dt)
+  const nextYaw=yaw+steer*speed*dt*.29/(1+Math.abs(speed)*.13)*(hand?1.46:1)
+  if(nextYaw!==yaw&&fitsCityCar(x,z,nextYaw))yaw=nextYaw
+  const moved=advanceCity(x,z,Math.sin(yaw)*speed*dt,-Math.cos(yaw)*speed*dt,yaw)
   x=moved.x;z=moved.z
   if(moved.blocked)speed*=Math.exp(-9*dt)
   if(atAlpineExit(x,z,yaw,speed)&&!leaving){
@@ -398,48 +370,107 @@ function update(dt){
   }
   rideY+=((onStreet(x,z)?.005:.125)-rideY)*(1-Math.exp(-14*dt))
   center.set(x,rideY,z);car.position.copy(center);car.rotation.y=-yaw
-  for(const m of tail)m.emissiveIntensity=brake||hand?2.3:.61
   spin-=speed*dt/.35
   wheels.forEach((wheel,i)=>{if(wheel)wheel.rotation.set(spin-Math.PI/2,i<2?steer*.28:0,0,'YXZ')})
   if(steering){steering.quaternion.copy(steeringNeutral);steering.rotateY(steer*1.4)}
   const spec=cameraSpec(cabinView,wet,speed)
   if(spec.cabin){
+    nearWall(.08)
     eye.fromArray(spec.eye)
     camera.position.copy(car.localToWorld(eye));camera.quaternion.copy(car.quaternion);camera.rotateX(spec.tilt)
   }else{
     const dist=spec.distance
-    desired.set(x-Math.sin(yaw)*dist,rideY+spec.height,z+Math.cos(yaw)*dist)
-    if(resetCamera||reduced.matches){camera.position.copy(desired);resetCamera=false}
-    else camera.position.lerp(desired,1-Math.exp(-10*dt))
-    look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
+    if(resetCamera||reduced.matches)followYaw=yaw
+    else followYaw+=(yaw-followYaw)*(1-Math.exp(-8.7*dt))
+    const dx=-Math.sin(followYaw),dz=Math.cos(followYaw)
+    const limit=cameraRange(buildings,x,z,dx,dz,dist)
+    if(resetCamera||reduced.matches||limit<=followRange)followRange=limit
+    else followRange+=(limit-followRange)*(1-Math.exp(-6*dt))
+    resetCamera=false
+    const height=spec.height+Math.max(0,5.24-followRange)*1.34
+    camera.position.set(x+dx*followRange,rideY+height,z+dz*followRange)
+    const lead=Math.min(3.4,.38+followRange*.49)
+    look.set(x+Math.sin(yaw)*lead,rideY+.97,z-Math.cos(yaw)*lead)
+    // Keep the rear bumper above the bottom edge when the camera lifts.
+    const tight=Math.min(1.48,Math.atan2(height-.16,followRange-2.45)-.37)
+    look.y=Math.min(look.y,camera.position.y-Math.tan(tight)*Math.hypot(look.x-camera.position.x,look.z-camera.position.z))
+    camera.lookAt(look)
+    nearWall(height>3.25?height-2.16:.08)
   }
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
   const v=Math.round(Math.abs(speed)*3.6),gear=Math.max(1,Math.ceil(v/44))
-  drawDial(dial,v,speed<-.25?'R':v?gear:'N',gear>1?.53+.42*(v-(gear-1)*44)/44:.1+.87*v/44)
+  cockpitSpeed=v;cockpitGear=speed<-.25?'R':v?gear:'N'
+  cockpitRPM=gear>1?.53+.42*(v-(gear-1)*44)/44:.1+.87*v/44
+  drawDial(dial,v,cockpitGear,cockpitRPM)
   $('heading').textContent=compass(yaw)
   drawMap()
   const message=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':$('waypoint').textContent
   if($('cityHint').textContent!==message)$('cityHint').textContent=message
 }
-function resize(){const {width,height}=gameViewport();camera.aspect=width/height;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(width,height)}
+let density=1.6,samples=0,totalTime=0
+function resize(){
+  const {width,height}=gameViewport()
+  camera.aspect=width/height;camera.updateProjectionMatrix()
+  const ratio=lite?1:Math.min(density,devicePixelRatio,Math.max(.85,Math.sqrt(2400000/(width*height))))
+  render.setPixelRatio(ratio);render.setSize(width,height)
+}
+// Wait for a sustained slowdown before lowering supersampling. A long
+// navigation, tab switch or shader compilation is never a reason to downscale.
+function updateResolution(seconds){
+  if(lite||devicePixelRatio<=1||seconds<=0||seconds>.16)return
+  totalTime+=seconds
+  if(++samples<120)return
+  const fps=samples/totalTime
+  samples=totalTime=0
+  const next=fps<25?Math.max(1,density-.2):fps>54?Math.min(1.6,density+.1):density
+  if(next!==density){density=next;resize();invalidateView=true}
+}
 window.addEventListener('gameviewportchange',()=>{
-  clear();resetCamera=true;resize()
+  clear();drag=null;resetCamera=true;invalidateView=true;resize()
+  if(!garage.hidden)garageCamera()
   if(blocked())drawFrame(performance.now(),true)
 })
 resize()
+const planeCenter=new V()
+const reflectionHide=[coast.mesh,drops.mesh,shadow,rain.mesh,spray.mesh,streets.paint,steering,
+  ...['leather','carbon_fibre_trim','interior_light','steering_column'].map(part)].filter(Boolean)
+const lastView={position:new V(),rotation:camera.quaternion.clone(),steer:0,braking:false}
 function drawFrame(t,force=false){
+  const braking=button('brake')||button('hand')
+  const changed=streets.update(t,wet)
+  const still=!force&&!invalidateView&&!changed&&lastView.braking===braking&&
+    Math.abs(lastView.steer-steer)<.0001&&lastView.position.distanceToSquared(camera.position)<.000001&&
+    Math.abs(lastView.rotation.dot(camera.quaternion))>.99999999
+  const refresh=force||invalidateView||changed||lastView.braking!==braking
+  sky.mesh.position.copy(center)
+  coast.update(reduced.matches?0:t,wet)
   lamps.update(x,z,steer,wet,t);drawLampGlow()
-  if(wet)road.draw({camera,asphalt:roadMesh,hide:[shadow,rain.mesh,spray.mesh],frame:{p:center.clone().setY(0),dir,r:right},time:t,force})
+  details.update({wet,braking,camera,lightPositions:surface.streetLamps})
+  drops.update(t,cabinView&&garage.hidden&&wet)
+  if(cabinView&&garage.hidden)details.updateCabin(t,cockpitSpeed,cockpitGear,cockpitRPM)
+  if(wet){
+    surface.update(car,camera,braking)
+    if(!still)carDetail(true)
+  }
+  const captured=!wet||road.draw({camera,asphalt:roadMesh,hide:reflectionHide,
+    frame:{p:planeCenter.copy(center).setY(0),dir,r:right},time:t,force:refresh,unchanged:still})
+  if(captured){
+    lastView.position.copy(camera.position);lastView.rotation.copy(camera.quaternion)
+    lastView.steer=steer;lastView.braking=braking;invalidateView=false
+  }
+  carDetail(garage.hidden&&!cabinView)
+  render.shadowMap.autoUpdate=!lite&&!still
   render.render(scene,camera)
 }
 function animate(t){
   if(leaving)return
   requestAnimationFrame(animate)
-  const dt=Math.min(.05,(t-last)/1000);last=t
+  const seconds=Math.max(0,(t-last)/1000),dt=Math.min(.05,seconds);last=t
   if(document.hidden||blocked()){sound?.update({speed,wet,paused:true});return}
+  updateResolution(seconds)
   update(dt)
   rain.update({camera,center,dt})
-  spray.update({car,camera,dt,speed,active:wet})
+  spray.update({car,camera,dt,speed,active:wet&&onStreet(x,z)})
   sound?.update({speed,wet,paused:false})
   drawFrame(t);$('loading').hidden=true
 }

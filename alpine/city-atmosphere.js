@@ -25,7 +25,7 @@ export function cityLighting(scene,car,points,lite){
     const l=new SpotLight(0xfff0da,0,67,.32,.88,1.10)
     l.position.set(.68*side,.72,-2.36);car.add(l,l.target);return l
   })
-  const haloPoints=points.map(p=>new Vector3(p.x,4.72,p.z))
+  const haloPoints=points.map(p=>new Vector3(p.x,p.y??4.72,p.z))
   let cachedAt=-Infinity,wetLast
   return {haloPoints,update(x,z,steer,wet,t){
     for(let j=0;j<head.length;j++){
@@ -37,8 +37,8 @@ export function cityLighting(scene,car,points,lite){
     cachedAt=t;wetLast=wet
     const list=nearestLampIndices(points,x,z,street.length)
     street.forEach((l,i)=>{
-      const p=points[list[i]];l.intensity=wet&&p?560:0
-      if(p){l.position.set(p.x,4.7,p.z);l.target.position.set(p.x-2.1,.02,p.z+2.9)}
+      const p=points[list[i]];l.intensity=wet&&p?115:0
+      if(p){l.position.set(p.x,p.y??4.7,p.z);l.target.position.set(p.x+(p.dx??0)*1.25,.02,p.z+(p.dz??0)*1.25)}
     })
   }}
 }
@@ -63,4 +63,31 @@ export function createCitySound(Audio){
       tires(v*.62,wet?Math.min(.13,v*.004):0,false)
     },
   }
+}
+
+// Two cropped 2:1 panoramas share one texture. Their low horizons fade into
+// the same fog as the buildings to avoid a hard skyline at the map boundary.
+export function citySky(T,scene,panoramas){
+  panoramas.colorSpace=T.SRGBColorSpace
+  panoramas.wrapS=T.RepeatWrapping
+  const material=new T.MeshBasicMaterial({map:panoramas,side:T.BackSide,depthWrite:false,fog:false})
+  const overcast={value:1}
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.haze={value:scene.fog.color};shader.uniforms.overcast=overcast
+    shader.fragmentShader='uniform vec3 haze; uniform float overcast;\n'+shader.fragmentShader.replace(
+      '#include <map_fragment>',`
+        float elevation=vMapUv.y-.5;
+        float v=clamp((elevation*1024.+72.+overcast*47.)/584.,.004,.996);
+        vec3 distant=texture2D(map,vec2(vMapUv.x,(v+overcast)*.5)).rgb;
+        float gray=dot(distant,vec3(.2126,.7152,.0722));
+        distant=mix(distant,mix(distant,vec3(gray),.62)*.74,overcast);
+        float visibility=smoothstep(-.027,.125,elevation);
+        float air=mix(.87,.46,overcast);
+        diffuseColor.rgb=mix(haze,distant,air*(.06+.94*visibility));
+      `)
+  }
+  const mesh=new T.Mesh(new T.SphereGeometry(540,64,32),material)
+  mesh.scale.x=-1;mesh.rotation.y=1.36;mesh.renderOrder=-3
+  scene.add(mesh)
+  return {mesh,set(wet){overcast.value=wet?1:0}}
 }

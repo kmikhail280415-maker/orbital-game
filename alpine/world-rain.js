@@ -6,7 +6,8 @@ export function dropImpact(p,dt){
   if(hit<0||hit>dt)return null
   return {x:p.x+hit*p.vx,z:p.z+hit*p.vz,y:p.floor,time:hit}
 }
-export function rainBudget(lite,reduced){
+export function rainBudget(lite,reduced,heavy=false){
+  if(heavy&&!reduced)return lite?{drops:285,hits:94}:{drops:535,hits:168}
   return reduced?{drops:62,hits:30}:lite?{drops:105,hits:48}:{drops:245,hits:96}
 }
 function texture(draw){
@@ -16,9 +17,9 @@ function texture(draw){
   draw(g)
   return new CanvasTexture(c)
 }
-export function worldRain(scene,{lite=false,reduced,ground}){
+export function worldRain(scene,{lite=false,reduced,ground,heavy=false}){
   const mesh=new Group();mesh.visible=false;scene.add(mesh)
-  const budget=rainBudget(lite,reduced?.matches),drops=[],hits=[]
+  const budget=rainBudget(lite,reduced?.matches,heavy),drops=[],hits=[]
   const streak=texture(g=>{
     const fade=g.createLinearGradient(0,0,0,64)
     fade.addColorStop(0,'#c9def200');fade.addColorStop(.45,'#b7d0e890')
@@ -35,11 +36,17 @@ export function worldRain(scene,{lite=false,reduced,ground}){
     o.frustumCulled=false;o.count=0;o.renderOrder=order;mesh.add(o);return o
   }
   if(!streak||!ripple)return {mesh,set(){},update(){}}
-  const air=layer(streak,budget.drops,.58,6),rings=layer(ripple,budget.hits,.69,4),dropsUp=layer(streak,budget.hits*2,.55,5)
+  const air=layer(streak,budget.drops,heavy?.60:.58,6),rings=layer(ripple,budget.hits,.69,4),dropsUp=layer(streak,budget.hits*2,.55,5)
   const dummy=new Object3D(),last=new Vector3()
   const N=Math.random
   function seed(context,fill){
-    const p=ground(context,N),h=fill ? .4+N()*13 : 9+N()*6
+    const p=ground(context,N)
+    if(heavy){
+      const h=fill?.21+N()*7:6+N()*3
+      return {x:p.x,y:p.y+h,z:p.z,floor:p.y,receiver:p.receiver,speed:13+N()*9,vx:2.1+N()*1.1,vz:1.35+N()*.45,
+        width:.028+N()*.044,length:.29+N()*.52}
+    }
+    const h=fill ? .4+N()*13 : 9+N()*6
     return {x:p.x,y:p.y+h,z:p.z,floor:p.y,receiver:p.receiver,speed:12+N()*9,vx:.72+N()*.74,vz:.36+N()*.48,width:.015+N()*.034,length:.18+N()*.32}
   }
   function clear(){drops.length=hits.length=0;air.count=rings.count=dropsUp.count=0}
@@ -48,20 +55,25 @@ export function worldRain(scene,{lite=false,reduced,ground}){
     dt=Math.max(0,Math.min(.09,dt))
     if(last.distanceToSquared(center)>56*56)clear()
     last.copy(center)
+    const origin={center,camera,...context}
+    const rightX=1-2*(camera.quaternion.y**2+camera.quaternion.z**2)
+    const rightZ=2*(camera.quaternion.x*camera.quaternion.z-camera.quaternion.w*camera.quaternion.y)
     for(let i=0;i<budget.drops;i++){
-      let d=drops[i]||(drops[i]=seed({center,...context},true))
+      let d=drops[i]||(drops[i]=seed(origin,true))
       const impact=dropImpact(d,dt)
       if(impact){
         if(d.receiver){
           if(hits.length>=budget.hits)hits.shift()
           hits.push({...impact,age:-impact.time,max:.16+N()*.20,angle:N()*Math.PI*2})
         }
-        d=drops[i]=seed({center,...context},false)
+        d=drops[i]=seed(origin,false)
       }else{
         d.x+=d.vx*dt;d.z+=d.vz*dt;d.y-=d.speed*dt
       }
-      dummy.position.set(d.x,d.y+d.length*.44,d.z);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(.105)
-      dummy.scale.set(d.width,d.length,1);dummy.updateMatrix();air.setMatrixAt(i,dummy.matrix)
+      dummy.position.set(d.x,d.y+d.length*.44,d.z);dummy.quaternion.copy(camera.quaternion);dummy.rotateZ(heavy?(d.vx*rightX+d.vz*rightZ)/d.speed:.105)
+      const distance=heavy?dummy.position.distanceTo(camera.position):10
+      const factor=heavy?Math.min(1.68,Math.max(.22,distance/11)):1
+      dummy.scale.set(distance<1.6?0:d.width*factor,d.length*factor,1);dummy.updateMatrix();air.setMatrixAt(i,dummy.matrix)
     }
     air.count=drops.length
     let upCount=0

@@ -20,3 +20,14 @@
 #photoNotice:empty{display:none}
 .garage #cityHint,.garage #wetStatus{display:none!important}
 #touch button.active{transform:translateY(2px);border-color:white;box-shadow:0 0 14px #ffffff72,inset 0 2px 9px #0006}
+body.garage #world{cursor:grab}
+body.garage #world:active{cursor:grabbing}
+#garage #wingToggle{position:absolute;bottom:18px;left:var(--edge);display:flex;gap:8px;font-size:12px}
+#wingToggle:before{content:'';width:8px;height:8px;border-radius:50%;background:#64717d}
+#wingToggle[aria-pressed=true]:before{background:#80efb8;box-shadow:0 0 7px #40da8f9c}
+@container (max-width:650px){
+ #driveStage #garage #wingToggle{bottom:62px;padding:0 10px;font-size:11px}
+}
+@container (max-height:505px){
+ #driveStage #wingToggle{bottom:12px;padding:0 10px}
+}
