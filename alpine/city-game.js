@@ -1,7 +1,7 @@
 import {steeringControl} from './steering.js'
 import {drawDial} from './drive-dial.js'
 import {paintOptions} from './drive-paint.js'
-import {gameViewport} from './landscape.js'
+import {gameViewport,steeringAxis} from './landscape.js'
 import {cameraSpec} from './city-camera.js'
 import * as T from './engine.js'
 import {CITY,CITY_LOTS,onStreet,atAlpineExit,advanceCity} from './city-map.js'
@@ -264,8 +264,7 @@ function flipCamera(){
 }
 $('cam').onclick=()=>{flipCamera();$('cam').blur()}
 const menu=$('overlay'),route=$('cityRoute'),garage=$('garage')
-const pad=steeringControl($('steerPad'),$('steerMode'),(event,box)=>
-  gameViewport().rotated?{offset:event.clientY-box.top,width:box.height}:{offset:event.clientX-box.left,width:box.width})
+const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
 const blocked=()=>!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
   for(const el of document.querySelectorAll('nav,#touch,#map')){
@@ -423,7 +422,11 @@ function update(dt){
   if($('cityHint').textContent!==message)$('cityHint').textContent=message
 }
 function resize(){const {width,height}=gameViewport();camera.aspect=width/height;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(width,height)}
-window.addEventListener('resize',resize);window.addEventListener('gameviewportchange',()=>{clear();resetCamera=true;resize()});resize()
+window.addEventListener('gameviewportchange',()=>{
+  clear();resetCamera=true;resize()
+  if(blocked())drawFrame(performance.now(),true)
+})
+resize()
 function drawFrame(t,force=false){
   lamps.update(x,z,steer,wet,t);drawLampGlow()
   if(wet)road.draw({camera,asphalt:roadMesh,hide:[shadow,rain.mesh,spray.mesh],frame:{p:center.clone().setY(0),dir,r:right},time:t,force})

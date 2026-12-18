@@ -10,6 +10,7 @@
 <canvas id="dial" width="520" height="490" role="img" aria-label="Спидометр"></canvas>
 <div id="wetStatus">ДОЖДЬ · МОКРЫЙ АСФАЛЬТ</div><output id="cityHint" role="status"></output>
 <footer><kbd>W A S D</kbd> Управление <kbd>Пробел</kbd> Ручник <kbd>C</kbd> Камера <kbd>R</kbd> На старт</footer>
+<button id="flipStage" aria-label="Перевернуть игру на 180 градусов" title="Перевернуть игру" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l2 2m0-5v5h-5M21 13a9 9 0 0 1-15 6l-2-2m0 5v-5h5"/></svg></button>
 <div id="touch">
 <div id="steerPad" aria-label="Веди пальцем влево или вправо">‹<span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="m3 9 7 2m11-2-7 2m-2 3v8"/></svg></span>›</div>
 <button data-code="KeyA" aria-label="Налево"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -18,7 +19,7 @@
 <button data-code="KeyS" class="pedal"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Тормоз</button>
 <button data-code="KeyW" class="pedal gas"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>Газ</button>
 </div>
-<div id="overlay" hidden role="dialog" aria-labelledby="status"><h1 id="status">ПАУЗА</h1><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
+<div id="overlay" hidden role="dialog" aria-labelledby="status"><h1 id="status">ПАУЗА</h1><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="fullStage" hidden>На весь экран</button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
 <p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 
 <section id="cityRoute" role="dialog" aria-labelledby="mapTitle" hidden><div id="mapCard">

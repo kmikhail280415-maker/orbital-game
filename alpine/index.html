@@ -1,5 +1,5 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><title>Alpine Run — Ferrari 458 Italia</title>
-<link rel="stylesheet" href="./drive-ui.css"><link rel="stylesheet" href="./race.css"></head><body>
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Alpine Run — Ferrari 458 Italia</title>
+<link rel="stylesheet" href="./drive-ui.css"><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./landscape.css"></head><body><main id="driveStage">
 <canvas id="world"></canvas><div id="shade"></div><canvas id="guides" aria-hidden="true" hidden></canvas>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Итальянские Альпы</small></header>
 <button id="trial" title="Начать круг с линии старта (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"/></svg>Круг на время</button>
@@ -12,6 +12,7 @@
 <canvas id="map" role="button" tabindex="0" aria-label="Карта трассы (K)" title="Карта трассы (K)" width="420" height="420"></canvas><canvas id="dial" width="520" height="490"></canvas>
 <footer><kbd>W A S D</kbd> Управление <kbd>Пробел</kbd> Ручник <kbd>C</kbd> Камера <kbd>R</kbd> На трассу</footer>
 <div id="bend" hidden><svg viewBox="0 0 24 24"><path d="M6 21v-8q0-6 6-6h8m-5-5 5 5-5 5"/></svg><span id="meters"></span></div>
+<button id="flipStage" aria-label="Перевернуть игру на 180 градусов" title="Перевернуть игру" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15-6l2 2m0-5v5h-5M21 13a9 9 0 0 1-15 6l-2-2m0 5v-5h5"/></svg></button>
 <div id="touch">
 <div id="steerPad" aria-label="Веди пальцем влево или вправо">‹<span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="m3 9 7 2m11-2-7 2m-2 3v8"/></svg></span>›</div>
 <button data-code="KeyA" aria-label="Налево"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -20,7 +21,7 @@
 <button data-code="KeyS" class="pedal"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Тормоз</button>
 <button data-code="KeyW" class="pedal gas"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>Газ</button>
 </div>
-<div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
+<div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="fullStage" hidden>На весь экран</button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
 <div class="raceActions" id="actions" hidden><button id="restart">Ещё раз</button><button id="leave">Свободная езда</button></div><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 <div id="loading">ALPINE RUN<br><progress style="accent-color:#ff402b;margin:20px auto"></progress><a href="../" style="font:16px Arial">← Все игры Lans</a></div>
 <dialog id="route" aria-label="Карта трассы">
@@ -34,35 +35,10 @@
 <button id="travel">Переместиться</button>
 <button id="closeRoute">К поездке</button>
 </aside></dialog>
-<dialog id="rotate" aria-labelledby="rotateTitle" aria-describedby="rotateHelp">
-  <h1><i></i><i></i><i></i>ALPINE RUN</h1>
-  <svg viewBox="0 0 100 100" aria-hidden="true">
-    <g id="phone"><rect x="31" y="16" width="38" height="68" rx="7" fill="#091525"/><path d="M45 76h10"/></g>
-    <path stroke="#ff654b" d="M70 7Q93 17 93 41l-8-8m8 8 5-10M30 93Q7 83 7 59l8 8m-8-8-5 10"/>
-  </svg>
-  <h2 id="rotateTitle">Поверни экран</h2>
-  <p id="rotateHelp">Для поездки держи устройство горизонтально. Если экран не поворачивается, включи автоповорот.</p>
-  <button id="landscape" hidden>Повернуть экран</button>
-  <a class="back" href="../">← Все игры Lans</a>
-</dialog>
+</main>
 <script type="module">
-const gate=document.getElementById('rotate')
-const button=document.getElementById('landscape')
-const portrait=matchMedia('(orientation: portrait)')
-const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
-let started=false
-gate.oncancel=e=>e.preventDefault()
-function syncOrientation(){
-  if(mobile&&portrait.matches){
-    if(!gate.open){
-      gate.showModal()
-      gate.dispatchEvent(new Event('blockdrive'))
-    }
-    return
-  }
-  if(gate.open)gate.close()
-  if(started)return
-  started=true
+import {startLandscape} from './landscape.js'
+startLandscape()
   import('./game.js').catch(error=>{
     console.error(error)
     const loading=document.getElementById('loading')
@@ -75,23 +51,4 @@ function syncOrientation(){
     const back=document.createElement('p');back.append(home)
     loading.replaceChildren(message,retry,back)
   })
-}
-portrait.addEventListener('change',syncOrientation)
-window.addEventListener('pageshow',syncOrientation)
-syncOrientation()
-if(mobile&&screen.orientation?.lock){
-  async function lockLandscape(){
-    try{await screen.orientation.lock('landscape')}
-    catch{button.hidden=false}
-  }
-  button.onclick=async()=>{
-    try{
-      if(!document.fullscreenElement&&document.fullscreenEnabled)await document.documentElement.requestFullscreen()
-    }catch{/* Some browsers only allow a manual turn. */}
-    await lockLandscape()
-    if(gate.open)button.hidden=true
-  }
-  lockLandscape()
-  window.addEventListener('pagehide',()=>screen.orientation.unlock())
-}
 </script></body></html>

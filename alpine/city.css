@@ -1,5 +1,4 @@
 /* City-specific placement. The track and city share drive-ui.css and race.css. */
-#driveStage{--edge:clamp(16px,3cqw,50px);container-type:size}
 #driveStage #loading{z-index:20;padding:20px}
 #driveStage #overlay{z-index:10}
 #driveStage #world,#driveStage #shade{inset:0}
@@ -21,49 +20,3 @@
 #photoNotice:empty{display:none}
 .garage #cityHint,.garage #wetStatus{display:none!important}
 #touch button.active{transform:translateY(2px);border-color:white;box-shadow:0 0 14px #ffffff72,inset 0 2px 9px #0006}
-
-/* Media queries measure the phone, not the rotated game. Use stage dimensions here. */
-html.touch-game #driveStage #touch{display:flex!important;bottom:16px;width:100%;padding:0 15px;gap:7px}
-html.touch-game #driveStage #touch button{height:57px}
-html.touch-game #driveStage #touch button:not(.pedal){width:57px;font:23px Race}
-html.touch-game #driveStage nav{gap:5px}
-html.touch-game #driveStage nav button{width:36px;height:36px}
-html.touch-game #driveStage footer{display:none}
-html.touch-game #driveStage #map{width:min(105px,24cqh);bottom:88px}
-html.touch-game #driveStage #dial{width:min(146px,35cqh);bottom:75px}
-html.touch-game #driveStage #overlay #steerMode{display:block;background:#142438;margin:6px auto 0;font:13px Race;height:34px;padding:0 20px}
-html.touch-game .analog #driveStage #touch [data-code=KeyA],html.touch-game .analog #driveStage #touch [data-code=KeyD]{display:none}
-html.touch-game .analog #driveStage #steerPad{display:flex;position:relative;align-items:center;justify-content:space-between;width:clamp(130px,24cqw,220px);height:57px;background:#071423cf;border:1px solid #fff6;border-radius:30px;padding:0 10px;font:23px Race}
-html.touch-game .garage #driveStage #touch{display:none!important}
-#driveStage #steerPad{touch-action:none}
-@media(pointer:fine) and (min-width:681px){
- html.touch-game #steerPad:before{content:'';position:absolute;left:23px;right:23px;height:3px;background:linear-gradient(to right,#ffffff80,white,#ffffff80);border-radius:4px}
- html.touch-game #steerPad span{position:absolute;left:50%;margin-left:-22px;transform:translateX(var(--shift,0px));width:44px;height:44px;border-radius:50%;border:2px solid #fff9;background:linear-gradient(150deg,#43536a,#0a111c);display:grid;place-items:center;box-shadow:0 2px 6px #0006}
- html.touch-game #steerPad.held span{background:var(--red)}
-}
-@container (min-width:620px){
- #driveStage header h1{display:flex;font-size:18px}
- #driveStage header small{display:flex;font-size:8px;letter-spacing:1px}
- #driveStage #cityLink{position:static;min-height:36px}
-}
-@container (min-width:961px) and (min-height:510px){
- #driveStage header h1{font-size:clamp(21px,2.3cqw,42px)}
- #driveStage header small{font-size:11px;letter-spacing:2px}
-}
-@container (max-width:619px){
- #driveStage header h1,#driveStage header small{display:none}
- #driveStage #wetStatus,#cityHint{left:var(--edge);transform:none}
-}
-@container (max-height:335px){
- html.touch-game #driveStage #touch{bottom:9px}
- html.touch-game #driveStage #map{width:65px;bottom:74px}
- html.touch-game #driveStage #dial{width:93px;bottom:66px}
- #driveStage header small{display:none}
-}
-#driveStage nav{top:max(var(--edge),env(safe-area-inset-top));right:max(var(--edge),env(safe-area-inset-right))}
-#driveStage header{top:max(var(--edge),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left))}
-html.landscape-game #driveStage{--edge:clamp(16px,3cqw,50px)}
-html.touch-game #driveStage #touch .pedal{width:clamp(58px,9cqw,90px)}
-html:not(.landscape-game).touch-game #driveStage #touch{padding-left:max(15px,env(safe-area-inset-left));padding-right:max(15px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
-html:not(.touch-game) #driveStage header h1{font-size:clamp(21px,2.3cqw,42px)}
-html.touch-game #driveStage #touch .hand{font-size:12px}

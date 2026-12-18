@@ -1,3 +1,4 @@
+import {gameViewport} from './landscape.js'
 import {Vector3} from './engine.js'
 
 // Plot the rear bumper's path in car coordinates, using the steering law in drive().
@@ -19,7 +20,7 @@ export function reverseCamera(camera,car,overlay){
     camera.fov=69
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    const w=innerWidth,h=innerHeight,ratio=Math.min(devicePixelRatio,1.5)
+    const {width:w,height:h}=gameViewport(),ratio=Math.min(devicePixelRatio,1.5)
     if(overlay.width!==Math.round(w*ratio)||overlay.height!==Math.round(h*ratio)){
       overlay.width=Math.round(w*ratio)
       overlay.height=Math.round(h*ratio)

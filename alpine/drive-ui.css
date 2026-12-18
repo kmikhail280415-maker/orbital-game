@@ -13,15 +13,3 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 @media(max-width:960px){footer{display:none}}
 @media(pointer:coarse),(max-width:680px){#touch{display:flex!important;bottom:16px;width:100%;padding:0 15px;gap:7px}#touch button{width:57px;height:57px;font:23px Race}#map{width:105px;bottom:88px}#dial{width:146px;bottom:75px}nav{gap:5px}nav button{width:36px;height:36px}small{font-size:8px;letter-spacing:1px}h1{font-size:18px}}
 .back{font:16px Race;text-decoration:none}#overlay{overflow:auto;padding:12px;align-content:safe center}#overlay p{margin:10px auto}@media(max-height:440px){#overlay p{margin:5px auto}}
-#rotate{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;border:0;color:white;text-align:center;background:linear-gradient(#08122170,#081221ed 44%,#081221 85%),url(../art/alpine.jpg) center top/auto 49% no-repeat,#081221;overflow:auto;touch-action:pan-y}
-#rotate[open]{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
-#rotate h1{font-size:22px;margin-bottom:clamp(24px,9vh,100px)}
-#rotate svg{width:106px;height:106px;stroke-width:3;filter:drop-shadow(0 3px 10px #0008)}
-#rotate h2{font:clamp(23px,6.8vw,34px)/1.1 Race;margin:20px 0 10px}
-#rotate p{font-size:16px;line-height:1.45;max-width:310px;margin:0 auto;color:#c5d1de}
-#rotate button{margin:22px 0 0;width:auto;padding:0 25px;background:var(--red);font:16px Race}
-#rotate a{margin-top:24px;padding:10px;font-size:15px}
-@media(prefers-reduced-motion:no-preference){
-  #phone{transform-origin:50px 50px;animation:turn 2.5s ease-in-out infinite}
-  @keyframes turn{0%,14%{transform:rotate(0)}60%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
-}

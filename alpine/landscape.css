@@ -1,8 +1,114 @@
 html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 #driveStage{
-  position:fixed;overflow:hidden;isolation:isolate;
+  container-type:size;position:fixed;overflow:hidden;isolation:isolate;
   width:var(--game-width,100vw);height:var(--game-height,100dvh);
   left:var(--game-cx,50vw);top:var(--game-cy,50dvh);
   transform:translate(-50%,-50%) rotate(var(--game-rotation,0deg));
   transform-origin:center;
+}
+/* Media queries measure the phone, not the rotated game. Use stage dimensions here. */
+html.touch-game #driveStage #touch{display:flex!important;bottom:16px;width:100%;padding:0 15px;gap:7px}
+html.touch-game #driveStage #touch button{height:57px}
+html.touch-game #driveStage #touch button:not(.pedal){width:57px;font:23px Race}
+html.touch-game #driveStage nav{gap:5px}
+html.touch-game #driveStage nav button{width:36px;height:36px}
+html.touch-game #driveStage footer{display:none}
+html.touch-game #driveStage #map{width:min(105px,24cqh);bottom:88px}
+html.touch-game #driveStage #dial{width:min(146px,35cqh);bottom:75px}
+html.touch-game #driveStage #overlay #steerMode{display:block;background:#142438;margin:6px auto 0;font:13px Race;height:34px;padding:0 20px}
+html.touch-game .analog #driveStage #touch [data-code=KeyA],html.touch-game .analog #driveStage #touch [data-code=KeyD]{display:none}
+html.touch-game .analog #driveStage #steerPad{display:flex;position:relative;align-items:center;justify-content:space-between;width:clamp(130px,24cqw,220px);height:57px;background:#071423cf;border:1px solid #fff6;border-radius:30px;padding:0 10px;font:23px Race}
+html.touch-game .garage #driveStage #touch{display:none!important}
+#driveStage #steerPad{touch-action:none}
+@media(pointer:fine) and (min-width:681px){
+ html.touch-game #steerPad:before{content:'';position:absolute;left:23px;right:23px;height:3px;background:linear-gradient(to right,#ffffff80,white,#ffffff80);border-radius:4px}
+ html.touch-game #steerPad span{position:absolute;left:50%;margin-left:-22px;transform:translateX(var(--shift,0px));width:44px;height:44px;border-radius:50%;border:2px solid #fff9;background:linear-gradient(150deg,#43536a,#0a111c);display:grid;place-items:center;box-shadow:0 2px 6px #0006}
+ html.touch-game #steerPad.held span{background:var(--red)}
+}
+@container (min-width:620px){
+ #driveStage header h1{display:flex;font-size:18px}
+ #driveStage header small{display:flex;font-size:8px;letter-spacing:1px}
+ #driveStage #cityLink{position:static;min-height:36px}
+}
+@container (min-width:961px) and (min-height:510px){
+ #driveStage header h1{font-size:clamp(21px,2.3cqw,42px)}
+ #driveStage header small{font-size:11px;letter-spacing:2px}
+}
+@container (max-width:619px){
+ #driveStage header h1,#driveStage header small{display:none}
+ #driveStage #wetStatus,#cityHint{left:var(--edge);transform:none}
+}
+@container (max-height:335px){
+ html.touch-game #driveStage #touch{bottom:9px}
+ html.touch-game #driveStage #map{width:65px;bottom:74px}
+ html.touch-game #driveStage #dial{width:93px;bottom:77px}
+ #driveStage header small{display:none}
+}
+#driveStage nav{top:max(var(--edge),env(safe-area-inset-top));right:max(var(--edge),env(safe-area-inset-right))}
+#driveStage header{top:max(var(--edge),env(safe-area-inset-top));left:max(var(--edge),env(safe-area-inset-left))}
+#driveStage{--edge:clamp(14px,calc(var(--game-width) * .03),50px)}
+html.touch-game #driveStage #touch .pedal{width:clamp(58px,9cqw,90px)}
+html:not(.landscape-game).touch-game #driveStage #touch{padding-left:max(15px,env(safe-area-inset-left));padding-right:max(15px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom))}
+html:not(.touch-game) #driveStage header h1{font-size:clamp(21px,2.3cqw,42px)}
+html.touch-game #driveStage #touch .hand{font-size:12px}
+
+/* The top-layer map is outside the stage's transform, including on mobile Safari. */
+.landscape-game #route[open]{
+  position:fixed;margin:0;inset:var(--game-cy) auto auto var(--game-cx);
+  transform:translate(-50%,-50%) rotate(var(--game-rotation));
+  max-width:calc(var(--game-width)*.97);max-height:calc(var(--game-height)*.97)
+}
+.landscape-game #plot{width:min(48vh,90vw,600px)}
+.landscape-game #plot button{width:clamp(26px,8vw,44px);height:clamp(26px,8vw,44px)}
+.landscape-game #route aside{width:min(46vh,330px);padding:12px;gap:8px}
+.landscape-game #route aside button{height:36px}
+#driveStage #overlay,#driveStage #loading{z-index:10}
+#driveStage #touch{pointer-events:none}
+#driveStage #touch>*{pointer-events:auto}
+#flipStage{position:absolute;z-index:2;bottom:max(16px,env(safe-area-inset-right));left:50%;transform:translateX(-50%);width:40px;height:40px}
+body.garage #flipStage{display:none}
+#overlay #fullStage{background:#142438;margin:6px auto 0;font:13px Race;height:34px;padding:0 20px}
+#driveStage #overlay,#driveStage #overlay *{touch-action:pan-x pan-y}
+html.touch-game:not(.landscape-game) #driveStage #map{left:max(var(--edge),env(safe-area-inset-left))}
+html.touch-game:not(.landscape-game) #driveStage #dial{right:max(1.6cqw,env(safe-area-inset-right))}
+html.landscape-game #driveStage nav{top:var(--edge);right:max(var(--edge),env(safe-area-inset-bottom))}
+html.landscape-game #driveStage header{top:var(--edge);left:max(var(--edge),env(safe-area-inset-top))}
+html.landscape-game #driveStage #touch{padding-left:max(15px,env(safe-area-inset-top));padding-right:max(15px,env(safe-area-inset-bottom))}
+html.flip-game #driveStage #touch{padding-left:max(15px,env(safe-area-inset-bottom));padding-right:max(15px,env(safe-area-inset-top))}
+@container (max-height:505px){
+ #driveStage #overlay h1{font-size:24px}
+ #driveStage #overlay p{margin:4px auto;line-height:1.5}
+ #driveStage #overlay button{height:34px}
+ #driveStage #trial{height:36px;font-size:12px;padding:0 12px}
+ #driveStage #garage button{height:36px}
+ #driveStage #palette{bottom:8px;padding:6px 10px}
+ #driveStage #palette button{width:32px;height:32px}
+}
+@container (max-width:765px){
+ #driveStage #trial,#driveStage #timing,#driveStage #trial~#wetStatus{left:var(--edge);transform:none}
+ #driveStage header:has(~ #trial){display:none}
+ #driveStage #hint,#driveStage #gap{left:0;transform:none}
+ #driveStage #bend{top:calc(var(--edge) + 48px);left:51%}
+}
+@container (min-width:766px){
+ #driveStage #trial,#driveStage #timing,#driveStage #wetStatus{left:50%;transform:translateX(-50%)}
+ #driveStage #hint,#driveStage #gap{left:50%;transform:translateX(-50%)}
+}
+@container (max-width:515px){
+ #driveStage #cityLink{position:absolute;right:0;top:43px}
+ #driveStage #flipStage{bottom:83px}
+}
+@container (min-width:620px) and (max-width:765px){
+ #driveStage #wetStatus:not(#trial~#wetStatus){left:46%;transform:translateX(-50%)}
+}
+@container (max-height:355px){
+ #driveStage #overlay{padding:5px}
+ #driveStage #overlay h1{font-size:19px}
+ #driveStage #overlay button{height:30px}
+ #driveStage #overlay p{line-height:1.2}
+ #driveStage #overlay .raceActions{margin:4px auto}
+}
+/* Avoid clipped backdrop blur on rotated mobile compositor layers. */
+.landscape-game #driveStage :is(#overlay,#cityRoute){
+  backdrop-filter:none;background:linear-gradient(90deg,#06111dcc,#071422f5 44%,#071422f5 56%,#06111dcc)
 }

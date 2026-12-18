@@ -1,3 +1,4 @@
+import {gameViewport,gamePointer,steeringAxis} from './landscape.js'
 import {drawDial} from './drive-dial.js'
 import {paintOptions} from './drive-paint.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
@@ -25,8 +26,15 @@ const gl=renderer.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info'
 const software=debug&&/swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
 renderer.shadowMap.enabled=!software
 renderer.shadowMap.type=T.PCFShadowMap
-function resize(){renderer.setPixelRatio(software?min(1,1100/innerWidth):min(1.6,devicePixelRatio));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
-onresize=resize;resize()
+function resize(){
+  const {width,height}=gameViewport()
+  renderer.setPixelRatio(software?min(1,1100/width):min(1.6,devicePixelRatio))
+  renderer.setSize(width,height)
+  camera.aspect=width/height
+  camera.updateProjectionMatrix()
+}
+addEventListener('gameviewportchange',resize)
+resize()
 const textures=new T.TextureLoader(),draco=new DRACOLoader().setDecoderPath('./')
 async function texture(name){let t=await textures.loadAsync('./'+name);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=software?1:4;return t}
 const [sky,tar,dirt,grass,rock,ao,gltf]=await Promise.all([...['sky.jpg','asphalt_02.jpg','grass_path_2.jpg','rocky_terrain_02.jpg','rock_face_03.jpg','ao.png'].map(texture),new GLTFLoader().setDRACOLoader(draco).loadAsync('./ferrari.glb')])
@@ -205,7 +213,7 @@ gl_FragColor=vec4(tint*(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.
 }`}))
 lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
 let index=0,pos=new V(),yaw=0,speed=0,turn=0,roll=0,km=0,mode=0,orbit=.48,pitch=.17,drag,paused=false,keys={},audio,gain,osc=[],rpm=0,spin=0
-const pad=steeringControl($('steerPad'),$('steerMode'))
+const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
 const marks=skidMarks(scene)
 let surge=0,slip=0,roadSound
 function reset(){surge=slip=0;marks.update(car,0);pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
@@ -338,18 +346,16 @@ if(audio.state==='suspended')audio.resume()
 let on=$('sound').classList.toggle('on')
 $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5')
 }
-const orientationGate=$('rotate')
-orientationGate.addEventListener('blockdrive',()=>{
+addEventListener('gameviewportchange',()=>{
   keys={};pad.reset();drag=null;turn=0
-  if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
+  dirty=true;low=false;last=performance.now()
 })
-orientationGate.addEventListener('close',()=>{dirty=true;last=performance.now()})
 const openRoute=routeMap({points:P,length:L,lap,travel:target=>{
   index=target
   reset()
 }})
 $('map').onclick=()=>{
-  if(paused||garageView||orientationGate.open)return
+  if(paused||garageView)return
   keys={}
   pad.reset()
   drag=null
@@ -358,7 +364,6 @@ $('map').onclick=()=>{
 }
 $('route').onclose=()=>{last=performance.now();dirty=true}
 window.onkeydown=e=>{
-if(orientationGate.open)return
 if($('route').open){
   if(e.code==='KeyK'&&!e.repeat)$('route').close()
   return
@@ -380,12 +385,17 @@ if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!orientationGate.open&&!$('route').open)toggle()}
+window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!$('route').open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
-$('world').onpointerdown=e=>{if(mode>1)mode=0;drag=e;$('world').setPointerCapture(e.pointerId)}
-$('world').onpointermove=e=>{if(drag){dirty=true;orbit-=(e.clientX-drag.clientX)*.008;pitch=clamp(pitch+(e.clientY-drag.clientY)*.005,.03,.81);drag=e}}
+$('world').onpointerdown=e=>{if(mode>1)mode=0;drag=gamePointer(e);$('world').setPointerCapture(e.pointerId)}
+$('world').onpointermove=e=>{if(drag){
+  const point=gamePointer(e)
+  dirty=true;orbit-=(point.x-drag.x)*.008
+  pitch=clamp(pitch+(point.y-drag.y)*.005,.03,.81)
+  drag=point
+}}
 $('world').onlostpointercapture=()=>drag=null
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function drive(dt){
@@ -596,14 +606,14 @@ $('photo').onclick=()=>{
 function animate(t){
 requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
-if(paused||orientationGate.open||$('route').open)return
+if(paused||$('route').open)return
 if(garageView){
   if(dirty){view();drawScene(t,true);dirty=false}
   return
 }
 if(software&&!wet&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!pad.axis&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
-if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
+if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/gameViewport().width))}
 for(let i=0;i<12&&!paused;i++)drive(dt/12)
 view();hud();lake.material.uniforms.time.value=t*.001
 if(software)for(let o of scene.children)if(o.userData.range)o.visible=o.boundingSphere.center.distanceTo(pos)<o.userData.range+o.boundingSphere.radius
