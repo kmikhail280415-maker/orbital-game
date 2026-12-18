@@ -383,7 +383,7 @@ function update(dt){
     nearWall(.08)
     eye.fromArray(spec.eye)
     camera.position.copy(car.localToWorld(eye));camera.quaternion.copy(car.quaternion)
-    camera.rotateY(driveLook.yaw);camera.rotateX(spec.tilt+driveLook.tilt)
+    camera.rotateY(-driveLook.yaw);camera.rotateX(spec.tilt-driveLook.tilt)
   }else{
     const dist=spec.distance
     if(resetCamera||reduced.matches)followYaw=yaw

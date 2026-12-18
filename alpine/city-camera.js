@@ -36,9 +36,10 @@ export function createDriveLook(){
     get yaw(){return yaw},
     get tilt(){return tilt},
     move(dx,dy,cabin){
-      yaw-=dx*.008
+      // A right/down swipe aims the view right/down in both camera modes.
+      yaw+=dx*.008
       yaw=cabin?clamp(yaw,-.96,.96):Math.atan2(Math.sin(yaw),Math.cos(yaw))
-      tilt=clamp(tilt+dy*.005,cabin?-.36:-.14,cabin?.28:.46)
+      tilt=clamp(tilt+dy*.005,cabin?-.28:-.14,cabin?.36:.46)
       hold=.45
     },
     settle(dt,dragging,speed){
