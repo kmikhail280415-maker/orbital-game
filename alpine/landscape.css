@@ -6,30 +6,3 @@ html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:no
   transform:translate(-50%,-50%) rotate(var(--game-rotation,0deg));
   transform-origin:center;
 }
-#driveStage #world{height:100%;width:100%;inset:0}
-#driveStage header{z-index:2}
-#driveStage #nav{z-index:2}
-#driveStage #hud{z-index:2}
-#driveStage #controls{z-index:3}
-#driveStage #loading{z-index:20}
-#driveStage #photoNotice{z-index:12}
-#pauseShade{position:absolute;inset:0;z-index:9;background:#0c1724b3;backdrop-filter:blur(4px)}
-#driveStage #menu[open]{
-  position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:10;
-  width:min(calc(var(--game-width,100vw) - 28px),480px);max-height:calc(var(--game-height,100dvh) - 24px);overflow:auto
-}
-html.short-game #nav{width:106px;top:53px;padding:5px}
-html.short-game #nav label{display:none}
-html.short-game header small{display:none}
-html.short-game #menu{padding:14px}
-html.landscape-game #driveStage #hud{left:50%;bottom:72px;transform:translateX(-50%)}
-html.landscape-game #driveStage #controls{display:flex}
-html.landscape-game #driveStage #keys{display:none}
-html.landscape-game #driveStage #nav{left:14px}
-html.landscape-game #driveStage header{left:14px;right:14px;top:12px}
-html.landscape-game #driveStage #controls{left:14px;right:14px;bottom:12px}
-
-html.touch-game #driveStage #controls{display:flex}
-html.touch-game #driveStage #keys{display:none}
-html.touch-game #driveStage #hud{bottom:calc(72px + env(safe-area-inset-bottom))}
-html.touch-game.landscape-game #driveStage #hud{bottom:72px}

@@ -1,4 +1,4 @@
-export function steeringControl(pad,button){
+export function steeringControl(pad,button,axisPosition){
   let pointer=null,amount=0
   let enabled=false
   try{enabled=localStorage.getItem('alpine.steering')==='slider'}catch{}
@@ -10,6 +10,7 @@ export function steeringControl(pad,button){
   select()
   button.onclick=()=>{
     enabled=!enabled
+    reset()
     select()
     try{localStorage.setItem('alpine.steering',enabled?'slider':'buttons')}catch{}
   }
@@ -22,8 +23,9 @@ export function steeringControl(pad,button){
   function move(e){
     if(pointer!==e.pointerId)return
     const box=pad.getBoundingClientRect()
-    const range=box.width/2-23
-    const x=Math.max(-1,Math.min(1,(e.clientX-box.left-box.width/2)/range))
+    const {offset,width}=axisPosition?.(e,box)??{offset:e.clientX-box.left,width:box.width}
+    const range=Math.max(1,width/2-23)
+    const x=Math.max(-1,Math.min(1,(offset-width/2)/range))
     // A small dead zone around center keeps the car straight under a resting thumb.
     amount=Math.abs(x)===1?-x:-Math.sign(x)*Math.pow(Math.max(0,(Math.abs(x)-.07)/.93),1.55)
     pad.style.setProperty('--shift',x*range+'px')

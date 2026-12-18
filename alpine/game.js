@@ -1,3 +1,5 @@
+import {drawDial} from './drive-dial.js'
+import {paintOptions} from './drive-paint.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {lakesideDistrict} from './lakeside.js'
 import {traction,weatherPreference} from './weather.js'
@@ -482,16 +484,8 @@ rpm=.1+.87*v/44
 if(gear>1)rpm=.53+.42*(v-(gear-1)*44)/44
 if(mode===2&&!reversing)updateCabin(performance.now(),v,speed<0?"R":v?gear:"N",rpm)
 if(audio){roadSound(abs(speed),slip,mode===2);gain.gain.setTargetAtTime($('sound').classList.contains('on')?.027:0,audio.currentTime,.06);osc.forEach(([o,k])=>o.frequency.setTargetAtTime(k*(17+rpm*115),audio.currentTime,.04))}
-let c=ctx;c.clearRect(0,0,520,490);c.save();c.translate(260,267)
-let bg=c.createRadialGradient(0,0,70,0,0,225);bg.addColorStop(0,'#09121bac');bg.addColorStop(1,'#09121b00');c.fillStyle=bg;c.fillRect(-230,-230,460,460)
-for(let i=0;i<60;i++){
-let a=pi*(.8+i*1.4/60)
-c.strokeStyle=i>=50?'#ff402b':i/60<rpm?'white':'#ffffff66';c.lineWidth=9;c.beginPath();c.arc(0,0,211,a,a+.048);c.stroke()
-if(i%5===0){c.beginPath();c.moveTo(189*cos(a),189*sin(a));c.lineTo(200*cos(a),200*sin(a));c.lineWidth=3;c.stroke()}}
-function label(txt,y,size,color='white'){c.font=size+'px Race';c.fillStyle=color;c.textAlign='center';c.fillText(txt,0,y)}
-c.transform(1,0,-.13,1,0,0)
-label(v,41,148);label('КМ/Ч',91,30,'#fff');c.fillStyle='#ff402b';c.beginPath();c.roundRect(-32,-153,64,57,12);c.fill();label(speed<0?'R':v?gear:'N',-108,43);c.restore()
-c=map;c.clearRect(0,0,420,420);c.save();c.translate(210,210);c.rotate(yaw)
+drawDial(ctx,v,speed<0?'R':v?gear:'N',rpm)
+let c=map;c.clearRect(0,0,420,420);c.save();c.translate(210,210);c.rotate(yaw)
 let scale=2.35,point=p=>[(p.x-pos.x)*scale,(p.z-pos.z)*scale]
 c.beginPath()
 for(let j=-100;j<=100;j++)c.lineTo(...point(f(index+j).at(-16)))
@@ -510,10 +504,6 @@ c.beginPath();c.arc(0,0,191,0,2*pi);c.strokeStyle='#ffffff40';c.lineWidth=2;c.st
 let last=performance.now()
 let dirty=true,low=false; addEventListener("resize",()=>dirty=true);document.addEventListener("click",()=>dirty=true);document.addEventListener("keydown",()=>dirty=true)
 let garageView=null
-const paintOptions=[
-  ['Россо','#e80802'],['Лимон','#ffc000'],['Лазурь','#006bdd'],
-  ['Изумруд','#00704d'],['Сирень','#8851d8'],['Жемчуг','#e6ebf3'],['Графит','#22242a']
-]
 function paintCar(color){
   const option=paintOptions.find(p=>p[1]===color)||paintOptions[0]
   part('body').material.color.set(option[1])

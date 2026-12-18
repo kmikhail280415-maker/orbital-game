@@ -1,3 +1,6 @@
+import {steeringControl} from './steering.js'
+import {drawDial} from './drive-dial.js'
+import {paintOptions} from './drive-paint.js'
 import {gameViewport} from './landscape.js'
 import {cameraSpec} from './city-camera.js'
 import * as T from './engine.js'
@@ -212,9 +215,9 @@ const rain=worldRain(scene,{lite,reduced,ground:({center},rand)=>{
 }})
 const spray=puddleSpray(scene,{budget:lite?34:92,reduced})
 let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,rideY=.005,selected=-1,reached=false,leaving=false
-let last=performance.now(),cabinView=false,sound=null,photoTimer
+let last=performance.now(),cabinView=false,sound=null,photoTimer,distance=0
 const keys=new Set(),touches=new Map()
-const map=$('map').getContext('2d')
+const map=$('map').getContext('2d'), routeMap=$('cityMap').getContext('2d'), dial=$('dial').getContext('2d')
 const mapX=v=>16+(v-bounds[0])/(bounds[1]-bounds[0])*188,mapZ=v=>16+(v-bounds[2])/(bounds[3]-bounds[2])*188
 const mapBase=document.createElement('canvas');mapBase.width=mapBase.height=220
 {
@@ -226,7 +229,6 @@ const mapBase=document.createElement('canvas');mapBase.width=mapBase.height=220
 for(const [i,d] of CITY.destinations.entries()){
   const o=document.createElement('option');o.value=String(i);o.textContent=d.name;$('destination').append(o)
 }
-$('destination').onchange=()=>{selected=$('destination').value===''?-1:Number($('destination').value);reached=false}
 function drawMap(){
   map.drawImage(mapBase,0,0)
   for(const [i,p] of CITY.destinations.entries()){
@@ -240,12 +242,14 @@ function drawMap(){
     const d=Math.hypot(target.x-x,target.z-z);if(d<9)reached=true
     $('waypoint').textContent=reached?'На месте':Math.ceil(d)+' м до точки'
   }else $('waypoint').textContent=''
+  if(!$('cityRoute').hidden)routeMap.drawImage($('map'),0,0)
 }
 function updateWeather(){
   roadMesh.material=wet?road.material:asphaltDry
   scene.background.set(wet?0xa7b1b6:0xb9d7ec);scene.fog.color.set(wet?0xadb8bd:0xb5d0e1);scene.fog.density=wet?.009:.0048
   sun.intensity=wet?1.05:2.35;scene.environmentIntensity=wet?.75:.58
-  $('conditions').textContent=wet?'ДОЖДЬ':'СУХО';$('weather').textContent=wet?'Дождь':'Сухо';$('weather').setAttribute('aria-pressed',String(wet));rain.set(wet)
+  $('wetStatus').hidden=!wet;$('weather').textContent=wet?'Погода: дождь':'Погода: сухо';$('weather').setAttribute('aria-pressed',String(wet));rain.set(wet)
+  $('cityLink').href='./?from=city&weather='+(wet?'rain':'dry')
   if(!wet)spray.update({active:false})
 }
 $('weather').onclick=()=>{wet=!wet;updateWeather()}
@@ -255,33 +259,85 @@ function flipCamera(){
   const spec=cameraSpec(cabinView,wet,speed)
   camera.fov=spec.fov;camera.updateProjectionMatrix()
   if(windshield)windshield.visible=cabinView?false:initialGlass
-  $('cameraView').textContent=cabinView?'Камера: салон':'Камера: снаружи'
-  $('cameraView').setAttribute('aria-pressed',String(cabinView))
-  $('view').setAttribute('aria-pressed',String(cabinView))
-  $('view').setAttribute('aria-label',cabinView?'Вид снаружи':'Вид из салона')
-  $('view').title=cabinView?'Вид снаружи':'Вид из салона'
+  $('cam').setAttribute('aria-pressed',String(cabinView))
+  $('cam').setAttribute('aria-label',cabinView?'Вид снаружи':'Вид из салона')
 }
-$('view').onclick=()=>{flipCamera();$('view').blur()}
-$('cameraView').onclick=flipCamera
-const menu=$('menu')
+$('cam').onclick=()=>{flipCamera();$('cam').blur()}
+const menu=$('overlay'),route=$('cityRoute'),garage=$('garage')
+const pad=steeringControl($('steerPad'),$('steerMode'),(event,box)=>
+  gameViewport().rotated?{offset:event.clientY-box.top,width:box.height}:{offset:event.clientX-box.left,width:box.width})
+const blocked=()=>!menu.hidden||!route.hidden||!garage.hidden
+function syncOverlay(){
+  for(const el of document.querySelectorAll('nav,#touch,#map')){
+    el.inert=blocked()
+  }
+  sound?.update({speed,wet,paused:blocked()})
+}
 function pause(){
   clear()
-  if(menu.open){menu.close();$('pauseShade').hidden=true;$('pause').blur()}
-  else{menu.show();$('pauseShade').hidden=false;$('resume').focus()}
-  sound?.update({speed,wet,paused:menu.open})
+  menu.hidden=!menu.hidden
+  $('distance').textContent=distance.toFixed(2)+' км'
+  syncOverlay()
+  if(!menu.hidden)$('resume').focus()
 }
 $('pause').onclick=$('resume').onclick=pause
-menu.addEventListener('cancel',e=>{e.preventDefault();pause()})
+function showRoute(open){
+  clear();route.hidden=!open
+  syncOverlay()
+  if(open){drawMap();$('closeRoute').focus()}
+}
+$('map').onclick=()=>showRoute(true)
+$('map').onkeydown=e=>{
+  if(e.code==='Enter'||e.code==='Space'){e.preventDefault();showRoute(true)}
+}
+$('closeRoute').onclick=()=>showRoute(false)
+$('destination').onchange=()=>{
+  selected=$('destination').value===''?-1:Number($('destination').value);reached=false;drawMap()
+}
 $('sound').onclick=async()=>{
   try{
     sound??=createCitySound(window.AudioContext||window.webkitAudioContext)
     if(!sound)return
     const on=await sound.toggle()
-    $('sound').textContent='Звук: '+(on?'вкл.':'выкл.')
+    $('sound').classList.toggle('on',on)
     $('sound').setAttribute('aria-pressed',String(on))
-    sound.update({speed,wet,paused:menu.open})
-  }catch{ $('sound').textContent='Звук недоступен' }
+    $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5')
+    sound.update({speed,wet,paused:blocked()})
+  }catch{ $('sound').title='Звук недоступен' }
+  $('sound').blur()
 }
+function paintCar(color){
+  const [name,value]=paintOptions.find(p=>p[1]===color)||paintOptions[4]
+  body?.material.color.set(value);$('paintName').textContent=name
+  for(const b of $('palette').children)b.setAttribute('aria-pressed',String(b.title===name))
+}
+for(const [name,color] of paintOptions){
+  const b=document.createElement('button')
+  b.title=name;b.setAttribute('aria-label',name);b.style.setProperty('--paint',color)
+  b.onclick=()=>{
+    paintCar(color)
+    chosen=color
+    try{localStorage.setItem('alpine.paint',color)}catch{}
+    drawFrame(performance.now(),true)
+  }
+  $('palette').append(b)
+}
+paintCar(chosen)
+function showGarage(open){
+  clear();garage.hidden=!open;document.body.classList.toggle('garage',open)
+  syncOverlay()
+  const spec=cameraSpec(cabinView,wet,speed)
+  camera.fov=open?48:spec.fov;camera.updateProjectionMatrix();resetCamera=true
+  if(windshield)windshield.visible=open?initialGlass:!cabinView&&initialGlass
+  if(open){
+    const angle=yaw+.9
+    camera.position.set(x+Math.sin(angle)*5,rideY+1.7,z-Math.cos(angle)*5)
+    camera.lookAt(x,rideY+.65,z);drawFrame(performance.now(),true)
+    $('done').focus()
+  }
+}
+$('customize').onclick=()=>showGarage(true)
+$('done').onclick=()=>showGarage(false)
 $('photo').onclick=()=>{
   if(!$('loading').hidden)return
   drawFrame(performance.now(),true)
@@ -296,20 +352,26 @@ $('photo').onclick=()=>{
   $('photo').blur()
 }
 const bind={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
-function clear(){keys.clear();touches.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
+function clear(){keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;resetCamera=true}
 addEventListener('keydown',e=>{
-  if(e.code==='Escape'&&!e.repeat){e.preventDefault();pause();return}
-  if(menu.open||e.target.closest?.('button,select,a'))return
+  if(e.code==='Escape'&&!e.repeat){
+    e.preventDefault();if(!garage.hidden)showGarage(false);else if(!route.hidden)showRoute(false);else pause();return
+  }
+  if(blocked()||e.target.closest?.('button,select,a'))return
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
   if(e.code==='KeyR')reset()
-  if(e.code==='KeyC'&&!e.repeat)flipCamera()
+  if(e.repeat)return
+  if(e.code==='KeyC')flipCamera()
+  if(e.code==='KeyM')$('sound').click()
+  if(e.code==='KeyG')showGarage(true)
+  if(e.code==='KeyK')showRoute(true)
 })
 addEventListener('keyup',e=>keys.delete(bind[e.code]))
 addEventListener('blur',clear);document.addEventListener('visibilitychange',clear)
-for(const b of document.querySelectorAll('[data-drive]')){
-  b.onpointerdown=e=>{e.preventDefault();touches.set(e.pointerId,b.dataset.drive);b.setPointerCapture(e.pointerId);b.classList.add('active')}
-  const up=e=>{touches.delete(e.pointerId);if(![...touches.values()].includes(b.dataset.drive))b.classList.remove('active')}
+for(const b of document.querySelectorAll('#touch [data-code]')){
+  b.onpointerdown=e=>{e.preventDefault();touches.set(e.pointerId,bind[b.dataset.code]);b.setPointerCapture(e.pointerId);b.classList.add('active')}
+  const up=e=>{touches.delete(e.pointerId);if(![...touches.values()].includes(bind[b.dataset.code]))b.classList.remove('active')}
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=up
 }
 function button(k){return keys.has(k)||[...touches.values()].includes(k)}
@@ -317,7 +379,8 @@ const desired=new V(),look=new V(),center=new V(),eye=new V(),dir=new V(0,0,-1),
 let resetCamera=true
 function update(dt){
   const gas=button('gas'),brake=button('brake'),hand=button('hand')
-  const turn=Number(button('right'))-Number(button('left'))
+  const turn=-pad.axis||Number(button('right'))-Number(button('left'))
+  distance+=Math.abs(speed)*dt/1000
   steer+=(turn-steer)*(1-Math.exp(-8*dt))
   if(gas)speed+=dt*(wet?9:11)
   if(brake)speed-=dt*(speed>0?(wet?17:22):5)
@@ -329,7 +392,7 @@ function update(dt){
   x=moved.x;z=moved.z
   if(moved.blocked)speed*=Math.exp(-9*dt)
   if(atAlpineExit(x,z,yaw,speed)&&!leaving){
-    leaving=true;$('hint').textContent='Выезд в Альпы…'
+    leaving=true;$('cityHint').textContent='Выезд в Альпы…'
     if(!chosen)try{localStorage.setItem('alpine.paint','#8851d8')}catch{}
     location.assign('./?from=city&weather='+(wet?'rain':'dry'))
     return
@@ -352,11 +415,12 @@ function update(dt){
     look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
   }
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
-  $('speed').textContent=Math.round(Math.abs(speed)*3.6)
-  $('gear').textContent=speed<-.25?'R':'D'
+  const v=Math.round(Math.abs(speed)*3.6),gear=Math.max(1,Math.ceil(v/44))
+  drawDial(dial,v,speed<-.25?'R':v?gear:'N',gear>1?.53+.42*(v-(gear-1)*44)/44:.1+.87*v/44)
   $('heading').textContent=compass(yaw)
-  $('hint').textContent=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':'Северный выезд ведёт в Альпы'
   drawMap()
+  const message=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':$('waypoint').textContent
+  if($('cityHint').textContent!==message)$('cityHint').textContent=message
 }
 function resize(){const {width,height}=gameViewport();camera.aspect=width/height;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(width,height)}
 window.addEventListener('resize',resize);window.addEventListener('gameviewportchange',()=>{clear();resetCamera=true;resize()});resize()
@@ -369,7 +433,7 @@ function animate(t){
   if(leaving)return
   requestAnimationFrame(animate)
   const dt=Math.min(.05,(t-last)/1000);last=t
-  if(document.hidden||menu.open){sound?.update({speed,wet,paused:true});return}
+  if(document.hidden||blocked()){sound?.update({speed,wet,paused:true});return}
   update(dt)
   rain.update({camera,center,dt})
   spray.update({car,camera,dt,speed,active:wet})
