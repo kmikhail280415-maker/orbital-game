@@ -4,6 +4,7 @@ import {CITY,onStreet,advanceCity,atAlpineExit} from '../alpine/city-map.js'
 import {dropImpact,rainBudget} from '../alpine/world-rain.js'
 
 test('city streets form a grid that can be driven in either direction',()=>{
+  assert.equal(CITY.x.length*CITY.z.length,72)
   for(const x of CITY.x)for(const z of CITY.z)assert.ok(onStreet(x,z))
   const first=advanceCity(0,80,0,-39)
   assert.deepEqual(first,{x:0,z:41,blocked:false})
@@ -18,14 +19,14 @@ test('buildings block short and fast movements; no outside shortcut along the no
   const blocked=advanceCity(0,20,60,0)
   assert.equal(blocked.blocked,true)
   assert.ok(blocked.x<6.4)
-  assert.equal(onStreet(61,-130),false)
+  assert.equal(onStreet(61,CITY.z[0]-18),false)
 })
 test('driving toward the arch leads to Alpine Run, not reversing or crossing another lane',()=>{
-  assert.equal(atAlpineExit(0,-140,0,7),true)
-  assert.equal(atAlpineExit(0,-140,Math.PI,7),false)
-  assert.equal(atAlpineExit(0,-140,0,-7),false)
-  assert.equal(atAlpineExit(61,-140,0,7),false)
-  assert.equal(atAlpineExit(0,-137,0,7),false)
+  assert.equal(atAlpineExit(0,CITY.exit.z-1,0,7),true)
+  assert.equal(atAlpineExit(0,CITY.exit.z-1,Math.PI,7),false)
+  assert.equal(atAlpineExit(0,CITY.exit.z-1,0,-7),false)
+  assert.equal(atAlpineExit(61,CITY.exit.z-1,0,7),false)
+  assert.equal(atAlpineExit(0,CITY.exit.z+2,0,7),false)
 })
 test('a falling drop lands at its true hit point between frames',()=>{
   const d={x:0,y:1,z:0,floor:0,speed:10,vx:2,vz:1}

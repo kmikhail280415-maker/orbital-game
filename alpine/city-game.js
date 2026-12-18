@@ -82,12 +82,12 @@ const facades=[0,1,2,3].map(style=>lambert([0xc1c8ca,0xb2b9bb,0xddd3be,0x9faeb8]
   }
 })))
 const {x:xs,z:zs,half,bounds}=CITY
-box(asphaltEdge,2,-.75,-20,390,1,380)
+box(asphaltEdge,2,-.75,-45,580,1,500)
 for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
   const ix=(xs[i]+xs[i+1])/2,iz=(zs[j]+zs[j+1])/2
   const w=xs[i+1]-xs[i]-2*half-.3,d=zs[j+1]-zs[j]-2*half-.3
   box(stone,ix,-.006,iz,w,.22,d)
-  const park=(i===3&&j===2)||(i===1&&j===0)
+  const park=(i*7+j*11)%9===3||(i===1&&j<2)
   if(park){
     box(dryPark,ix,.118,iz,w-4,.045,d-4)
     box(curb,ix,.151,iz,w-4,.046,2.5)
@@ -98,7 +98,7 @@ for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     }
   }else{
     for(let k=0;k<3;k++){
-      const bx=ix+(k-1)*(w*.29),bz=iz+(k%2?4:-6),bw=w*.25,bd=d*(k===1?.69:.50),h=13+(i*19+j*13+k*7)%26
+      const bx=ix+(k-1)*(w*.29),bz=iz+(k%2?4:-6),bw=w*.25,bd=d*(k===1?.69:.50),h=(i<2||j===0?11:17)+(i*19+j*13+k*7)%23
       box(facades[(i+j+k)%4],bx,h*.5+.10,bz,bw,h,bd)
       box(roof,bx,h+.2,bz,bw+.32,.35,bd+.32)
       if(k===1)box(stone,bx,h+.88,bz,bw*.31,1.6,bd*.31)
@@ -129,13 +129,14 @@ for(const x of xs)for(const z of zs){
   box(glass,x+4.96,4.75,z+6.65,.37,.14,.26)
 }
 for(let z=zs[0]-11;z>bounds[2]+4;z-=4)box(amber,0,.009,z,.13,.015,2.5)
-box(pole,-5.86,2.2,-134,.2,4.4,.23);box(pole,5.86,2.2,-134,.2,4.4,.23)
-box(pole,0,4.5,-134,11.9,.31,.32)
+const gateZ=CITY.exit.z+5
+box(pole,-5.86,2.2,gateZ,.2,4.4,.23);box(pole,5.86,2.2,gateZ,.2,4.4,.23)
+box(pole,0,4.5,gateZ,11.9,.31,.32)
 const exitSign=new T.Mesh(new T.PlaneGeometry(5.9,1.2),new T.MeshBasicMaterial({map:makeTexture(512,104,g=>{
   g.fillStyle='#265743';g.fillRect(0,0,512,104);g.strokeStyle='#eef7ee';g.lineWidth=5;g.strokeRect(8,7,496,90)
   g.fillStyle='#f5fff8';g.font='bold 49px sans-serif';g.textAlign='center';g.fillText('АЛЬПЫ  ↑',256,70)
 })}))
-exitSign.position.set(0,4.32,-133.79);scene.add(exitSign)
+exitSign.position.set(0,4.32,gateZ+.21);scene.add(exitSign)
 for(const [m,arr] of items){
   const o=new T.InstancedMesh(cube,m,arr.length)
   arr.forEach((v,i)=>o.setMatrixAt(i,v));o.instanceMatrix.needsUpdate=true
@@ -229,7 +230,7 @@ function update(dt){
   look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
   $('speed').textContent=Math.round(Math.abs(speed)*3.6)
-  $('hint').textContent=z<-114&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':'Северный выезд ведёт в Альпы'
+  $('hint').textContent=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':'Северный выезд ведёт в Альпы'
   drawMap()
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(innerWidth,innerHeight)}

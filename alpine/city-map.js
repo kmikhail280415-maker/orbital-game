@@ -1,14 +1,16 @@
 export const CITY=Object.freeze({
-  x:Object.freeze([-108,-58,0,61,112]),
-  z:Object.freeze([-112,-61,-10,41,92]),
-  half:6.4,bounds:Object.freeze([-114.4,118.4,-147,98.4]),
-  exit:Object.freeze({x:0,z:-139,half:5.35}),
+  x:Object.freeze([-218,-166,-108,-58,0,61,112,169,225]),
+  z:Object.freeze([-212,-160,-112,-61,-10,41,92,146]),
+  half:6.4,bounds:Object.freeze([-224.4,231.4,-247,152.4]),
+  exit:Object.freeze({x:0,z:-239,half:5.35}),
   start:Object.freeze({x:0,z:80}),
   destinations:Object.freeze([
     Object.freeze({name:'Вокзал',x:-58,z:-10}),
-    Object.freeze({name:'Набережная',x:-108,z:41}),
+    Object.freeze({name:'Набережная',x:-218,z:41}),
     Object.freeze({name:'Рыночная площадь',x:61,z:-10}),
-    Object.freeze({name:'Выезд в Альпы',x:0,z:-137}),
+    Object.freeze({name:'Выезд в Альпы',x:0,z:-237}),
+    Object.freeze({name:'Северный парк',x:-108,z:-160}),
+    Object.freeze({name:'Восточный квартал',x:169,z:92}),
   ])
 })
 const inRange=(n,a,b)=>n>=a&&n<=b
