@@ -1,3 +1,4 @@
+import {steeringControl} from './steering.js'
 import {skidMarks} from './skid.js'
 import {roadAudio} from './roadAudio.js'
 import {lighting} from './lighting.js'
@@ -162,6 +163,7 @@ gl_FragColor=vec4(tint*(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.
 }`}))
 lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
 let index=0,pos=new V(),yaw=0,speed=0,turn=0,roll=0,km=0,mode=0,orbit=.48,pitch=.17,drag,paused=false,keys={},audio,gain,osc=[],rpm=0,spin=0
+const pad=steeringControl($('steerPad'),$('steerMode'))
 const marks=skidMarks(scene)
 let surge=0,slip=0,roadSound
 function reset(){surge=slip=0;marks.update(car,0);pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
@@ -252,6 +254,7 @@ function setTrial(active){
   $('actions').hidden=$('timing').hidden=!active
   $('trial').title='Круг на время (T)'+(lap.best.length?' · '+clock(lap.best.at(-1)):'')
   keys={}
+  pad.reset()
   drag=null
   if(active){
     index=km=offset=0
@@ -275,7 +278,7 @@ function finish(){
   $('result').hidden=false
   $('result').textContent=clock(lap.elapsed)+' · Лучший '+clock(lap.best.at(-1))
 }
-function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}}
+function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};pad.reset();if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}}
 $('pause').onclick=$('resume').onclick=toggle
 $('cam').onclick=()=>{mode=(mode+1)%4;orbit=0;pitch=.17}
 $('sound').onclick=()=>{
@@ -290,7 +293,7 @@ $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5'
 }
 const orientationGate=$('rotate')
 orientationGate.addEventListener('blockdrive',()=>{
-  keys={};drag=null;turn=0
+  keys={};pad.reset();drag=null;turn=0
   if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
 })
 orientationGate.addEventListener('close',()=>{dirty=true;last=performance.now()})
@@ -312,7 +315,7 @@ if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};if(speed&&!paused&&!garageView&&!orientationGate.open)toggle()}
+window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!orientationGate.open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
@@ -323,7 +326,8 @@ const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function drive(dt){
 const previousSpeed=speed
 let gas=+(!!(keys.KeyW||keys.ArrowUp)),stop=+(!!(keys.KeyS||keys.ArrowDown)),brake=keys.Space
-turn+=((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.ArrowRight))-turn)*(1-exp(-7*dt))
+const input=pad.axis||((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.ArrowRight)))
+turn+=(input-turn)*(1-exp(-7*dt))
 let a=gas-stop
 if(a&&!brake)speed+=dt*a*(a*speed<0?18:a<0?5:10)
 speed=Math.sign(speed)*max(0,abs(speed)-dt*((brake?22:a?.18:1.9)+.00165*speed**2))
@@ -481,6 +485,7 @@ function garage(open){
     orbit=.79
     pitch=.19
     keys={}
+    pad.reset()
     if(gain){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
   }else{
     ;({mode,orbit,pitch}=garageView)
@@ -513,7 +518,7 @@ if(garageView){
   if(dirty){view();renderer.render(scene,camera);dirty=false}
   return
 }
-if(software&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
+if(software&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!pad.axis&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
 if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
 for(let i=0;i<12&&!paused;i++)drive(dt/12)

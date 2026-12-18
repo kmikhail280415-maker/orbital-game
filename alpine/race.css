@@ -45,3 +45,13 @@ body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){displa
 #lighting button{height:38px;padding:0 13px;font-size:13px}
 #lighting button[aria-pressed=true]{background:#fff;color:#121b27}
 @media(max-height:350px){#lighting button{height:30px}}
+#steerPad,#overlay #steerMode{display:none}
+@media(pointer:coarse),(max-width:680px){
+ #overlay #steerMode{display:block;background:#142438;margin:6px auto 0;font:13px Race;height:34px;padding:0 20px}
+ .analog #touch [data-code=KeyA],.analog #touch [data-code=KeyD]{display:none}
+ .analog #steerPad{display:flex;position:relative;align-items:center;justify-content:space-between;width:clamp(130px,24vw,220px);height:57px;background:#071423cf;border:1px solid #fff6;border-radius:30px;padding:0 10px;font:23px Race}
+ #steerPad:before{content:'';position:absolute;left:23px;right:23px;height:3px;background:linear-gradient(to right,#ffffff80,white,#ffffff80);border-radius:4px}
+ #steerPad span{position:absolute;left:50%;margin-left:-22px;transform:translateX(var(--shift,0px));width:44px;height:44px;border-radius:50%;border:2px solid #fff9;background:linear-gradient(150deg,#43536a,#0a111c);display:grid;place-items:center;box-shadow:0 2px 6px #0006}
+ #steerPad.held span{background:var(--red)}
+ #overlay,#overlay *{touch-action:pan-y}
+}
