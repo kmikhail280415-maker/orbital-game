@@ -28,13 +28,13 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
   @keyframes turn{0%,14%{transform:rotate(0)}60%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
 }
 </style><link rel="stylesheet" href="./race.css"></head><body>
-<canvas id="world"></canvas><div id="shade"></div><canvas id="rain" aria-hidden="true" hidden></canvas><canvas id="guides" aria-hidden="true" hidden></canvas>
+<canvas id="world"></canvas><div id="shade"></div><canvas id="guides" aria-hidden="true" hidden></canvas>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Итальянские Альпы</small></header>
 <button id="trial" title="Начать круг с линии старта (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"/></svg>Круг на время</button>
 <div id="timing" hidden><b id="time"></b><span id="sector"></span><div id="progress"></div><div id="hint"></div><span id="gap" hidden></span></div>
 <div id="wetStatus" hidden>ДОЖДЬ · МОКРЫЙ АСФАЛЬТ</div>
 <div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="lighting" role="group" aria-label="Время суток"></div><div id="palette"></div></div>
-<nav><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
+<nav><a id="cityLink" href="./city.html" aria-label="Свободная поездка по городу" title="Свободная поездка по городу">Город</a><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
 <canvas id="map" role="button" tabindex="0" aria-label="Карта трассы (K)" title="Карта трассы (K)" width="420" height="420"></canvas><canvas id="dial" width="520" height="490"></canvas>

@@ -1,6 +1,7 @@
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {lakesideDistrict} from './lakeside.js'
-import {rainStreaks,traction,weatherPreference} from './weather.js'
+import {traction,weatherPreference} from './weather.js'
+import {worldRain} from './world-rain.js'
 import {findBends,curveSigns} from './roadside.js'
 import {routeMap} from './route.js'
 import {reverseCamera} from './reverse.js'
@@ -207,6 +208,10 @@ const marks=skidMarks(scene)
 let surge=0,slip=0,roadSound
 function reset(){surge=slip=0;marks.update(car,0);pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
 reset();orbit=.54;pitch=.19
+const arrival=new URLSearchParams(location.search)
+if(arrival.get('from')==='city'){
+  speed=12;orbit=0
+}
 const lap=trial(L)
 const recording=replay()
 const ghost=new T.Group()
@@ -529,7 +534,15 @@ for(const [name,color] of paintOptions){
 }
 const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,beamShadows:renderer.shadowMap.enabled,menu:$('lighting')})
 const preference=weatherPreference(()=>localStorage)
-const rain=rainStreaks($('rain'),{budget:software?58:115,reduced:reduceMotion})
+if(arrival.get('from')==='city'&&['rain','dry'].includes(arrival.get('weather'))){
+  if(preference.active(false)!==(arrival.get('weather')==='rain'))preference.toggle(false)
+  history.replaceState(history.state,'',location.pathname+location.hash)
+}
+const rain=worldRain(scene,{lite:software,reduced:reduceMotion,ground:({index},rand)=>{
+  const local=f(index+Math.round((rand()*49-16)/step)),offset=(rand()-.5)*23
+  const p=local.at(offset,Math.abs(offset)<5.5?0:-.08)
+  return {x:p.x,y:p.y,z:p.z,receiver:Math.abs(offset)<5.5}
+}})
 const spray=puddleSpray(scene,{budget:software?34:92,reduced:reduceMotion})
 let wet=false,timedWeather=false
 function syncWeather(timed){
@@ -549,7 +562,6 @@ $('weather').onclick=()=>{
   if(timedWeather)return
   preference.toggle(false)
   syncWeather(false)
-  rain.draw(performance.now(),speed)
 }
 syncWeather(false)
 let savedPaint
@@ -576,7 +588,7 @@ function garage(open){
 $('customize').onclick=()=>garage(true)
 $('done').onclick=()=>garage(false)
 function drawScene(time,force=false){
-  if(wet)wetSurface.draw({camera,asphalt,hide:[shade,spray.mesh],frame:f(index),time,force})
+  if(wet)wetSurface.draw({camera,asphalt,hide:[shade,spray.mesh,rain.mesh],frame:f(index),time,force})
   renderer.render(scene,camera)
 }
 $('photo').onclick=()=>{
@@ -599,13 +611,14 @@ if(garageView){
   if(dirty){view();drawScene(t,true);dirty=false}
   return
 }
-if(software&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!pad.axis&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
+if(software&&!wet&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!pad.axis&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
 if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
 for(let i=0;i<12&&!paused;i++)drive(dt/12)
 view();hud();lake.material.uniforms.time.value=t*.001
 if(software)for(let o of scene.children)if(o.userData.range)o.visible=o.boundingSphere.center.distanceTo(pos)<o.userData.range+o.boundingSphere.radius
 spray.update({car,camera,dt,speed,active:wet})
-drawScene(t);rain.draw(t,speed);$('loading').hidden=true
+rain.update({center:pos,index,camera,dt})
+drawScene(t);$('loading').hidden=true
 }
 requestAnimationFrame(animate)

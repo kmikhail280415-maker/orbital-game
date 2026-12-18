@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#161b24"><link rel="icon" href="data:,"><title>Alpine Run · Прибрежный город</title><link rel="stylesheet" href="./city.css"></head>
+<body><canvas id="world" aria-label="Улицы прибрежного города"></canvas><header><div><small>ALPINE RUN / СВОБОДНАЯ ЕЗДА</small><h1>Прибрежный город</h1></div><div class="actions"><button id="weather" type="button" aria-pressed="true">Дождь</button><a href="../">LANS</a></div></header>
+<aside id="nav"><canvas id="map" width="220" height="220" aria-label="Мини-карта"></canvas><label for="destination">Точка на карте</label><select id="destination"><option value="">Без цели</option></select><output id="waypoint"></output></aside>
+<div id="hud"><span id="speed">0</span> <small>км/ч</small><p id="hint">Северный выезд ведёт в Альпы</p></div>
+<div id="controls" aria-label="Управление"><div><button data-drive="left" aria-label="Левый поворот">‹</button><button data-drive="right" aria-label="Правый поворот">›</button></div><div><button data-drive="brake">Тормоз</button><button data-drive="gas">Газ</button></div></div>
+<p id="keys">Стрелки / WASD · пробел — ручник · R — вернуться на старт</p><div id="loading" role="status">Загружается город…</div>
+<script type="module">import('./city-game.js').catch(e=>{console.error(e);document.getElementById('loading').textContent=/WebGL/i.test(e.message)?'Для города нужен браузер с WebGL 2.':'Не удалось загрузить город. Обновите страницу.'})</script></body></html>
