@@ -39,3 +39,5 @@ body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){displa
 #paintName{position:absolute;top:var(--edge);left:50%;transform:translateX(-50%);font:16px Race;text-shadow:0 2px 5px #000}
 @media(max-height:430px){#garage button{height:36px}#palette button{width:32px;height:32px}#palette{bottom:7px;padding:7px 11px}}
 @media(max-width:695px){header small{display:none}header h1{font-size:14px}nav{right:10px}#bend{top:calc(var(--edge) + 48px)}}
+#gap{position:absolute;left:50%;top:112%;transform:translateX(-50%);font:12px Race;background:#061727e0;color:#78eeff;border-radius:6px;padding:5px 10px}
+#hint:not(:empty)+#gap{display:none}

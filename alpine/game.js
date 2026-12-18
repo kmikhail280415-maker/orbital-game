@@ -1,3 +1,4 @@
+import {replay} from './replay.js'
 import {trial,clock} from './trial.js'
 import {cabin} from './cabin.js'
 import * as T from './engine.js'
@@ -161,6 +162,38 @@ let surge=0
 function reset(){surge=0;pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
 reset();orbit=.54;pitch=.19
 const lap=trial(L)
+const recording=replay()
+const ghost=new T.Group()
+ghost.visible=false
+scene.add(ghost)
+const ghostPaint=new T.MeshBasicMaterial({color:0x59eaff,transparent:true,depthWrite:false})
+const ghostTrim=new T.MeshBasicMaterial({color:0x087bb2,transparent:true,depthWrite:false})
+// Reuse exterior geometry only, without the cockpit, sound or collision logic.
+for(const name of ['body','glass','wheel_fl','wheel_fr','wheel_rl','wheel_rr']){
+  part(name).traverse(source=>{
+    if(!source.isMesh)return
+    const copy=new T.Mesh(source.geometry,name==='body'?ghostPaint:ghostTrim)
+    copy.applyMatrix4(source.matrixWorld)
+    ghost.add(copy)
+  })
+}
+let rival=null
+function showRival(){
+  rival=lap.active&&!garageView?recording.at(lap.elapsed):null
+  ghost.visible=false
+  $('gap').hidden=!rival||!lap.elapsed
+  if(!rival)return
+  const delta=Math.round(lap.progress-rival.progress)
+  $('gap').textContent=delta===0?'Вровень с рекордом':(delta>0?'Опережение ':'Отставание ')+abs(delta)+' м'
+  ghost.position.set(rival.x,rival.y,rival.z)
+  const distance=pos.distanceTo(ghost.position)
+  if(distance<3||distance>160)return
+  ghost.visible=true
+  ghost.rotation.set(rival.pitch,rival.yaw,0,'YXZ')
+  ghostPaint.opacity=.4*clamp((distance-3)/5,0,1)
+  ghostTrim.opacity=ghostPaint.opacity*.7
+}
+
 let offset=0
 let finished=false
 const gate=new T.Group()
@@ -219,6 +252,7 @@ function setTrial(active){
     index=km=offset=0
     reset()
     lap.start()
+    recording.start(lap.best.at(-1),pos,yaw)
     placeGate()
     updateTiming()
   }
@@ -299,7 +333,10 @@ if(lap.active){
   const next=speed?pos.clone().sub(f(k).p).dot(f(k).dir):offset
   lap.advance(dt,(k-index)*step+next-offset,forward*speed<-.5)
   offset=next
-  if(!lap.active)finish()
+  if(!lap.active){
+    if(lap.record)recording.save(lap.elapsed,pos,yaw,car.rotation.x,L)
+    finish()
+  }
   else if(before!==lap.splits.length)placeGate()
 }
 index=wrap(k)
@@ -311,6 +348,7 @@ speed*=1-.64*abs(sin(diff));yaw=angle+Math.round(diff/pi)*pi
 }else if(abs(off)>4.35)speed*=exp(-dt*.9)
 pos.y=p.y+dir.y*delta.dot(dir)+.004
 car.position.copy(pos);car.rotation.set(Math.asin(dir.y)*cos(yaw-Math.atan2(-dir.x,-dir.z)),yaw,turn*min(.032,abs(speed)*.0015),'YXZ')
+if(lap.active)recording.record(lap.elapsed,pos,yaw,car.rotation.x,lap.progress)
 for(let n of ['fl','fr','rl','rr'])part('wheel_'+n).rotation.set(spin-pi/2,n[0]==='f'?turn*.35:0,0,'YXZ')
 steering.quaternion.copy(neutral)
 steering.rotateY(-turn*1.4)
@@ -318,6 +356,7 @@ if(lights)lights.emissiveIntensity=stop||brake?2:.26
 if(!drag&&abs(speed)>.05){orbit*=exp(-dt*3);pitch+=(.17-pitch)*(1-exp(-dt*3))}
 }
 function view(){
+showRival()
 part('glass').visible=mode!==2
 document.querySelector('footer').hidden=mode===2
 let a=yaw+orbit,d=(mode?10:6.65)+abs(speed)*.024+surge
@@ -385,6 +424,9 @@ for(let j=-100;j<=100;j++)c.lineTo(...point(f(index+j).at(-16)))
 for(let j=100;j>=-100;j--)c.lineTo(...point(f(index+j).at(-260)))
 c.fillStyle='#48809990';c.fill()
 c.beginPath();P.forEach(p=>c.lineTo(...point(p)));c.strokeStyle='#ffffffed';c.lineWidth=27;c.stroke();c.strokeStyle='#263542';c.lineWidth=18;c.stroke()
+if(rival){
+  c.beginPath();c.arc(...point(rival),17,0,2*pi);c.fillStyle='#59eaff';c.fill();c.strokeStyle='#04283c';c.lineWidth=4;c.stroke()
+}
 if(lap.active){
   c.beginPath();c.arc(...point(gate.position),21,0,2*pi);c.fillStyle='#ffcc49';c.fill();c.strokeStyle='white';c.lineWidth=5;c.stroke()
 }
