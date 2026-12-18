@@ -55,3 +55,6 @@ body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){displa
  #steerPad.held span{background:var(--red)}
  #overlay,#overlay *{touch-action:pan-y}
 }
+.reverse #world{transform:scaleX(-1)}
+#guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.reverse footer{display:none}

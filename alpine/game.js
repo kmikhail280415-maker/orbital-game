@@ -1,3 +1,4 @@
+import {reverseCamera} from './reverse.js'
 import {steeringControl} from './steering.js'
 import {skidMarks} from './skid.js'
 import {roadAudio} from './roadAudio.js'
@@ -370,6 +371,8 @@ steering.rotateY(-turn*1.4)
 if(lights)lights.emissiveIntensity=stop||brake?2:.26
 if(!drag&&abs(speed)>.05){orbit*=exp(-dt*3);pitch+=(.17-pitch)*(1-exp(-dt*3))}
 }
+const rearView=reverseCamera(camera,car,$('guides'))
+let reversing=false
 function view(){
 aimLights(turn)
 showRival()
@@ -386,6 +389,9 @@ camera.position.copy(car.localToWorld(mode===2?new V(-.346,1.032,.133):new V(0,1
 camera.quaternion.copy(car.quaternion);camera.rotateX(mode===2?-.15:-.06)
 }
 camera.fov=garageView?48:mode===2?74:(camera.aspect<1?69:52)+abs(speed)*.13;camera.updateProjectionMatrix()
+if(speed<-.55)reversing=true
+if(speed>=0)reversing=false
+rearView(reversing&&!garageView,turn,abs(speed),keys.Space)
 dome.position.copy(pos);dome.position.y-=105;sun.target.position.copy(pos);sun.position.copy(pos).add(new V(-35,51,20))
 }
 const ctx=$('dial').getContext('2d'),map=$('map').getContext('2d')
@@ -422,7 +428,7 @@ if(lap.active)updateTiming()
 let v=Math.round(abs(speed)*3.6),gear=min(7,1+Math.floor(v/44))
 rpm=.1+.87*v/44
 if(gear>1)rpm=.53+.42*(v-(gear-1)*44)/44
-if(mode===2)updateCabin(performance.now(),v,speed<0?"R":v?gear:"N",rpm)
+if(mode===2&&!reversing)updateCabin(performance.now(),v,speed<0?"R":v?gear:"N",rpm)
 if(audio){roadSound(abs(speed),slip,mode===2);gain.gain.setTargetAtTime($('sound').classList.contains('on')?.027:0,audio.currentTime,.06);osc.forEach(([o,k])=>o.frequency.setTargetAtTime(k*(17+rpm*115),audio.currentTime,.04))}
 let c=ctx;c.clearRect(0,0,520,490);c.save();c.translate(260,267)
 let bg=c.createRadialGradient(0,0,70,0,0,225);bg.addColorStop(0,'#09121bac');bg.addColorStop(1,'#09121b00');c.fillStyle=bg;c.fillRect(-230,-230,460,460)
