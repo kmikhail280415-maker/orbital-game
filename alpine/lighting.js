@@ -6,7 +6,7 @@ const presets=[
   {name:'Ночь',sun:0x8abaff,power:.24,sky:0x243966,ambient:.17,env:.19,fog:0x102044,haze:.00225,lamps:285,water:[.014,.035,.105]}
 ]
 
-export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu}){
+export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,menu}){
   const lamps=[]
   const lenses=new Set()
   model.traverse(o=>{
@@ -43,6 +43,7 @@ export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu})
     }
     red.emissive.set(index===2?0xbc1806:0)
     paint.emissive.set(index===2?0x454d54:0)
+    edgeStud.emissiveIntensity=index===2?1.75:weather?.95:index===1?.66:.15
     Array.from(menu.children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
   }
   presets.forEach(({name},index)=>{

@@ -1,4 +1,5 @@
 import {rainStreaks,traction,weatherPreference} from './weather.js'
+import {findBends,curveSigns} from './roadside.js'
 import {routeMap} from './route.js'
 import {reverseCamera} from './reverse.js'
 import {steeringControl} from './steering.js'
@@ -76,6 +77,7 @@ let p=P[wrap(i)],dir=P[wrap(i+1)].clone().sub(P[wrap(i-1)]).normalize(),r=new V(
 return {p,dir,r,at:(x,y=0)=>p.clone().addScaledVector(r,x).add(new V(0,y,0))}
 }
 const F=Array.from({length:N},(_,i)=>frame(i)),f=i=>F[wrap(i)]
+const bends=findBends(N,f)
 function strip(cols,m,scale=1,across=1){
 let v=[],uv=[],idx=[]
 for(let i=0;i<=N;i++)cols.forEach(([x,y,u],j)=>{
@@ -103,6 +105,7 @@ if(!batches.has(m))batches.set(m,{g,arr:[]})
 dummy.position.copy(p);dummy.rotation.set(x,y,z,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();batches.get(m).arr.push(dummy.matrix.clone())
 }
 const black=mat(0x222326),red=mat(0xff3816),stone=mat(0xb5b7b5,rock),boulder=new T.DodecahedronGeometry(1,1)
+const edgeStud=new T.MeshLambertMaterial({color:0xffd28a,emissive:0xa65b13,emissiveIntensity:.15})
 rock.repeat.set(5,3)
 function pine(){
 let c=document.createElement('canvas');c.width=512;c.height=1024;let b=c.getContext('2d')
@@ -123,6 +126,24 @@ b.fillStyle='#ce170e';b.beginPath();b.arc(256,256,255,0,2*pi);b.fill()
 b.fillStyle='white';b.beginPath();b.arc(256,256,202,0,2*pi);b.fill()
 b.font='bold 254px Arial';b.fillStyle='#14151a';b.textAlign='center';b.fillText('80',256,345)
 })
+function chevronBoard(left){
+  return decal(b=>{
+    b.fillStyle='#161f28';b.fillRect(0,0,512,256)
+    b.strokeStyle='#ffe1a0';b.lineWidth=12;b.strokeRect(9,9,494,238)
+    b.fillStyle='#ffd062'
+    if(left){b.translate(512,0);b.scale(-1,1)}
+    for(const x of [76,212,348]){
+      b.beginPath();b.moveTo(x,54);b.lineTo(x+50,54);b.lineTo(x+105,128)
+      b.lineTo(x+50,202);b.lineTo(x,202);b.lineTo(x+55,128);b.closePath();b.fill()
+    }
+  },512,256)
+}
+const turnBoard=[chevronBoard(false),chevronBoard(true)]
+for(const {index,left,side} of curveSigns(bends,N,step)){
+  const {at,dir}=f(index),yaw=Math.atan2(-dir.x,-dir.z),x=side*7
+  instance(cube,rail,at(x,.72),.09,1.44,.095,yaw)
+  instance(plane,turnBoard[+left],at(x,1.45).addScaledVector(dir,-.07),1.6,.8,1,yaw)
+}
 for(let i=0;i<N;i++){
 let {at,dir,r}=f(i),yaw=Math.atan2(-dir.x,-dir.z)
 if(i%145===14){
@@ -132,6 +153,7 @@ instance(plane,limit,at(6.65,2.63).addScaledVector(dir,-.07),1.05,1.05,1,yaw)
 if(i%5===0)instance(cube,paint,at(0,.009),.15,.008,3.8,yaw,Math.asin(dir.y))
 for(let s of [-1,1]){
 if(i%2===0)instance(cube,rail,at(s*6.23,.35),.13,.84,.13,yaw)
+if(i%10===0)instance(cube,edgeStud,at(s*4.94,.011),.11,.022,.22,yaw,Math.asin(dir.y))
 if(i%8===0){
 instance(cube,black,at(s*6.1,.83),.12,.26,.11,yaw)
 instance(cube,s===1?red:paint,at(s*6.1,.866),.1,.11,.13,yaw)
@@ -152,7 +174,7 @@ for(let i=0;i<N;i+=2){
 }
 for(let [m,{g,arr}] of batches){for(let i=0;i<arr.length;i+=64){
 let chunk=arr.slice(i,i+64),o=new T.InstancedMesh(g,m,chunk.length)
-chunk.forEach((a,j)=>o.setMatrixAt(j,a));o.receiveShadow=true;o.castShadow=m!==paint;scene.add(o)
+chunk.forEach((a,j)=>o.setMatrixAt(j,a));o.receiveShadow=true;o.castShadow=m!==paint&&m!==edgeStud&&!turnBoard.includes(m);scene.add(o)
 if(software&&m!==paint){
 o.computeBoundingSphere()
 o.userData.range=m===stone?220:trees.includes(m)?1100:260
@@ -419,18 +441,6 @@ rearView(reversing&&!garageView,turn,abs(speed),keys.Space)
 dome.position.copy(pos);dome.position.y-=105;sun.target.position.copy(pos);sun.position.copy(pos).add(new V(-35,51,20))
 }
 const ctx=$('dial').getContext('2d'),map=$('map').getContext('2d')
-// Compare the road tangents across a 60 m window. Keep a single apex per bend.
-const bends=[]
-for(let j=0;j<N;j++){
-  const a=f(j-15).dir,b=f(j+15).dir
-  const angle=Math.atan2(a.z*b.x-a.x*b.z,a.dot(b))
-  if(abs(angle)<.47)continue
-  const prev=bends.at(-1)
-  if(prev&&j-prev.last<30&&angle*prev.angle>0){
-    prev.last=j
-    if(abs(angle)>abs(prev.angle))Object.assign(prev,{j,angle})
-  }else bends.push({j,angle,last:j})
-}
 const arrow=$('bend').querySelector('svg')
 function roadbook(){
   let bend,distance=clamp(speed*4,80,230)
@@ -504,7 +514,7 @@ for(const [name,color] of paintOptions){
   }
   $('palette').append(b)
 }
-const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu:$('lighting')})
+const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,menu:$('lighting')})
 const preference=weatherPreference(()=>localStorage)
 const rain=rainStreaks($('rain'),{budget:software?58:115,reduced:reduceMotion})
 let wet=false,timedWeather=false
