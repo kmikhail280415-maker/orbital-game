@@ -1,4 +1,5 @@
 import {gameViewport} from './landscape.js'
+import {cameraSpec} from './city-camera.js'
 import * as T from './engine.js'
 import {CITY,CITY_LOTS,onStreet,atAlpineExit,advanceCity} from './city-map.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
@@ -40,6 +41,8 @@ ferrari.traverse(o=>{
   }
 })
 const wheels=['fl','fr','rl','rr'].map(n=>part('wheel_'+n))
+const steering=part('steering_wheel'),steeringNeutral=steering?.quaternion.clone(),windshield=part('glass')
+const initialGlass=windshield?.visible??true
 const road=rainyRoad({T,renderer:render,scene,map:roadtex,enabled:!lite})
 const asphaltDry=new T.MeshLambertMaterial({color:0x777d84,map:roadtex,side:T.DoubleSide})
 const roadMesh=(()=>{
@@ -209,7 +212,7 @@ const rain=worldRain(scene,{lite,reduced,ground:({center},rand)=>{
 }})
 const spray=puddleSpray(scene,{budget:lite?34:92,reduced})
 let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,rideY=.005,selected=-1,reached=false,leaving=false
-let last=performance.now(),farView=false,sound=null,photoTimer
+let last=performance.now(),cabinView=false,sound=null,photoTimer
 const keys=new Set(),touches=new Map()
 const map=$('map').getContext('2d')
 const mapX=v=>16+(v-bounds[0])/(bounds[1]-bounds[0])*188,mapZ=v=>16+(v-bounds[2])/(bounds[3]-bounds[2])*188
@@ -248,15 +251,23 @@ function updateWeather(){
 $('weather').onclick=()=>{wet=!wet;updateWeather()}
 updateWeather()
 function flipCamera(){
-  farView=!farView;resetCamera=true
-  $('cameraView').textContent=farView?'Камера: широко':'Камера: низко'
-  $('cameraView').setAttribute('aria-pressed',String(farView))
+  cabinView=!cabinView;resetCamera=true
+  const spec=cameraSpec(cabinView,wet,speed)
+  camera.fov=spec.fov;camera.updateProjectionMatrix()
+  if(windshield)windshield.visible=cabinView?false:initialGlass
+  $('cameraView').textContent=cabinView?'Камера: салон':'Камера: снаружи'
+  $('cameraView').setAttribute('aria-pressed',String(cabinView))
+  $('view').setAttribute('aria-pressed',String(cabinView))
+  $('view').setAttribute('aria-label',cabinView?'Вид снаружи':'Вид из салона')
+  $('view').title=cabinView?'Вид снаружи':'Вид из салона'
 }
+$('view').onclick=()=>{flipCamera();$('view').blur()}
 $('cameraView').onclick=flipCamera
 const menu=$('menu')
 function pause(){
   clear()
-  if(menu.open){menu.close();$('pause').blur()}else menu.showModal()
+  if(menu.open){menu.close();$('pauseShade').hidden=true;$('pause').blur()}
+  else{menu.show();$('pauseShade').hidden=false;$('resume').focus()}
   sound?.update({speed,wet,paused:menu.open})
 }
 $('pause').onclick=$('resume').onclick=pause
@@ -302,7 +313,7 @@ for(const b of document.querySelectorAll('[data-drive]')){
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=up
 }
 function button(k){return keys.has(k)||[...touches.values()].includes(k)}
-const desired=new V(),look=new V(),center=new V(),dir=new V(0,0,-1),right=new V(1,0,0)
+const desired=new V(),look=new V(),center=new V(),eye=new V(),dir=new V(0,0,-1),right=new V(1,0,0)
 let resetCamera=true
 function update(dt){
   const gas=button('gas'),brake=button('brake'),hand=button('hand')
@@ -328,10 +339,18 @@ function update(dt){
   for(const m of tail)m.emissiveIntensity=brake||hand?2.3:.61
   spin-=speed*dt/.35
   wheels.forEach((wheel,i)=>{if(wheel)wheel.rotation.set(spin-Math.PI/2,i<2?steer*.28:0,0,'YXZ')})
-  const dist=(farView?7.55:5.15)+Math.abs(speed)*.042
-  desired.set(x-Math.sin(yaw)*dist,rideY+(farView?3.45:wet?2.30:2.62),z+Math.cos(yaw)*dist)
-  if(resetCamera||reduced.matches){camera.position.copy(desired);resetCamera=false}else camera.position.lerp(desired,1-Math.exp(-10*dt))
-  look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
+  if(steering){steering.quaternion.copy(steeringNeutral);steering.rotateY(steer*1.4)}
+  const spec=cameraSpec(cabinView,wet,speed)
+  if(spec.cabin){
+    eye.fromArray(spec.eye)
+    camera.position.copy(car.localToWorld(eye));camera.quaternion.copy(car.quaternion);camera.rotateX(spec.tilt)
+  }else{
+    const dist=spec.distance
+    desired.set(x-Math.sin(yaw)*dist,rideY+spec.height,z+Math.cos(yaw)*dist)
+    if(resetCamera||reduced.matches){camera.position.copy(desired);resetCamera=false}
+    else camera.position.lerp(desired,1-Math.exp(-10*dt))
+    look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
+  }
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
   $('speed').textContent=Math.round(Math.abs(speed)*3.6)
   $('gear').textContent=speed<-.25?'R':'D'

@@ -1,4 +1,4 @@
-const V='orbita-v7',F=['./','index.html','manifest.webmanifest','clash.html','art/orbit.js','art/lans.css','art/front.css','art/clash.css','art/lans.png','art/alpine.jpg','art/worlds.png','art/russo.ttf','alpine/city.html','alpine/city.css','alpine/landscape.css','alpine/landscape.js'];
+const V='orbita-v8',F=['./','index.html','manifest.webmanifest','clash.html','art/orbit.js','art/lans.css','art/front.css','art/clash.css','art/lans.png','art/alpine.jpg','art/worlds.png','art/russo.ttf','alpine/city.html','alpine/city.css','alpine/landscape.css','alpine/landscape.js','alpine/city-camera.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&/^orbita-v\d+$/.test(x)).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;
