@@ -15,6 +15,18 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 @media(max-width:960px){footer{display:none}}
 @media(pointer:coarse),(max-width:680px){#touch{display:flex!important;bottom:16px;width:100%;padding:0 15px;gap:7px}#touch button{width:57px;height:57px;font:23px Race}#map{width:105px;bottom:88px}#dial{width:146px;bottom:75px}nav{gap:5px}nav button{width:36px;height:36px}small{font-size:8px;letter-spacing:1px}h1{font-size:18px}}
 .back{font:16px Race;text-decoration:none}#overlay{overflow:auto;padding:12px;align-content:safe center}#overlay p{margin:10px auto}@media(max-height:440px){#overlay p{margin:5px auto}}
+#rotate{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;border:0;color:white;text-align:center;background:linear-gradient(#08122170,#081221ed 44%,#081221 85%),url(../art/alpine.jpg) center top/auto 49% no-repeat,#081221;overflow:auto;touch-action:pan-y}
+#rotate[open]{display:flex;flex-direction:column;align-items:center;justify-content:safe center}
+#rotate h1{font-size:22px;margin-bottom:clamp(24px,9vh,100px)}
+#rotate svg{width:106px;height:106px;stroke-width:3;filter:drop-shadow(0 3px 10px #0008)}
+#rotate h2{font:clamp(23px,6.8vw,34px)/1.1 Race;margin:20px 0 10px}
+#rotate p{font-size:16px;line-height:1.45;max-width:310px;margin:0 auto;color:#c5d1de}
+#rotate button{margin:22px 0 0;width:auto;padding:0 25px;background:var(--red);font:16px Race}
+#rotate a{margin-top:24px;padding:10px;font-size:15px}
+@media(prefers-reduced-motion:no-preference){
+  #phone{transform-origin:50px 50px;animation:turn 2.5s ease-in-out infinite}
+  @keyframes turn{0%,14%{transform:rotate(0)}60%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
+}
 </style></head><body>
 <canvas id="world"></canvas><div id="shade"></div>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Итальянские Альпы</small></header>
@@ -26,9 +38,56 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 <div id="touch"><button data-code="KeyA">‹</button><button data-code="KeyD">›</button><button style="margin-left:auto" data-code="KeyS">−</button><button style="background:#ff402bcc" data-code="KeyW">+</button></div>
 <div id="overlay" hidden><h1>ПАУЗА</h1><p>Ferrari 458 Italia · <span id="distance"></span><br>Потяни за экран, чтобы осмотреть машину</p><button id="resume">Продолжить</button><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 <div id="loading">ALPINE RUN<br><progress style="accent-color:#ff402b;margin:20px auto"></progress><a href="../" style="font:16px Arial">← Все игры Lans</a></div>
+<dialog id="rotate" aria-labelledby="rotateTitle" aria-describedby="rotateHelp">
+  <h1><i></i><i></i><i></i>ALPINE RUN</h1>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <g id="phone"><rect x="31" y="16" width="38" height="68" rx="7" fill="#091525"/><path d="M45 76h10"/></g>
+    <path stroke="#ff654b" d="M70 7Q93 17 93 41l-8-8m8 8 5-10M30 93Q7 83 7 59l8 8m-8-8-5 10"/>
+  </svg>
+  <h2 id="rotateTitle">Поверни экран</h2>
+  <p id="rotateHelp">Для поездки держи устройство горизонтально. Если экран не поворачивается, включи автоповорот.</p>
+  <button id="landscape" hidden>Повернуть экран</button>
+  <a class="back" href="../">← Все игры Lans</a>
+</dialog>
 <script type="module">
-import('./game.js').catch(error=>{
-  console.error(error)
-  document.getElementById('loading').innerHTML='<p>Не удалось загрузить игру</p><a href="./">Повторить</a><p><a href="../">← Все игры Lans</a></p>'
-})
+const gate=document.getElementById('rotate')
+const button=document.getElementById('landscape')
+const portrait=matchMedia('(orientation: portrait)')
+const mobile=navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches
+let started=false
+gate.oncancel=e=>e.preventDefault()
+function syncOrientation(){
+  if(mobile&&portrait.matches){
+    if(!gate.open){
+      gate.showModal()
+      gate.dispatchEvent(new Event('blockdrive'))
+    }
+    return
+  }
+  if(gate.open)gate.close()
+  if(started)return
+  started=true
+  import('./game.js').catch(error=>{
+    console.error(error)
+    document.getElementById('loading').innerHTML='<p>Не удалось загрузить игру</p><a href="./">Повторить</a><p><a href="../">← Все игры Lans</a></p>'
+  })
+}
+portrait.addEventListener('change',syncOrientation)
+window.addEventListener('pageshow',syncOrientation)
+syncOrientation()
+if(mobile&&screen.orientation?.lock){
+  async function lockLandscape(){
+    try{await screen.orientation.lock('landscape')}
+    catch{button.hidden=false}
+  }
+  button.onclick=async()=>{
+    try{
+      if(!document.fullscreenElement&&document.fullscreenEnabled)await document.documentElement.requestFullscreen()
+    }catch{/* Some browsers only allow a manual turn. */}
+    await lockLandscape()
+    if(gate.open)button.hidden=true
+  }
+  lockLandscape()
+  window.addEventListener('pagehide',()=>screen.orientation.unlock())
+}
 </script></body></html>

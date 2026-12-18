@@ -169,7 +169,14 @@ for(let k of [1,2,3,4,4.025,6,8]){let o=audio.createOscillator();o.type=k===2?'t
 let on=$('sound').classList.toggle('on')
 $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5')
 }
+const orientationGate=$('rotate')
+orientationGate.addEventListener('blockdrive',()=>{
+  keys={};drag=null;turn=0
+  if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
+})
+orientationGate.addEventListener('close',()=>{dirty=true;last=performance.now()})
 window.onkeydown=e=>{
+if(orientationGate.open)return
 if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
 if(e.repeat)return
 if(e.code==='Escape'||e.code==='KeyP')toggle()
@@ -180,7 +187,7 @@ if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};if(speed&&!paused)toggle()}
+window.onblur=()=>{keys={};if(speed&&!paused&&!orientationGate.open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
@@ -259,7 +266,7 @@ let dirty=true,low=false; addEventListener("resize",()=>dirty=true);document.add
 function animate(t){
 requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
-if(paused)return
+if(paused||orientationGate.open)return
 if(software&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
 if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
