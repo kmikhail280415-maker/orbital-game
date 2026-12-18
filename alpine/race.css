@@ -41,3 +41,7 @@ body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){displa
 @media(max-width:695px){header small{display:none}header h1{font-size:14px}nav{right:10px}#bend{top:calc(var(--edge) + 48px)}}
 #gap{position:absolute;left:50%;top:112%;transform:translateX(-50%);font:12px Race;background:#061727e0;color:#78eeff;border-radius:6px;padding:5px 10px}
 #hint:not(:empty)+#gap{display:none}
+#lighting{position:absolute;left:var(--edge);top:50%;transform:translateY(-50%);display:grid;gap:5px}
+#lighting button{height:38px;padding:0 13px;font-size:13px}
+#lighting button[aria-pressed=true]{background:#fff;color:#121b27}
+@media(max-height:350px){#lighting button{height:30px}}

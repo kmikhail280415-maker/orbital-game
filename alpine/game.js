@@ -1,3 +1,4 @@
+import {lighting} from './lighting.js'
 import {replay} from './replay.js'
 import {trial,clock} from './trial.js'
 import {cabin} from './cabin.js'
@@ -28,7 +29,8 @@ const sun=new T.DirectionalLight(0xffe4c2,2.7)
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
 Object.assign(sun.shadow.camera,{near:1,far:145,left:-38,right:38,bottom:-38,top:38})
 sun.shadow.bias=-.00015;sun.shadow.normalBias=.018
-scene.add(sun,sun.target,new T.HemisphereLight(0xdfefff,0x70645b,.88))
+const ambient=new T.HemisphereLight(0xdfefff,0x70645b,.88)
+scene.add(sun,sun.target,ambient)
 function mesh(g,m,parent=scene){let o=new T.Mesh(g,m);parent.add(o);o.receiveShadow=true;return o}
 const mat=(color,map)=>new T.MeshLambertMaterial({color,map:map||null,side:T.DoubleSide})
 const car=new T.Group(),model=gltf.scene.children[0];scene.add(car);car.add(model)
@@ -149,11 +151,11 @@ o.userData.range=m===stone?220:trees.includes(m)?1100:260
 }
 }}
 let lake=mesh(new T.PlaneGeometry(1900,1800),new T.ShaderMaterial({
-uniforms:{sky:{value:sky},time:{value:0}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-fragmentShader:`uniform sampler2D sky;uniform float time;varying vec3 p;
+uniforms:{tint:{value:new V(1,1,1)},sky:{value:sky},time:{value:0}},vertexShader:`varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+fragmentShader:`uniform vec3 tint;uniform sampler2D sky;uniform float time;varying vec3 p;
 void main(){vec3 d=normalize(p-cameraPosition);float w=sin(p.x*3.+sin(p.z*4.+time)+time)*sin(p.z*4.+p.x*2.-time);vec3 r=reflect(d,normalize(vec3(.009*w,1.,.011*w)));
 vec3 c=texture2D(sky,vec2(.5+(atan(r.z,r.x)+1.36)/6.283,.5+asin(r.y)/3.14159)).rgb;
-gl_FragColor=vec4(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.009*w,1.);
+gl_FragColor=vec4(tint*(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.009*w),1.);
 #include <colorspace_fragment>
 }`}))
 lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
@@ -356,6 +358,7 @@ if(lights)lights.emissiveIntensity=stop||brake?2:.26
 if(!drag&&abs(speed)>.05){orbit*=exp(-dt*3);pitch+=(.17-pitch)*(1-exp(-dt*3))}
 }
 function view(){
+aimLights(turn)
 showRival()
 part('glass').visible=mode!==2
 document.querySelector('footer').hidden=mode===2
@@ -458,6 +461,7 @@ for(const [name,color] of paintOptions){
   }
   $('palette').append(b)
 }
+const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu:$('lighting')})
 let savedPaint
 try{savedPaint=localStorage.getItem('alpine.paint')}catch{}
 paintCar(savedPaint)
