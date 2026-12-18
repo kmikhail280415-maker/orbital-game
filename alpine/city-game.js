@@ -2,6 +2,7 @@ import * as T from './engine.js'
 import {CITY,onStreet,atAlpineExit,advanceCity} from './city-map.js'
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {worldRain} from './world-rain.js'
+import {cityLighting,compass,createCitySound,nearestLampIndices} from './city-atmosphere.js'
 const $=id=>document.getElementById(id),V=T.Vector3
 const render=new T.WebGLRenderer({canvas:$('world'),antialias:true})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(57,1,.08,770)
@@ -119,6 +120,7 @@ for(const z of zs)for(let x=xs[0]-4;x<xs.at(-1);x+=4.35){
     box(stripe,x,.01,z+side*5.64,3.91,.016,.11)
   }
 }
+const lampPositions=[]
 for(const x of xs)for(const z of zs){
   for(const side of [-1,1]){
     if(onStreet(x,z+side*7.6))for(let i=-4;i<=4;i++)box(stripe,x+i*1.03,.019,z+side*7.6,.45,.015,2.05)
@@ -127,6 +129,7 @@ for(const x of xs)for(const z of zs){
   box(pole,x+6.65,2.46,z+6.65,.105,4.95,.105)
   box(pole,x+5.8,4.87,z+6.65,1.75,.10,.10)
   box(glass,x+4.96,4.75,z+6.65,.37,.14,.26)
+  lampPositions.push({x:x+4.96,z:z+6.65})
 }
 for(let z=zs[0]-11;z>bounds[2]+4;z-=4)box(amber,0,.009,z,.13,.015,2.5)
 const gateZ=CITY.exit.z+5
@@ -143,13 +146,31 @@ for(const [m,arr] of items){
   o.receiveShadow=true;o.castShadow=facades.includes(m)||m===roof||m===pole
   scene.add(o)
 }
+const lamps=cityLighting(scene,car,lampPositions,lite)
+const glowTexture=makeTexture(64,64,g=>{
+  const fade=g.createRadialGradient(32,32,1,32,32,30)
+  fade.addColorStop(0,'#ffecbbca');fade.addColorStop(.26,'#ffda9866');fade.addColorStop(1,'#ffcf8000')
+  g.fillStyle=fade;g.fillRect(0,0,64,64)
+})
+const bloom=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:glowTexture,opacity:.52,transparent:true,depthWrite:false}),lite?8:16)
+bloom.count=0;bloom.frustumCulled=false;bloom.renderOrder=2;scene.add(bloom)
+const bloomPose=new T.Object3D()
+function drawLampGlow(){
+  const close=wet?nearestLampIndices(lampPositions,x,z,lite?8:16):[]
+  close.forEach((index,i)=>{
+    bloomPose.position.copy(lamps.haloPoints[index])
+    bloomPose.quaternion.copy(camera.quaternion);bloomPose.scale.set(1.50,.87,1);bloomPose.updateMatrix()
+    bloom.setMatrixAt(i,bloomPose.matrix)
+  })
+  bloom.count=close.length;bloom.instanceMatrix.needsUpdate=true
+}
 const rain=worldRain(scene,{lite,reduced,ground:({center},rand)=>{
   const x=center.x+(rand()-.5)*36,z=center.z+(rand()-.5)*44
   return {x,y:onStreet(x,z)?0:.105,z,receiver:onStreet(x,z)}
 }})
 const spray=puddleSpray(scene,{budget:lite?34:92,reduced})
 let wet=true, x=CITY.start.x,z=CITY.start.z,yaw=0,speed=0,steer=0,spin=0,selected=-1,reached=false,leaving=false
-let last=performance.now()
+let last=performance.now(),farView=false,sound=null,photoTimer
 const keys=new Set(),touches=new Map()
 const map=$('map').getContext('2d')
 const mapX=v=>16+(v-bounds[0])/(bounds[1]-bounds[0])*188,mapZ=v=>16+(v-bounds[2])/(bounds[3]-bounds[2])*188
@@ -182,15 +203,58 @@ function updateWeather(){
   roadMesh.material=wet?road.material:asphaltDry
   scene.background.set(wet?0xa7b1b6:0xb9d7ec);scene.fog.color.set(wet?0xadb8bd:0xb5d0e1);scene.fog.density=wet?.009:.0048
   sun.intensity=wet?1.05:2.35;scene.environmentIntensity=wet?.75:.58
-  $('weather').textContent=wet?'Дождь':'Сухо';$('weather').setAttribute('aria-pressed',String(wet));rain.set(wet)
+  $('conditions').textContent=wet?'ДОЖДЬ':'СУХО';$('weather').textContent=wet?'Дождь':'Сухо';$('weather').setAttribute('aria-pressed',String(wet));rain.set(wet)
   if(!wet)spray.update({active:false})
 }
 $('weather').onclick=()=>{wet=!wet;updateWeather()}
 updateWeather()
+function flipCamera(){
+  farView=!farView;resetCamera=true
+  $('cameraView').textContent=farView?'Камера: широко':'Камера: низко'
+  $('cameraView').setAttribute('aria-pressed',String(farView))
+}
+$('cameraView').onclick=flipCamera
+const menu=$('menu')
+function pause(){
+  clear()
+  if(menu.open){menu.close();$('pause').blur()}else menu.showModal()
+  sound?.update({speed,wet,paused:menu.open})
+}
+$('pause').onclick=$('resume').onclick=pause
+menu.addEventListener('cancel',e=>{e.preventDefault();pause()})
+$('sound').onclick=async()=>{
+  try{
+    sound??=createCitySound(window.AudioContext||window.webkitAudioContext)
+    if(!sound)return
+    const on=await sound.toggle()
+    $('sound').textContent='Звук: '+(on?'вкл.':'выкл.')
+    $('sound').setAttribute('aria-pressed',String(on))
+    sound.update({speed,wet,paused:menu.open})
+  }catch{ $('sound').textContent='Звук недоступен' }
+}
+$('photo').onclick=()=>{
+  if(!$('loading').hidden)return
+  drawFrame(performance.now(),true)
+  $('world').toBlob(blob=>{
+    if(!blob)return
+    const url=URL.createObjectURL(blob),link=document.createElement('a')
+    link.download='Alpine-Run-City.png';link.href=url;link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+    $('photoNotice').textContent='Скачивание фото'
+    clearTimeout(photoTimer);photoTimer=setTimeout(()=>$('photoNotice').textContent='',1600)
+  },'image/png')
+  $('photo').blur()
+}
 const bind={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
 function clear(){keys.clear();touches.clear();document.querySelectorAll('[data-drive]').forEach(b=>b.classList.remove('active'))}
 const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;resetCamera=true}
-addEventListener('keydown',e=>{if(e.target.closest?.('button,select,a'))return;const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}if(e.code==='KeyR')reset()})
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!e.repeat){e.preventDefault();pause();return}
+  if(menu.open||e.target.closest?.('button,select,a'))return
+  const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
+  if(e.code==='KeyR')reset()
+  if(e.code==='KeyC'&&!e.repeat)flipCamera()
+})
 addEventListener('keyup',e=>keys.delete(bind[e.code]))
 addEventListener('blur',clear);document.addEventListener('visibilitychange',clear)
 for(const b of document.querySelectorAll('[data-drive]')){
@@ -224,26 +288,33 @@ function update(dt){
   for(const m of tail)m.emissiveIntensity=brake||hand?2.3:.61
   spin-=speed*dt/.35
   wheels.forEach((wheel,i)=>{if(wheel)wheel.rotation.set(spin-Math.PI/2,i<2?steer*.28:0,0,'YXZ')})
-  const dist=5.15+Math.abs(speed)*.042
-  desired.set(x-Math.sin(yaw)*dist,wet?2.30:2.62,z+Math.cos(yaw)*dist)
+  const dist=(farView?7.55:5.15)+Math.abs(speed)*.042
+  desired.set(x-Math.sin(yaw)*dist,farView?3.45:wet?2.30:2.62,z+Math.cos(yaw)*dist)
   if(resetCamera||reduced.matches){camera.position.copy(desired);resetCamera=false}else camera.position.lerp(desired,1-Math.exp(-10*dt))
   look.set(x+Math.sin(yaw)*3.1,.9,z-Math.cos(yaw)*3.1);camera.lookAt(look)
   sun.target.position.copy(center);sun.position.set(x-36,36,z+25)
   $('speed').textContent=Math.round(Math.abs(speed)*3.6)
+  $('gear').textContent=speed<-.25?'R':'D'
+  $('heading').textContent=compass(yaw)
   $('hint').textContent=z<zs[0]-2&&Math.abs(x)<9?'Прямо под знаком — выезд в Альпы':'Северный выезд ведёт в Альпы'
   drawMap()
 }
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();render.setPixelRatio(lite?1:Math.min(1.6,devicePixelRatio));render.setSize(innerWidth,innerHeight)}
 window.addEventListener('resize',resize);resize()
+function drawFrame(t,force=false){
+  lamps.update(x,z,steer,wet,t);drawLampGlow()
+  if(wet)road.draw({camera,asphalt:roadMesh,hide:[shadow,rain.mesh,spray.mesh],frame:{p:center.clone().setY(0),dir,r:right},time:t,force})
+  render.render(scene,camera)
+}
 function animate(t){
   if(leaving)return
   requestAnimationFrame(animate)
   const dt=Math.min(.05,(t-last)/1000);last=t
-  if(document.hidden)return
+  if(document.hidden||menu.open){sound?.update({speed,wet,paused:true});return}
   update(dt)
   rain.update({camera,center,dt})
   spray.update({car,camera,dt,speed,active:wet})
-  if(wet)road.draw({camera,asphalt:roadMesh,hide:[shadow,rain.mesh,spray.mesh],frame:{p:center.clone().setY(0),dir,r:right},time:t})
-  render.render(scene,camera);$('loading').hidden=true
+  sound?.update({speed,wet,paused:false})
+  drawFrame(t);$('loading').hidden=true
 }
 requestAnimationFrame(animate)
