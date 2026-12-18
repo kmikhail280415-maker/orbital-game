@@ -1,3 +1,4 @@
+import {rainStreaks,traction,weatherPreference} from './weather.js'
 import {routeMap} from './route.js'
 import {reverseCamera} from './reverse.js'
 import {steeringControl} from './steering.js'
@@ -84,7 +85,9 @@ if(i&&j){let a=k-cols.length;idx.push(a-1,a,k,k,k-1,a-1)}
 })
 let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return mesh(g,m)
 }
-strip([[-5.6,0],[5.6,0]],mat(0x858895,tar),10,10)
+const dryRoad=mat(0x858895,tar)
+const wetRoad=new T.MeshStandardMaterial({color:0x575f70,map:tar,side:T.DoubleSide,roughness:.27,metalness:.24,envMapIntensity:.8})
+const asphalt=strip([[-5.6,0],[5.6,0]],dryRoad,10,10)
 strip([[-10,-.075],[-5.55,-.015],[5.55,-.015],[10,-.075]],mat(0xe0dccf,dirt),6,6)
 strip([[-35,-26],[-17,-6],[-11,-1],[-8,-.058]],mat(0xbbc68a,grass),9,9)
 function hill(i){return 1.6+1.45*cos(i*.039)+.8*sin(i*.127)}
@@ -258,6 +261,7 @@ function setTrial(active){
   keys={}
   pad.reset()
   drag=null
+  syncWeather(active)
   if(active){
     index=km=offset=0
     reset()
@@ -349,12 +353,13 @@ let gas=+(!!(keys.KeyW||keys.ArrowUp)),stop=+(!!(keys.KeyS||keys.ArrowDown)),bra
 const input=pad.axis||((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.ArrowRight)))
 turn+=(input-turn)*(1-exp(-7*dt))
 let a=gas-stop
-if(a&&!brake)speed+=dt*a*(a*speed<0?18:a<0?5:10)
-speed=Math.sign(speed)*max(0,abs(speed)-dt*((brake?22:a?.18:1.9)+.00165*speed**2))
+const opposing=a*speed<0,grip=traction(wet)
+if(a&&!brake)speed+=dt*a*(opposing?18*grip.brake:(a<0?5:10)*grip.accel)
+speed=Math.sign(speed)*max(0,abs(speed)-dt*((brake?22*grip.brake:a?.18:1.9)+.00165*speed**2))
 speed=clamp(speed,-14,77)
 const acceleration=clamp((speed-previousSpeed)/dt,-20,10)
 surge+=((reduceMotion.matches?0:acceleration*.017)-surge)*(1-exp(-5*dt))
-yaw+=dt*turn*speed*(brake?1.6:1)*.29/(1+abs(speed)*.22+speed*speed*.011)
+yaw+=dt*turn*speed*(brake?1.6:1)*.29*grip.steer/(1+abs(speed)*.22+speed*speed*.011)
 pos.x-=sin(yaw)*speed*dt;pos.z-=cos(yaw)*speed*dt
 km+=abs(speed)*dt/1000;spin-=speed*dt/.35
 let best=Infinity,k=index
@@ -500,6 +505,29 @@ for(const [name,color] of paintOptions){
   $('palette').append(b)
 }
 const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu:$('lighting')})
+const preference=weatherPreference(()=>localStorage)
+const rain=rainStreaks($('rain'),{budget:software?58:115,reduced:reduceMotion})
+let wet=false,timedWeather=false
+function syncWeather(timed){
+  timedWeather=timed
+  wet=preference.active(timed)
+  asphalt.material=wet?wetRoad:dryRoad
+  aimLights.weather(wet)
+  rain.set(wet)
+  $('wetStatus').hidden=!wet
+  const button=$('weather')
+  button.hidden=timed
+  button.setAttribute('aria-pressed',String(wet))
+  button.textContent=wet?'Погода: дождь':'Погода: сухо'
+  dirty=true
+}
+$('weather').onclick=()=>{
+  if(timedWeather)return
+  preference.toggle(false)
+  syncWeather(false)
+  rain.draw(performance.now(),speed)
+}
+syncWeather(false)
 let savedPaint
 try{savedPaint=localStorage.getItem('alpine.paint')}catch{}
 paintCar(savedPaint)
@@ -549,6 +577,6 @@ if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100
 for(let i=0;i<12&&!paused;i++)drive(dt/12)
 view();hud();lake.material.uniforms.time.value=t*.001
 if(software)for(let o of scene.children)if(o.userData.range)o.visible=o.boundingSphere.center.distanceTo(pos)<o.userData.range+o.boundingSphere.radius
-renderer.render(scene,camera);$('loading').hidden=true
+renderer.render(scene,camera);rain.draw(t,speed);$('loading').hidden=true
 }
 requestAnimationFrame(animate)

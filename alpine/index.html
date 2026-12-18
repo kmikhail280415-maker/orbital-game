@@ -28,10 +28,11 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
   @keyframes turn{0%,14%{transform:rotate(0)}60%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
 }
 </style><link rel="stylesheet" href="./race.css"></head><body>
-<canvas id="world"></canvas><div id="shade"></div><canvas id="guides" aria-hidden="true" hidden></canvas>
+<canvas id="world"></canvas><div id="shade"></div><canvas id="rain" aria-hidden="true" hidden></canvas><canvas id="guides" aria-hidden="true" hidden></canvas>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Итальянские Альпы</small></header>
 <button id="trial" title="Начать круг с линии старта (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"/></svg>Круг на время</button>
 <div id="timing" hidden><b id="time"></b><span id="sector"></span><div id="progress"></div><div id="hint"></div><span id="gap" hidden></span></div>
+<div id="wetStatus" hidden>ДОЖДЬ · МОКРЫЙ АСФАЛЬТ</div>
 <div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="lighting" role="group" aria-label="Время суток"></div><div id="palette"></div></div>
 <nav><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
@@ -47,7 +48,7 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 <button data-code="KeyS" class="pedal"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Тормоз</button>
 <button data-code="KeyW" class="pedal gas"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>Газ</button>
 </div>
-<div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button>
+<div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
 <div class="raceActions" id="actions" hidden><button id="restart">Ещё раз</button><button id="leave">Свободная езда</button></div><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 <div id="loading">ALPINE RUN<br><progress style="accent-color:#ff402b;margin:20px auto"></progress><a href="../" style="font:16px Arial">← Все игры Lans</a></div>
 <dialog id="route" aria-label="Карта трассы">
@@ -92,7 +93,15 @@ function syncOrientation(){
   started=true
   import('./game.js').catch(error=>{
     console.error(error)
-    document.getElementById('loading').innerHTML='<p>Не удалось загрузить игру</p><a href="./">Повторить</a><p><a href="../">← Все игры Lans</a></p>'
+    const loading=document.getElementById('loading')
+    const webgl=/creating a webgl context/i.test(error?.message)||/error creating webgl context/i.test(error?.message)
+    const message=document.createElement('p')
+    message.textContent=webgl?'Для Alpine Run нужен WebGL 2. Попробуйте открыть игру в другом браузере.':'Не удалось загрузить игру'
+    const retry=document.createElement('a'),home=document.createElement('a')
+    retry.href='./';retry.textContent='Повторить'
+    home.href='../';home.textContent='← Все игры Lans'
+    const back=document.createElement('p');back.append(home)
+    loading.replaceChildren(message,retry,back)
   })
 }
 portrait.addEventListener('change',syncOrientation)

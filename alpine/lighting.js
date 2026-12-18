@@ -20,23 +20,26 @@ export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu})
     lamps.push(light)
   }
 
+  let weather=false,selected=0
   function apply(index){
+    selected=index
     const p=presets[index]
     sun.color.set(p.sun)
-    sun.intensity=p.power
-    ambient.intensity=p.ambient
-    scene.environmentIntensity=p.env
-    scene.fog.color.set(p.fog)
-    scene.fog.density=p.haze
-    dome.material.color.set(p.sky)
-    lake.material.uniforms.tint.value.set(...p.water)
+    sun.intensity=p.power*(weather?.52:1)
+    ambient.intensity=p.ambient*(weather?.88:1)
+    scene.environmentIntensity=p.env*(weather?.91:1)
+    scene.fog.color.set(weather?[0x647784,0x605161,0x172644][index]:p.fog)
+    scene.fog.density=p.haze*(weather?1.66:1)
+    dome.material.color.set(weather?[0x768490,0x886b79,0x243655][index]:p.sky)
+    lake.material.uniforms.tint.value.set(...p.water.map(x=>x*(weather?.82:1)))
+    const lampPower=weather?Math.max(67,p.lamps):p.lamps
     for(const lamp of lamps){
-      lamp.visible=p.lamps>0
-      lamp.intensity=p.lamps
+      lamp.visible=lampPower>0
+      lamp.intensity=lampPower
     }
     for(const lens of lenses){
       lens.emissive.set(0xe1f6ff)
-      lens.emissiveIntensity=p.lamps?2:0
+      lens.emissiveIntensity=lampPower?2:0
     }
     red.emissive.set(index===2?0xbc1806:0)
     paint.emissive.set(index===2?0x454d54:0)
@@ -54,8 +57,10 @@ export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,menu})
   let saved
   try{saved=Number(localStorage.getItem('alpine.light'))}catch{}
   apply(presets[saved]?saved:0)
-  return turn=>{
+  const aim=turn=>{
     lamps[0].target.position.x=-2.4-turn*5
     lamps[1].target.position.x=2.4-turn*5
   }
+  aim.weather=wet=>{weather=wet;apply(selected)}
+  return aim
 }
