@@ -514,7 +514,7 @@ for(const [name,color] of paintOptions){
   }
   $('palette').append(b)
 }
-const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,menu:$('lighting')})
+const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,beamShadows:renderer.shadowMap.enabled,menu:$('lighting')})
 const preference=weatherPreference(()=>localStorage)
 const rain=rainStreaks($('rain'),{budget:software?58:115,reduced:reduceMotion})
 let wet=false,timedWeather=false
