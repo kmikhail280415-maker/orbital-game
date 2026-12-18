@@ -1,3 +1,4 @@
+import {trial,clock} from './trial.js'
 import {cabin} from './cabin.js'
 import * as T from './engine.js'
 import {GLTFLoader} from './engine.js'
@@ -158,6 +159,81 @@ lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
 let index=0,pos=new V(),yaw=0,speed=0,turn=0,roll=0,km=0,mode=0,orbit=.48,pitch=.17,drag,paused=false,keys={},audio,gain,osc=[],rpm=0,spin=0
 function reset(){pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
 reset();orbit=.54;pitch=.19
+const lap=trial(L)
+let offset=0
+let finished=false
+const gate=new T.Group()
+scene.add(gate)
+gate.visible=false
+const banner=mesh(new T.PlaneGeometry(11.6,1.1),null,gate)
+banner.position.y=4.95
+for(const side of [-1,1]){
+  const pole=mesh(new T.BoxGeometry(.23,5.5,.32),mat(0xe33922),gate)
+  pole.position.set(side*5.7,2.7,0)
+}
+const signs=Array.from({length:lap.sectors},(_,i)=>decal(c=>{
+  const final=i===lap.sectors-1
+  c.fillStyle=final?'#d62c18':'#101c2c'
+  c.fillRect(0,0,1024,96)
+  c.fillStyle='white'
+  c.textAlign='center'
+  c.font='italic bold 58px Arial'
+  c.fillText(final?'ФИНИШ':'СЕКТОР  0'+(i+1),512,70)
+  for(let edge of [0,832])for(let j=0;j<8;j++)for(let k=0;k<4;k++)
+    if((j+k)%2===0)c.fillRect(edge+24*j,24*k,24,24)
+},1024,96))
+function placeGate(){
+  const n=lap.splits.length
+  const {p,dir}=f(Math.round(N*(n+1)/lap.sectors))
+  gate.position.copy(p)
+  gate.rotation.y=Math.atan2(-dir.x,-dir.z)
+  banner.material=signs[n]
+}
+function updateTiming(){
+  const n=lap.splits.length
+  $('time').textContent=clock(lap.elapsed)
+  $('sector').textContent=(n+1)+' / '+lap.sectors+' · '+Math.ceil(L*(n+1)/lap.sectors-lap.progress)+' м'
+  $('progress').style.transform='scaleX('+clamp(lap.progress/L,0,1)+')'
+  let hint=''
+  if(!lap.elapsed)hint=lap.best.length?'Лучший '+clock(lap.best.at(-1))+' · Нажми газ':'Нажми газ для старта'
+  else if(lap.wrong)hint='Развернись'
+  else if(n&&lap.elapsed-lap.splits[n-1]<3){
+    const diff=lap.splits[n-1]-lap.best[n-1]
+    hint=Number.isFinite(diff)?(diff>0?'+':'')+diff.toFixed(2)+' с к рекорду':'Отсечка  '+clock(lap.splits[n-1])
+  }
+  $('hint').textContent=hint
+}
+function setTrial(active){
+  if(paused)toggle()
+  finished=false
+  $('resume').hidden=false
+  $('status').textContent='ПАУЗА'
+  $('result').hidden=true
+  $('trial').hidden=gate.visible=lap.active=active
+  $('actions').hidden=$('timing').hidden=!active
+  $('trial').title='Круг на время (T)'+(lap.best.length?' · '+clock(lap.best.at(-1)):'')
+  keys={}
+  drag=null
+  if(active){
+    index=km=offset=0
+    reset()
+    lap.start()
+    placeGate()
+    updateTiming()
+  }
+  dirty=true
+}
+$('trial').onclick=$('restart').onclick=()=>setTrial(true)
+$('leave').onclick=()=>setTrial(false)
+function finish(){
+  speed=0
+  finished=true
+  toggle()
+  $('resume').hidden=$('timing').hidden=gate.visible=true
+  $('status').textContent=lap.record?'НОВЫЙ РЕКОРД':'ФИНИШ'
+  $('result').hidden=false
+  $('result').textContent=clock(lap.elapsed)+' · Лучший '+clock(lap.best.at(-1))
+}
 function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};if(audio)gain.gain.value=0}
 $('pause').onclick=$('resume').onclick=toggle
 $('cam').onclick=()=>{mode=(mode+1)%4;orbit=0;pitch=.17}
@@ -178,9 +254,10 @@ orientationGate.addEventListener('close',()=>{dirty=true;last=performance.now()}
 window.onkeydown=e=>{
 if(orientationGate.open)return
 if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
-if(e.repeat)return
+if(e.repeat||finished)return
 if(e.code==='Escape'||e.code==='KeyP')toggle()
 if(paused)return
+if(e.code==='KeyT'&&!lap.active)setTrial(true)
 if(e.code==='KeyC')$('cam').click()
 if(e.code==='KeyM')$('sound').click()
 if(e.code==='KeyR')reset()
@@ -206,6 +283,15 @@ pos.x-=sin(yaw)*speed*dt;pos.z-=cos(yaw)*speed*dt
 km+=abs(speed)*dt/1000;spin-=speed*dt/.35
 let best=Infinity,k=index
 for(let j=index-4;j<=index+4;j++){let d=f(j).p.distanceToSquared(pos);if(d<best){k=j;best=d}}
+if(lap.active){
+  const before=lap.splits.length
+  const forward=-sin(yaw)*f(index).dir.x-cos(yaw)*f(index).dir.z
+  const next=speed?pos.clone().sub(f(k).p).dot(f(k).dir):offset
+  lap.advance(dt,(k-index)*step+next-offset,forward*speed<-.5)
+  offset=next
+  if(!lap.active)finish()
+  else if(before!==lap.splits.length)placeGate()
+}
 index=wrap(k)
 let {p,dir,r}=f(index),delta=pos.clone().sub(p),off=delta.dot(r)
 if(abs(off)>4.85){
@@ -237,6 +323,7 @@ dome.position.copy(pos);dome.position.y-=105;sun.target.position.copy(pos);sun.p
 }
 const ctx=$('dial').getContext('2d'),map=$('map').getContext('2d')
 function hud(){
+if(lap.active)updateTiming()
 let v=Math.round(abs(speed)*3.6),gear=min(7,1+Math.floor(v/44))
 rpm=.1+.87*v/44
 if(gear>1)rpm=.53+.42*(v-(gear-1)*44)/44
@@ -258,6 +345,9 @@ for(let j=-100;j<=100;j++)c.lineTo(...point(f(index+j).at(-16)))
 for(let j=100;j>=-100;j--)c.lineTo(...point(f(index+j).at(-260)))
 c.fillStyle='#48809990';c.fill()
 c.beginPath();P.forEach(p=>c.lineTo(...point(p)));c.strokeStyle='#ffffffed';c.lineWidth=27;c.stroke();c.strokeStyle='#263542';c.lineWidth=18;c.stroke()
+if(lap.active){
+  c.beginPath();c.arc(...point(gate.position),21,0,2*pi);c.fillStyle='#ffcc49';c.fill();c.strokeStyle='white';c.lineWidth=5;c.stroke()
+}
 c.restore();c.save();c.translate(210,210);c.beginPath();c.moveTo(0,-34);c.lineTo(23,23);c.lineTo(0,14);c.lineTo(-23,23);c.closePath();c.lineJoin='round';c.lineWidth=6;c.strokeStyle='white';c.stroke();c.fillStyle='#ff402b';c.fill()
 c.beginPath();c.arc(0,0,191,0,2*pi);c.strokeStyle='#ffffff40';c.lineWidth=2;c.stroke();c.restore()
 }
@@ -267,10 +357,10 @@ function animate(t){
 requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
 if(paused||orientationGate.open)return
-if(software&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
+if(software&&!lap.active&&!low&&!dirty&&!drag&&!speed&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
 dirty=false
 if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100/innerWidth))}
-for(let i=0;i<12;i++)drive(dt/12)
+for(let i=0;i<12&&!paused;i++)drive(dt/12)
 view();hud();lake.material.uniforms.time.value=t*.001
 if(software)for(let o of scene.children)if(o.userData.range)o.visible=o.boundingSphere.center.distanceTo(pos)<o.userData.range+o.boundingSphere.radius
 renderer.render(scene,camera);$('loading').hidden=true

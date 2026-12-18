@@ -1,0 +1,20 @@
+#trial,#timing{position:absolute;left:50%;transform:translateX(-50%);top:var(--edge);font:14px Race;white-space:nowrap}
+#trial{display:flex;gap:9px;width:auto;padding:0 18px;background:#0d1829d9}
+#trial:hover{background:#be2717}
+#timing{pointer-events:none;text-align:center;min-width:200px;background:#09121de6;border-radius:9px;padding:7px 13px 10px;box-shadow:0 4px 16px #0003}
+#timing b{font:19px Race;margin-right:10px}
+#sector{font-size:13px;color:#bcd0e4}
+#progress{position:absolute;bottom:0;left:4%;height:3px;width:92%;transform-origin:left;background:#ff5237}
+#hint{position:absolute;top:110%;left:50%;transform:translateX(-50%);background:#09121dd9;border-radius:6px;padding:5px 10px;font-size:13px}
+#hint:empty{display:none}
+#overlay #restart,#overlay #leave{background:#162332;width:auto;padding:0 18px;font-size:14px}
+.raceActions{display:flex;gap:8px;margin:10px auto}
+#result{font:18px Race;margin:8px auto;color:#ffe091}
+@media(max-height:500px),(max-width:740px){
+ #trial,#timing{font-size:12px;min-width:0}
+ #trial{padding:0 12px;height:37px}
+ #timing b{font-size:16px}
+ #overlay h1{font-size:26px}
+ #overlay button{height:37px}
+}
+@media(max-width:615px){header small,header h1{display:none}#trial,#timing{left:var(--edge);transform:none}#hint{left:0;transform:none}}

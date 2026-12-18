@@ -27,16 +27,19 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
   #phone{transform-origin:50px 50px;animation:turn 2.5s ease-in-out infinite}
   @keyframes turn{0%,14%{transform:rotate(0)}60%,90%{transform:rotate(90deg)}100%{transform:rotate(0)}}
 }
-</style></head><body>
+</style><link rel="stylesheet" href="./race.css"></head><body>
 <canvas id="world"></canvas><div id="shade"></div>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Итальянские Альпы</small></header>
+<button id="trial" title="Начать круг с линии старта (T)"><svg viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m0 8 3-4m3-2 2-2"/></svg>Круг на время</button>
+<div id="timing" hidden><b id="time"></b><span id="sector"></span><div id="progress"></div><div id="hint"></div></div>
 <nav><button id="sound" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
 <canvas id="map" width="420" height="420"></canvas><canvas id="dial" width="520" height="490"></canvas>
 <footer><kbd>W A S D</kbd> Управление <kbd>Пробел</kbd> Ручник <kbd>C</kbd> Камера <kbd>R</kbd> На трассу</footer>
 <div id="touch"><button data-code="KeyA">‹</button><button data-code="KeyD">›</button><button style="margin-left:auto" data-code="KeyS">−</button><button style="background:#ff402bcc" data-code="KeyW">+</button></div>
-<div id="overlay" hidden><h1>ПАУЗА</h1><p>Ferrari 458 Italia · <span id="distance"></span><br>Потяни за экран, чтобы осмотреть машину</p><button id="resume">Продолжить</button><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
+<div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button>
+<div class="raceActions" id="actions" hidden><button id="restart">Ещё раз</button><button id="leave">Свободная езда</button></div><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 <div id="loading">ALPINE RUN<br><progress style="accent-color:#ff402b;margin:20px auto"></progress><a href="../" style="font:16px Arial">← Все игры Lans</a></div>
 <dialog id="rotate" aria-labelledby="rotateTitle" aria-describedby="rotateHelp">
   <h1><i></i><i></i><i></i>ALPINE RUN</h1>
