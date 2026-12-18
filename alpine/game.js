@@ -1,3 +1,5 @@
+import {skidMarks} from './skid.js'
+import {roadAudio} from './roadAudio.js'
 import {lighting} from './lighting.js'
 import {replay} from './replay.js'
 import {trial,clock} from './trial.js'
@@ -160,8 +162,9 @@ gl_FragColor=vec4(tint*(mix(vec3(.012,.19,.26),c,.14+.32*pow(1.-abs(d.y),12.))+.
 }`}))
 lake.rotation.x=-pi/2;lake.position.set(-400,-6,0)
 let index=0,pos=new V(),yaw=0,speed=0,turn=0,roll=0,km=0,mode=0,orbit=.48,pitch=.17,drag,paused=false,keys={},audio,gain,osc=[],rpm=0,spin=0
-let surge=0
-function reset(){surge=0;pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
+const marks=skidMarks(scene)
+let surge=0,slip=0,roadSound
+function reset(){surge=slip=0;marks.update(car,0);pos.copy(f(index).at(2.38));let {dir}=f(index);yaw=Math.atan2(-dir.x,-dir.z);speed=turn=roll=orbit=0;pitch=.17}
 reset();orbit=.54;pitch=.19
 const lap=trial(L)
 const recording=replay()
@@ -253,6 +256,7 @@ function setTrial(active){
   if(active){
     index=km=offset=0
     reset()
+    marks.clear()
     lap.start()
     recording.start(lap.best.at(-1),pos,yaw)
     placeGate()
@@ -271,14 +275,16 @@ function finish(){
   $('result').hidden=false
   $('result').textContent=clock(lap.elapsed)+' · Лучший '+clock(lap.best.at(-1))
 }
-function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};if(audio)gain.gain.value=0}
+function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}}
 $('pause').onclick=$('resume').onclick=toggle
 $('cam').onclick=()=>{mode=(mode+1)%4;orbit=0;pitch=.17}
 $('sound').onclick=()=>{
 if(!audio){
-audio=new AudioContext();gain=audio.createGain();gain.connect(audio.destination)
+audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination)
+roadSound=roadAudio(audio,gain)
 let filter=audio.createBiquadFilter();filter.frequency.value=490;filter.connect(gain)
 for(let k of [1,2,3,4,4.025,6,8]){let o=audio.createOscillator();o.type=k===2?'triangle':'sine';o.connect(filter);o.start();osc.push([o,k])}}
+if(audio.state==='suspended')audio.resume()
 let on=$('sound').classList.toggle('on')
 $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5')
 }
@@ -350,6 +356,9 @@ speed*=1-.64*abs(sin(diff));yaw=angle+Math.round(diff/pi)*pi
 }else if(abs(off)>4.35)speed*=exp(-dt*.9)
 pos.y=p.y+dir.y*delta.dot(dir)+.004
 car.position.copy(pos);car.rotation.set(Math.asin(dir.y)*cos(yaw-Math.atan2(-dir.x,-dir.z)),yaw,turn*min(.032,abs(speed)*.0015),'YXZ')
+const lock=brake?1:a*previousSpeed<0?.55:0
+slip=clamp((abs(speed)-4)/12,0,1)*max(lock,clamp((abs(turn*speed)-22)/25,0,1))
+marks.update(car,slip)
 if(lap.active)recording.record(lap.elapsed,pos,yaw,car.rotation.x,lap.progress)
 for(let n of ['fl','fr','rl','rr'])part('wheel_'+n).rotation.set(spin-pi/2,n[0]==='f'?turn*.35:0,0,'YXZ')
 steering.quaternion.copy(neutral)
@@ -410,7 +419,7 @@ let v=Math.round(abs(speed)*3.6),gear=min(7,1+Math.floor(v/44))
 rpm=.1+.87*v/44
 if(gear>1)rpm=.53+.42*(v-(gear-1)*44)/44
 if(mode===2)updateCabin(performance.now(),v,speed<0?"R":v?gear:"N",rpm)
-if(audio){gain.gain.setTargetAtTime($('sound').classList.contains('on')?.027:0,audio.currentTime,.06);osc.forEach(([o,k])=>o.frequency.setTargetAtTime(k*(17+rpm*115),audio.currentTime,.04))}
+if(audio){roadSound(abs(speed),slip,mode===2);gain.gain.setTargetAtTime($('sound').classList.contains('on')?.027:0,audio.currentTime,.06);osc.forEach(([o,k])=>o.frequency.setTargetAtTime(k*(17+rpm*115),audio.currentTime,.04))}
 let c=ctx;c.clearRect(0,0,520,490);c.save();c.translate(260,267)
 let bg=c.createRadialGradient(0,0,70,0,0,225);bg.addColorStop(0,'#09121bac');bg.addColorStop(1,'#09121b00');c.fillStyle=bg;c.fillRect(-230,-230,460,460)
 for(let i=0;i<60;i++){
