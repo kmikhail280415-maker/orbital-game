@@ -36,7 +36,7 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 <nav><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
-<canvas id="map" width="420" height="420"></canvas><canvas id="dial" width="520" height="490"></canvas>
+<canvas id="map" role="button" tabindex="0" aria-label="Карта трассы (K)" title="Карта трассы (K)" width="420" height="420"></canvas><canvas id="dial" width="520" height="490"></canvas>
 <footer><kbd>W A S D</kbd> Управление <kbd>Пробел</kbd> Ручник <kbd>C</kbd> Камера <kbd>R</kbd> На трассу</footer>
 <div id="bend" hidden><svg viewBox="0 0 24 24"><path d="M6 21v-8q0-6 6-6h8m-5-5 5 5-5 5"/></svg><span id="meters"></span></div>
 <div id="touch">
@@ -50,6 +50,17 @@ footer{left:50%;transform:translateX(-50%);bottom:var(--edge);padding:10px 17px;
 <div id="overlay" hidden><h1 id="status">ПАУЗА</h1><div id="result" hidden></div><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button>
 <div class="raceActions" id="actions" hidden><button id="restart">Ещё раз</button><button id="leave">Свободная езда</button></div><p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 <div id="loading">ALPINE RUN<br><progress style="accent-color:#ff402b;margin:20px auto"></progress><a href="../" style="font:16px Arial">← Все игры Lans</a></div>
+<dialog id="route" aria-label="Карта трассы">
+<div id="plot"><svg viewBox="0 0 1100 1100"><path id="roadLine"/></svg><div id="you" title="Ты здесь"></div></div>
+<aside>
+<p id="routeLength"></p>
+<p id="stopSection"></p>
+<h2 id="stopName"></h2>
+<p id="stopBest"></p>
+<p id="raceNote">Перемещение доступно в свободной езде</p>
+<button id="travel">Переместиться</button>
+<button id="closeRoute">К поездке</button>
+</aside></dialog>
 <dialog id="rotate" aria-labelledby="rotateTitle" aria-describedby="rotateHelp">
   <h1><i></i><i></i><i></i>ALPINE RUN</h1>
   <svg viewBox="0 0 100 100" aria-hidden="true">

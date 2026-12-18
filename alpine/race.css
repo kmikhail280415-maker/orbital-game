@@ -58,3 +58,19 @@ body.garage :is(header,nav,#touch,#trial,#timing,#bend,#dial,#map,footer){displa
 .reverse #world{transform:scaleX(-1)}
 #guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .reverse footer{display:none}
+#map{cursor:zoom-in}
+#route{padding:0;border:1px solid #ffffff29;border-radius:20px;color:white;background:#0c1927;max-width:96vw;max-height:96vh}
+#route::backdrop{background:#020c1db3;backdrop-filter:blur(8px)}
+#route[open]{display:flex;align-items:center;overflow:auto}
+#plot{position:relative;width:min(48vw,90vh,600px);aspect-ratio:1;flex:none;background:linear-gradient(#819cba12 1px,transparent 1px),linear-gradient(90deg,#819cba12 1px,transparent 1px),#112335;background-size:24px 24px}
+#plot svg{width:100%;height:100%;stroke:#c9e8ef;stroke-width:14;fill:#19516a}
+#plot button,#you{position:absolute;transform:translate(-50%,-50%);width:clamp(26px,8vh,44px);height:clamp(26px,8vh,44px);background:#0a1726;border:2px solid white;font:16px Race}
+#plot button[aria-pressed=true]{background:#e53a23}
+#you{background:#ffd654;clip-path:polygon(50% 0,93% 100%,50% 78%,7% 100%);pointer-events:none;width:18px;height:21px;z-index:1;margin-top:-1px}
+#route aside{width:min(46vw,330px);padding:clamp(12px,3vw,36px);display:grid;gap:clamp(6px,2vh,17px)}
+#route p,#route h2{margin:0;line-height:1.25}
+#route h2{font:clamp(17px,3vw,26px) Race}
+#route p{color:#b9cce0;font-size:clamp(12px,1.55vw,15px)}
+#route #stopSection{color:#ff886d;font:13px Race;letter-spacing:1px}
+#route aside button{width:100%;height:clamp(35px,8vh,46px);font:14px Race}
+#travel{background:#e53a23}

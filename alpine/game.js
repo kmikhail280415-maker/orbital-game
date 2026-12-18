@@ -1,3 +1,4 @@
+import {routeMap} from './route.js'
 import {reverseCamera} from './reverse.js'
 import {steeringControl} from './steering.js'
 import {skidMarks} from './skid.js'
@@ -298,8 +299,25 @@ orientationGate.addEventListener('blockdrive',()=>{
   if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
 })
 orientationGate.addEventListener('close',()=>{dirty=true;last=performance.now()})
+const openRoute=routeMap({points:P,length:L,lap,travel:target=>{
+  index=target
+  reset()
+}})
+$('map').onclick=()=>{
+  if(paused||garageView||orientationGate.open)return
+  keys={}
+  pad.reset()
+  drag=null
+  if(gain){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}
+  openRoute(index,pos,yaw)
+}
+$('route').onclose=()=>{last=performance.now();dirty=true}
 window.onkeydown=e=>{
 if(orientationGate.open)return
+if($('route').open){
+  if(e.code==='KeyK'&&!e.repeat)$('route').close()
+  return
+}
 if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
 if(e.repeat||finished)return
 if(garageView){
@@ -309,6 +327,7 @@ if(garageView){
 if(e.code==='KeyG'&&!paused){garage(true);return}
 if(e.code==='Escape'||e.code==='KeyP')toggle()
 if(paused)return
+if(e.code==='KeyK'||(e.code==='Enter'&&e.target===$('map'))){$('map').click();return}
 if(e.code==='KeyT'&&!lap.active)setTrial(true)
 if(e.code==='KeyC')$('cam').click()
 if(e.code==='KeyM')$('sound').click()
@@ -316,7 +335,7 @@ if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!orientationGate.open)toggle()}
+window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!orientationGate.open&&!$('route').open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
@@ -519,7 +538,7 @@ $('photo').onclick=()=>{
 function animate(t){
 requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
-if(paused||orientationGate.open)return
+if(paused||orientationGate.open||$('route').open)return
 if(garageView){
   if(dirty){view();renderer.render(scene,camera);dirty=false}
   return
