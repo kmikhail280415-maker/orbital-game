@@ -1,3 +1,5 @@
+import {rainyRoad,puddleSpray} from './rain-drive.js'
+import {lakesideDistrict} from './lakeside.js'
 import {rainStreaks,traction,weatherPreference} from './weather.js'
 import {findBends,curveSigns} from './roadside.js'
 import {routeMap} from './route.js'
@@ -88,13 +90,14 @@ if(i&&j){let a=k-cols.length;idx.push(a-1,a,k,k,k-1,a-1)}
 let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return mesh(g,m)
 }
 const dryRoad=mat(0x858895,tar)
-const wetRoad=new T.MeshStandardMaterial({color:0x575f70,map:tar,side:T.DoubleSide,roughness:.27,metalness:.24,envMapIntensity:.8})
+const wetSurface=rainyRoad({T,renderer,scene,map:tar,enabled:!software})
+const wetRoad=wetSurface.material
 const asphalt=strip([[-5.6,0],[5.6,0]],dryRoad,10,10)
 strip([[-10,-.075],[-5.55,-.015],[5.55,-.015],[10,-.075]],mat(0xe0dccf,dirt),6,6)
 strip([[-35,-26],[-17,-6],[-11,-1],[-8,-.058]],mat(0xbbc68a,grass),9,9)
 function hill(i){return 1.6+1.45*cos(i*.039)+.8*sin(i*.127)}
 strip([[7,-.055],[10,i=>hill(i)*.3],[15,i=>hill(i)+1],[23,i=>hill(i)*2+3],[38,i=>hill(i)*4+7],[76,i=>hill(i)*3+3],[90,-12]],mat(0xc0c681,grass),13,13)
-const paint=mat(0xfffdf3),rail=mat(0xb2bac1)
+const paint=mat(0xfffdf3),rail=mat(0xb2bac1),townPaint=mat(0xf7c977)
 for(let s of [-1,1]){
 strip([[s*5.02,.009],[s*5.16,.009]],paint)
 strip([[s*6.12,.47],[s*6.05,.55],[s*6.13,.63],[s*6.05,.71],[s*6.12,.79],[s*6.27,.795]],rail)
@@ -104,6 +107,7 @@ function instance(g,m,p,w,h,d,y=0,x=0,z=0){
 if(!batches.has(m))batches.set(m,{g,arr:[]})
 dummy.position.copy(p);dummy.rotation.set(x,y,z,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();batches.get(m).arr.push(dummy.matrix.clone())
 }
+const town=lakesideDistrict(T,{scene,frame:f,count:N,step,instance,box:cube,mesh})
 const black=mat(0x222326),red=mat(0xff3816),stone=mat(0xb5b7b5,rock),boulder=new T.DodecahedronGeometry(1,1)
 const edgeStud=new T.MeshLambertMaterial({color:0xffd28a,emissive:0xa65b13,emissiveIntensity:.15})
 rock.repeat.set(5,3)
@@ -150,7 +154,14 @@ if(i%145===14){
 instance(cube,rail,at(6.65,1.32),.078,2.74,.078,yaw)
 instance(plane,limit,at(6.65,2.63).addScaledVector(dir,-.07),1.05,1.05,1,yaw)
 }
-if(i%5===0)instance(cube,paint,at(0,.009),.15,.008,3.8,yaw,Math.asin(dir.y))
+if(i%5===0){
+  if(town(i)){
+    for(const side of [-1,1])instance(cube,townPaint,at(side*.115,.011),.09,.008,8.1,yaw,Math.asin(dir.y))
+  }else instance(cube,paint,at(0,.009),.15,.008,3.8,yaw,Math.asin(dir.y))
+}
+if(town(i)&&[Math.round(43/step),Math.round(157/step),Math.round(278/step)].includes(i)){
+  for(let j=-5;j<=5;j++)instance(cube,paint,at(j*.82,.017),.46,.013,2.75,yaw,Math.asin(dir.y))
+}
 for(let s of [-1,1]){
 if(i%2===0)instance(cube,rail,at(s*6.23,.35),.13,.84,.13,yaw)
 if(i%10===0)instance(cube,edgeStud,at(s*4.94,.011),.11,.022,.22,yaw,Math.asin(dir.y))
@@ -165,16 +176,17 @@ instance(boulder,stone,at(15+rand()*3,h*.1),4+3*rand(),h,4+rand()*4,rand(),rand(
 for(let j=0;j<2;j++){
 let left=j===0;if(left&&(i<95||i>N-40||rand()<.82))continue
 let x=left?-10-rand()*4:10+rand()*32,h=5+rand()*14,m=trees[i%3],p=at(x,(left?-4:(x-10)*(.21+hill(i)*.105)-1)+h/2)
-for(let a=0;a<(software?1:2);a++)instance(plane,m,p,h*.48,h,1,yaw+.36+a*pi/2)
+if(!town(i)||left)for(let a=0;a<(software?1:2);a++)instance(plane,m,p,h*.48,h,1,yaw+.36+a*pi/2)
 }}
 for(let i=0;i<N;i+=2){
   let x=19+rand()*17,h=10+rand()*14
   let p=f(i).at(x,(x-10)*(.22+hill(i)*.12)-1+h/2)
-  instance(plane,trees[i%3],p,h*.55,h,1,rand()*pi)
+  const angle=rand()*pi
+  if(!town(i))instance(plane,trees[i%3],p,h*.55,h,1,angle)
 }
 for(let [m,{g,arr}] of batches){for(let i=0;i<arr.length;i+=64){
 let chunk=arr.slice(i,i+64),o=new T.InstancedMesh(g,m,chunk.length)
-chunk.forEach((a,j)=>o.setMatrixAt(j,a));o.receiveShadow=true;o.castShadow=m!==paint&&m!==edgeStud&&!turnBoard.includes(m);scene.add(o)
+chunk.forEach((a,j)=>o.setMatrixAt(j,a));o.receiveShadow=true;o.castShadow=m!==paint&&m!==townPaint&&m!==edgeStud&&!turnBoard.includes(m);scene.add(o)
 if(software&&m!==paint){
 o.computeBoundingSphere()
 o.userData.range=m===stone?220:trees.includes(m)?1100:260
@@ -424,12 +436,13 @@ aimLights(turn)
 showRival()
 part('glass').visible=mode!==2
 document.querySelector('footer').hidden=mode===2
-let a=yaw+orbit,d=(mode?10:6.65)+abs(speed)*.024+surge
+const lowRain=wet&&mode===0&&!garageView
+let a=yaw+orbit,d=(mode?10:lowRain?5.9:6.65)+abs(speed)*.024+surge
 if(mode<2){
-camera.position.copy(pos).add(new V(sin(a)*d*cos(pitch),.9+d*sin(pitch),cos(a)*d*cos(pitch)))
+camera.position.copy(pos).add(new V(sin(a)*d*cos(pitch),(lowRain?.66:.9)+d*sin(pitch),cos(a)*d*cos(pitch)))
 camera.position.addScaledVector(f(index).r,reduceMotion.matches?0:turn*min(.45,abs(speed)*.009))
 if(garageView)camera.lookAt(pos.x,pos.y+.64,pos.z)
-else camera.lookAt(pos.x-sin(a)*3,pos.y+1.18,pos.z-cos(a)*3)
+else camera.lookAt(pos.x-sin(a)*3,pos.y+(lowRain?.95:1.18),pos.z-cos(a)*3)
 }else{
 camera.position.copy(car.localToWorld(mode===2?new V(-.346,1.032,.133):new V(0,1.02,-1.21)))
 camera.quaternion.copy(car.quaternion);camera.rotateX(mode===2?-.15:-.06)
@@ -517,6 +530,7 @@ for(const [name,color] of paintOptions){
 const aimLights=lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeStud,beamShadows:renderer.shadowMap.enabled,menu:$('lighting')})
 const preference=weatherPreference(()=>localStorage)
 const rain=rainStreaks($('rain'),{budget:software?58:115,reduced:reduceMotion})
+const spray=puddleSpray(scene,{budget:software?34:92,reduced:reduceMotion})
 let wet=false,timedWeather=false
 function syncWeather(timed){
   timedWeather=timed
@@ -561,9 +575,13 @@ function garage(open){
 }
 $('customize').onclick=()=>garage(true)
 $('done').onclick=()=>garage(false)
+function drawScene(time,force=false){
+  if(wet)wetSurface.draw({camera,asphalt,hide:[shade,spray.mesh],frame:f(index),time,force})
+  renderer.render(scene,camera)
+}
 $('photo').onclick=()=>{
   view()
-  renderer.render(scene,camera)
+  drawScene(performance.now(),true)
   $('world').toBlob(blob=>{
     if(!blob)return
     const link=document.createElement('a')
@@ -578,7 +596,7 @@ requestAnimationFrame(animate)
 let dt=min(software?.28:.1,(t-last)/1000);last=t
 if(paused||orientationGate.open||$('route').open)return
 if(garageView){
-  if(dirty){view();renderer.render(scene,camera);dirty=false}
+  if(dirty){view();drawScene(t,true);dirty=false}
   return
 }
 if(software&&(!lap.active||!lap.elapsed)&&!low&&!dirty&&!drag&&!speed&&!pad.axis&&!Object.values(keys).some(Boolean)&&abs(turn)<.001)return
@@ -587,6 +605,7 @@ if(software&&low!==!!speed){low=!!speed;renderer.setPixelRatio(low?.5:min(1,1100
 for(let i=0;i<12&&!paused;i++)drive(dt/12)
 view();hud();lake.material.uniforms.time.value=t*.001
 if(software)for(let o of scene.children)if(o.userData.range)o.visible=o.boundingSphere.center.distanceTo(pos)<o.userData.range+o.boundingSphere.radius
-renderer.render(scene,camera);rain.draw(t,speed);$('loading').hidden=true
+spray.update({car,camera,dt,speed,active:wet})
+drawScene(t);rain.draw(t,speed);$('loading').hidden=true
 }
 requestAnimationFrame(animate)

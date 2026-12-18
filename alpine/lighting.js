@@ -37,9 +37,9 @@ export function lighting({car,model,sun,ambient,scene,dome,lake,red,paint,edgeSt
     sun.intensity=p.power*(weather?.52:1)
     ambient.intensity=p.ambient*(weather?.88:1)
     scene.environmentIntensity=p.env*(weather?.91:1)
-    scene.fog.color.set(weather?[0x647784,0x605161,0x172644][index]:p.fog)
-    scene.fog.density=p.haze*(weather?1.66:1)
-    dome.material.color.set(weather?[0x768490,0x886b79,0x243655][index]:p.sky)
+    scene.fog.color.set(weather?[0x7a8186,0x6d6468,0x172644][index]:p.fog)
+    scene.fog.density=p.haze*(weather?2.05:1)
+    dome.material.color.set(weather?[0x8b8f93,0x81777e,0x243655][index]:p.sky)
     lake.material.uniforms.tint.value.set(...p.water.map(x=>x*(weather?.82:1)))
     const lampPower=weather?Math.max(67,p.lamps):p.lamps
     const config=beamMode(lampPower,beamShadows&&!!lamps[0].map)
