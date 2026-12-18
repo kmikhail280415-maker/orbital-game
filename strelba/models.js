@@ -4,7 +4,7 @@ import * as THREE from './vendor/three.module.min.js';
 // ---------- Материалы ----------
 const std = (color, rough = .6, metal = .15, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 export const GM = {
-  metal: std(0x2c2e33, .42, .55), black: std(0x161718, .7, .2), polymer: std(0x232427, .8, .05), wood: std(0x7a4522, .65, 0),
+  metal: std(0x425369, .31, .68), black: std(0x182130, .45, .32), polymer: std(0x334254, .68, .12), wood: std(0x7a4522, .65, 0),
   wood2: std(0x5a3418, .7, 0), steel: std(0xb9bec4, .28, .75), olive: std(0x4d5236, .8, .05), tan: std(0xa08a62, .8, .05),
   glass: std(0x1d3a52, .1, .4, { emissive: 0x0a1a26 }), red: new THREE.MeshBasicMaterial({ color: 0xff3020 }), brass: std(0xb08d3a, .35, .7),
   clear: std(0x9aa0a6, .2, .1, { transparent: true, opacity: .55 }), rubber: std(0x111111, .95, 0),
@@ -47,16 +47,144 @@ export function skinMat(id) {
 }
 
 // ---------- Помощники ----------
-function B(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
+// Shared finishes for the first-person model, the loadout and the shop.
+const finish = {
+  alloy: std(0x67788d,.32,.66), copper:std(0xf9a142,.32,.58),
+  dark:std(0x101928,.43,.36), enamel:std(0x35ebdb,.26,.25,{emissive:0x11766a}),
+  ivory:std(0xe0e8e7,.36,.36), fabric:std(0x243243,.86,.04)
+};
+const grain = canvasTex((b,w,h)=>{
+  let seed=43;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    seed=seed*16807%2147483647;
+    const c=175+Math.floor(seed/2147483647*80);
+    b.fillStyle='rgb('+c+','+c+','+c+')';b.fillRect(x,y,1,1);
+  }
+},128,128);
+grain.repeat.set(3,3);
+for(const m of [GM.polymer,GM.rubber,finish.fabric]){
+  m.map=grain;m.bumpMap=grain;m.bumpScale=.00023;
+}
+GM.wood.map=GM.wood2.map=canvasTex((b,w,h)=>{
+  b.fillStyle='#ffdcab';b.fillRect(0,0,w,h);
+  for(let i=0;i<180;i++){
+    b.strokeStyle=i%3?'#6e2e0e35':'#fbeedb68';b.beginPath();
+    for(let x=0;x<=w;x+=4)b.lineTo(x,i*h/180+Math.sin(x*.053+i*.04)*5+Math.sin(i*7)*4);
+    b.stroke();
+  }
+});
+GM.wood.color.set(0xa66135);
+const marks=new Map();
+function stamp(model) {
+  if(!marks.has(model)){
+    const map=canvasTex(b=>{
+      b.fillStyle='#142035';b.fillRect(0,0,512,96);
+      b.fillStyle='#ffae43';b.fillRect(0,0,14,96);
+      b.font='bold italic 53px Arial';b.fillText('L /',32,68);
+      b.fillStyle='#e1eaf3';b.fillText(model.toUpperCase(),118,67,335);
+      b.fillStyle='#4fe9d3';b.fillRect(475,24,9,48);
+    },512,96);
+    marks.set(model,std(0xffffff,.55,.16,{map}));
+  }
+  return marks.get(model);
+}
+function embellish(g,model) {
+  const pistol=g.userData.hands.pistol,heavy=model==='deagle';
+  const width=({deagle:.056,p90:.07,uzi:.06,g36:.058,svd:.052,sv98:.05,pkm:.066,mp5:.072,pump:.06,m4:.055,scar:.055})[model] || (pistol?.046:.056);
+  const y=pistol?.032:0, z=pistol?-.041:0;
+  for(const side of [-1,1]){
+    const x=side*width/2;
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(pistol?.065:.096,pistol?.012:.018),stamp(model));
+    label.rotation.y=side*Math.PI/2;label.position.set(x+side*.0016,y,z);g.add(label);
+    B(g,finish.copper,.002,.003,pistol?.089:.14,x,y-.013,z);
+    for(const offset of [-1,1]){
+      const p=z+offset*(pistol?.041:.071);
+      Cx(g,finish.alloy,pistol?.004:.006,.003,x,y,p,10);
+      Cx(g,GM.black,pistol?.002:.003,.004,x,y,p,6);
+    }
+  }
+  if(pistol){
+    const top=heavy?.069:.057;
+    B(g,finish.dark,.032,.032,.008,0,y,.069);
+    B(g,finish.alloy,.035,.035,.004,0,y,.072);
+    B(g,finish.dark,.029,.03,.005,0,y,.073);
+    for(let j=-1;j<=1;j++)B(g,finish.copper,.003,.014,.002,j*.006,y,.076,0,0,-.29);
+    for(const s of [-1,1]){
+      B(g,finish.alloy,.004,.003,.118,s*.016,top,-.019);
+      B(g,finish.dark,.009,.012,.012,s*.012,top+.006,.065);
+      Cz(g,finish.enamel,.0025,.004,s*.012,top+.007,.072);
+    }
+    B(g,finish.copper,.012,.002,.048,0,top+.0002,-.043);
+    B(g,finish.dark,.02,.003,.036,0,top+.0003,-.001);
+    for(let i=0;i<4;i++)B(g,finish.alloy,.022,.002,.002,0,top+.002,.022+i*.008);
+  }else{
+    for(const s of [-1,1]){
+      B(g,finish.alloy,.003,.007,.168,s*width*.48,.019,.008);
+      for(let i=0;i<5;i++)B(g,finish.dark,.004,.017,.006,s*width*.5,.001,.087+i*.009,-.3);
+    }
+    if(['ak','aksu','saiga'].includes(model)){
+      for(const s of [-1,1]) B(g,finish.alloy,.004,.006,.225,s*.016,.046,0);
+      for(const s of [-1,1]) B(g,finish.enamel,.005,.006,.009,s*.012,.055,.115);
+      B(g,GM.black,.036,.018,.022,0,.046,.115);
+      for(let i=0;i<3;i++)B(g,finish.copper,.054,.006,.006,0,-.005,-.2-i*.017);
+    }
+  }
+}
+// The added bevels, badges and trim share one draw call per opaque material.
+function batchParts(group){
+  const groups=new Map();
+  for(const o of group.children){
+    if(!o.isMesh||o.material.transparent||Array.isArray(o.material))continue;
+    if(!groups.has(o.material))groups.set(o.material,[]);
+    groups.get(o.material).push(o);
+  }
+  for(const [material,parts] of groups){
+    if(parts.length<2)continue;
+    const indices=[],attrs={position:[],normal:[],uv:[]};
+    for(const o of parts){
+      o.updateMatrix();
+      const geo=o.geometry.clone().applyMatrix4(o.matrix),base=attrs.position.length/3;
+      for(const k in attrs)for(const v of geo.attributes[k].array)attrs[k].push(v);
+      for(let j=0;j<(geo.index?.count??geo.attributes.position.count);j++)indices.push(base+(geo.index?geo.index.getX(j):j));
+      group.remove(o);
+    }
+    const geo=new THREE.BufferGeometry();
+    for(const k in attrs)geo.setAttribute(k,new THREE.Float32BufferAttribute(attrs[k],k==='uv'?2:3));
+    geo.setIndex(indices);group.add(new THREE.Mesh(geo,material));
+  }
+}
+
+function B(g, m, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) { const o = new THREE.Mesh(uniformGeometry(w,h,d,true), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; }
 function Cz(g, m, r, len, x, y, z, seg = 12, r2 = r) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }   // ось вдоль -z: r — сзади, r2 — спереди
 function Cy(g, m, r, len, x, y, z, seg = 12, r2 = r) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), m); o.position.set(x, y, z); g.add(o); return o; }
 function Cx(g, m, r, len, x, y, z, seg = 10) { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); o.rotation.z = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; }
 function rail(g, m, len, x, y, z, w = .03) { B(g, m, w, .012, len, x, y, z); for (let i = 0; i < len / .022; i++) B(g, m, w + .008, .008, .01, x, y + .009, z - len / 2 + .011 + i * .022); }
-// Изогнутый магазин из нескольких сегментов
-function curvedMag(g, m, x, y, z, n = 4, w = .04, segH = .05, d = .07, bend = .13) { for (let i = 0; i < n; i++) B(g, m, w, segH + .004, d, x, y - i * segH * .92, z - i * i * .007, -bend * i); }
+// One continuous curved silhouette with recessed dark ribs.
+function curvedMag(g,m,x,y,z,n=4,w=.04,segH=.05,d=.07,bend=.13){
+  const height=segH*n*.94, sweep=height*bend*n*.56;
+  const strip=(width,depth,offset,color,side,lo,hi)=>{
+    const shape=new THREE.Shape();
+    const pt=(t,edge)=>[sweep*t*t+offset+edge*width*.5,-height*t+edge*width*t*.32];
+    shape.moveTo(...pt(lo,-1));
+    for(let i=1;i<=12;i++)shape.lineTo(...pt(lo+(hi-lo)*i/12,-1));
+    for(let i=12;i>=0;i--)shape.lineTo(...pt(lo+(hi-lo)*i/12,1));
+    shape.closePath();
+    const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelSegments:2,bevelThickness:.001,bevelSize:.001});
+    geo.translate(0,0,-depth/2);
+    const mesh=new THREE.Mesh(geo,color);
+    mesh.rotation.y=Math.PI/2;mesh.position.set(x+side,y+segH,z);g.add(mesh);
+  };
+  strip(d,w,0,m,0,0,1);
+  for(const side of [-1,1])for(const rib of [-.28,0,.28])strip(.005,.002,d*rib,GM.black,side*w*.5,.18,.9);
+  strip(d+.004,w+.004,0,GM.black,0,.95,1.01);
+}
 function scope(g, M, len, r, x, y, z, turrets = true) {
   Cz(g, M.metal, r, len, x, y, z, 14);
   Cz(g, M.metal, r * 1.35, .07, x, y, z - len / 2 - .02, 14); Cz(g, M.metal, r * 1.25, .06, x, y, z + len / 2 + .02, 14);
+  Cz(g,finish.copper,r*1.27,.008,x,y,z+len/2+.041,24);
+  Cz(g,GM.black,r*1.26,.011,x,y,z+len/2+.05,24);
+  Cz(g,GM.glass,r*1.08,.004,x,y,z+len/2+.056,32);
+  for(let i=0;i<4;i++)Cz(g,finish.alloy,r*1.26,.003,x,y,z+len/2+i*.009,24);
   const lens = Cz(g, GM.glass, r * 1.2, .004, x, y, z - len / 2 - .056, 14); lens.rotation.x = Math.PI / 2;
   if (turrets) { Cy(g, M.metal, .016, .035, x, y + r + .012, z, 10); Cx(g, M.metal, .016, .05, x + r + .01, y, z); }
   B(g, M.black, .022, .03, .02, x, y - r - .01, z - len * .3); B(g, M.black, .022, .03, .02, x, y - r - .01, z + len * .3);
@@ -167,7 +295,7 @@ const GUN = {
     else { B(g, M.metal, .008, .04, .01, 0, .045, -.55); Cz(g, M.metal, .017, .06, 0, .012, -.62, 10); for (let i = 0; i < 2; i++) B(g, M.black, .02, .006, .012, 0, .02, -.6 - i * .02); }
     B(g, M.black, .01, .018, .02, 0, .05, -.1);                                 // прицел
     if (sa) B(g, M.black, .04, .14, .09, 0, -.1, -.1);                          // коробчатый магазин
-    else curvedMag(g, M.body === GM.metal ? std(0x8a4a24, .6, .05) : M.body, 0, -.075, -.08, 5, .036, .05, .075, .14);
+    else curvedMag(g, M.body === GM.metal ? finish.alloy : M.body, 0, -.075, -.08, 5, .036, .05, .075, .14);
     B(g, M.furn, .044, .12, .055, 0, -.085, .12, -.25);                         // пистолетная рукоять
     B(g, M.black, .012, .03, .06, 0, -.05, .06);
     if (sh) { B(g, M.metal, .006, .018, .26, .03, .0, .3); B(g, M.metal, .006, .018, .26, -.03, .0, .3); B(g, M.metal, .066, .07, .012, 0, -.02, .43); }
@@ -259,12 +387,12 @@ const GUN = {
     return g;
   },
 };
-const DEFAULT_FURN = { ak: 'wood', saiga: 'polymer', aksu: 'wood', svd: 'wood', pump: 'wood', sv98: 'olive', pkm: 'wood', g36: 'polymer', glock: 'polymer', fiveseven: 'polymer', deagle: 'polymer', beretta: 'black' };
-const DEFAULT_BODY = { glock: 'polymer', fiveseven: 'tan', deagle: 'metal', beretta: 'metal', g36: 'polymer', p90: 'polymer', scar: 'tan', m4: 'black' };
+const DEFAULT_FURN = { ak: 'wood', saiga: 'polymer', aksu: 'wood', svd: 'wood', pump: 'wood', sv98: 'olive', pkm: 'wood', g36: 'polymer', glock: 'metal', fiveseven: 'polymer', deagle: 'polymer', beretta: 'black' };
+const DEFAULT_BODY = { glock: 'metal', fiveseven: 'tan', deagle: 'metal', beretta: 'metal', g36: 'polymer', p90: 'polymer', scar: 'tan', m4: 'black' };
 export function buildGun(model, skin, sticker) {
   const sm = skinMat(skin), f = GUN[model] || GUN.glock;
   const M = { body: sm || GM[DEFAULT_BODY[model] || 'metal'], furn: sm || GM[DEFAULT_FURN[model] || 'polymer'], metal: GM.metal, black: GM.black };
-  const g = f(M); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const g = f(M); embellish(g,model); batchParts(g); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   if (sticker) addSticker(g, sticker);
   return g;
 }
@@ -320,7 +448,7 @@ export function addSticker(gun, id) {
 function bladeMesh(pts, holes, mat, thick = .006) {
   const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const p = pts[i]; if (p.length === 4) s.quadraticCurveTo(p[0], p[1], p[2], p[3]); else s.lineTo(p[0], p[1]); }
   if (holes) for (const [x, y, r] of holes) { const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); s.holes.push(h); }
-  const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 1, curveSegments: 10 });
+  const geo = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 3, curveSegments: 16 });
   geo.translate(0, 0, -thick / 2);
   const m = new THREE.Mesh(geo, mat); m.rotation.y = Math.PI / 2; return m;   // ось x формы → -z мира
 }
@@ -343,6 +471,10 @@ export function buildKnife(id, skin) {
   else { const h = B(g, hm, .026, hw, hl, 0, 0, hl / 2); for (let i = 0; i < 5; i++) B(g, GM.black, .028, hw + .002, .006, 0, 0, .015 + i * .022); if (k.curved) h.rotation.x = .35; }
   if (k.guard) B(g, GM.metal, .03, hw * 1.9, .01, 0, 0, -.003);
   if (k.ring) { const r = new THREE.Mesh(new THREE.TorusGeometry(.02, .006, 6, 14), GM.metal); r.rotation.y = Math.PI / 2; r.position.set(0, .03, hl + .01); g.add(r); }
+  if(!k.curved) {
+    for(const side of [-1,1])for(const z of [.014,hl-.014])Cx(g,finish.copper,.004,.004,side*.014,0,z,8);
+    B(g,finish.copper,.03,hw+.004,.005,0,0,.006);
+  }
   const b = bladeMesh(k.blade, null, bladeM); b.position.z = -.002; g.add(b);
   if (k.fuller) { const f = B(g, GM.black, .008, .004, .12, 0, .002, -.07); f.material = GM.metal; }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
@@ -399,19 +531,38 @@ export function buildBomb() {
 // ---------- Руки от первого лица ----------
 function limb(parent, a, b, w, m, h = w) {
   const A = new THREE.Vector3(...a), Bv = new THREE.Vector3(...b), d = Bv.clone().sub(A), L = d.length();
-  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, L), m); o.position.copy(A).addScaledVector(d, .5);
+  const o = new THREE.Mesh(uniformGeometry(w,h,L,true), m); o.position.copy(A).addScaledVector(d, .5);
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()); parent.add(o); return o;
 }
 export const TEAM_LOOK = [
-  { sleeve: std(0x6b5d3f, .9, 0), glove: std(0x3b2c1f, .85, 0), cuff: std(0x4f4430, .9, 0) },   // террористы: куртка хаки
-  { sleeve: std(0x3a4656, .9, 0), glove: std(0x1c1c1c, .8, 0), cuff: std(0x4a5140, .9, 0) },   // спецназ: тёмная форма
+  { sleeve: std(0x6b5d3f, .9, 0), glove: std(0x31323d, .65, 0), cuff: std(0x4f4430, .9, 0) },   // террористы: куртка хаки
+  { sleeve: std(0x3a4656, .9, 0), glove: std(0x192637, .69, 0), cuff: std(0x4a5140, .9, 0) },   // спецназ: тёмная форма
 ];
 export function addArms(g, team) {
   const h = g.userData.hands || {}, L = TEAM_LOOK[team] || TEAM_LOOK[1];
   const hand = (p, side) => {
     const [x, y, z] = p, sx = side;
-    B(g, L.glove, .05, .055, .07, x + .002 * sx, y, z);                           // кисть
-    B(g, L.glove, .052, .02, .05, x, y + .03, z - .03);                            // пальцы
+    const pad=(mat,u,v,t,w,height,depth,angle=0)=>{
+      const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),mat);
+      mesh.scale.set(w,height,depth);mesh.position.set(u,v,t);mesh.rotation.x=angle;g.add(mesh);
+    };
+    pad(L.glove,x+.012*sx,y,z+.014,.041,.05,.063,-.23);
+    for(let f=0;f<4;f++){
+      const fy=y+.035-f*.019;
+      pad(finish.fabric,x,fy,z-.032,.037,.012,.021);
+      pad(GM.rubber,x+sx*.032,fy,z-.017,.015,.011,.021);
+      pad(finish.fabric,x+sx*.038,fy,z+.012,.014,.012,.027,.12);
+    }
+    pad(L.glove,x+sx*.034,y+.033,z+.008,.021,.021,.055,.39);
+    pad(GM.rubber,x+sx*.012,y-.006,z+.049,.039,.034,.032,-.48);
+    for(let i=-1;i<=1;i++){
+      pad(finish.fabric,x+sx*.012+i*.015,y-.003,z+.075-i*i*.004,.008,.019,.008,-.14);
+    }
+    pad(L.cuff,x+sx*.024,y-.04,z+.071,.042,.039,.052,.4);
+    const band=Cy(g,GM.rubber,.047,.03,x+sx*.032,y-.055,z+.091,24);
+    band.rotation.x=1.05;band.rotation.z=sx*.17;
+    B(g,finish.fabric,.052,.012,.028,x+sx*.029,y-.014,z+.106,.46);
+    B(g,finish.copper,.036,.004,.005,x+sx*.029,y-.007,z+.109,.46);
     const wrist = [x + .03 * sx, y - .05, z + .06], elbow = [x + .14 * sx, y - .22, z + .42];
     limb(g, [x + .01 * sx, y - .02, z + .03], wrist, .05, L.cuff);
     limb(g, wrist, elbow, .075, L.sleeve, .085);
@@ -419,6 +570,7 @@ export function addArms(g, team) {
   };
   if (h.r) hand(h.r, 1);
   if (h.l) hand(h.l, -1);
+  batchParts(g);
   return g;
 }
 
@@ -436,10 +588,10 @@ function spetsPatch() {
 }
 // Скругляем только крупные детали. Геометрия общая для одинаковых размеров.
 const uniformParts = new Map();
-function uniformGeometry(w,h,d) {
-  const key = [w,h,d].join('/');
+function uniformGeometry(w,h,d,item=false) {
+  const key = [w,h,d,item].join('/');
   if (uniformParts.has(key)) return uniformParts.get(key);
-  const radius = Math.min(w,h,d) >= .1 ? Math.min(.05,w*.23,h*.23,d*.23) : 0;
+  const radius = item && Math.min(w,h,d)>.009 ? Math.min(.008,Math.min(w,h,d)*.23) : Math.min(w,h,d) >= .1 ? Math.min(.05,w*.23,h*.23,d*.23) : 0;
   const segments = radius ? 3 : 1;
   const geo = new THREE.BoxGeometry(w,h,d,segments,segments,segments);
   if (radius) {
@@ -495,6 +647,11 @@ export function makeChar(team, variant = 0, look = -1) {
     if (!T && i === 0) cbox(.06, .12, .14, pouch, -.1, -.28, .02, g);                                                    // карман
     body.add(g); return g;
   });
+  for(const leg of legs){
+    for(const y of [-.31,-.48])cbox(.187,.04,.225,pad,0,y,0,leg);
+    cbox(.14,.12,.05,pouch,0,-.21,.11,leg);
+    cbox(.145,.034,.058,vest,0,-.166,.11,leg);
+  }
   const torso = new THREE.Group(); torso.position.y = .82; body.add(torso);
   cbox(.46, .2, .28, pants, 0, .05, 0, torso);                                     // таз
   cbox(.48, .05, .3, dark, 0, .14, 0, torso);                                      // ремень
@@ -558,6 +715,12 @@ export function makeChar(team, variant = 0, look = -1) {
       cbox(.2, .04, .02, cm(0x111111), 0, .025, -.135, head);
     }
   }
+  for(const side of [-1,1]){
+    cbox(.083,.104,.26,vest,side*.22,.56,0,torso);
+    cbox(.086,.03,.19,cm(T?0x589cdb:0xe5903c),side*.223,.56,0,torso);
+  }
+  cbox(.28,.077,.054,pad,0,.23,.145,torso);
+  cbox(.12,.054,.015,cm(0x90877a),0,.23,.174,torso);
   // Руки (группа поворачивается вверх-вниз вместе с прицелом)
   const arms = new THREE.Group(); arms.position.set(0, .55, 0); torso.add(arms);
   const hold = new THREE.Group(); arms.add(hold);

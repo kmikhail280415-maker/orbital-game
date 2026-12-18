@@ -322,12 +322,15 @@ function showStages(){
     7:['⏳ Этап 5 · Часовая башня','Гигантские часы, быстрые камни и боссы-шестерни с хитрыми атаками.',best7,'Нужно 50 очков на этапе 4'],
     9:['♾️ Бесконечный режим','Игра без конца: сложность растёт всегда, боссы из всех миров. Только здесь в конце игры $1 за каждые 5 очков для 🛒 Магазина.',best9,'Открыт всегда'],
     8:['❄️ Этап 6 · Ледяная пустошь','Лёд скользкий: корабль разворачивается не сразу. Иногда налетает метель и закрывает обзор.',best8,'Нужно 50 очков на этапе 5']};
-  const list=document.createElement('div');list.style.cssText='display:flex;flex-direction:column;gap:10px;width:min(92vw,380px)';
+  const list=document.createElement('div');list.className='world-grid';
   for(const i of [9,1,2,3,4,5,6,7,8]){const o=stOpen(i),d=info[i];
     const card=document.createElement('div');card.style.cssText='background:#14123a;border:2px solid '+(i===stage?'#4cc9f0':'#2b2a55')+';border-radius:14px;padding:12px 14px;opacity:'+(o?1:0.55);
     const t1=document.createElement('div');t1.textContent=(o?'':'🔒 ')+d[0];t1.style.cssText='font-size:17px;font-weight:800';
     const t2=document.createElement('div');t2.textContent=d[1];t2.style.cssText='font-size:13px;opacity:.8;margin-top:4px;font-weight:500';
     const t3=document.createElement('div');t3.textContent=o?('Рекорд: '+d[2]+(i===stage?' · выбран':' · нажми, чтобы выбрать')):d[3];t3.style.cssText='font-size:12px;color:#9be7ff;margin-top:6px';
+    card.style.setProperty('--world-x',((i-1)%3*49+1)+'%')
+    card.style.setProperty('--world-y',(Math.floor((i-1)/3)*49+1)+'%')
+    card.style.opacity=o?'1':'.8'
     card.appendChild(t1);card.appendChild(t2);card.appendChild(t3);
     card.onclick=()=>{if(!o)return;stage=i;maskT=0;lvl=1;applyPal();skP.style.display='none';renderSkins()};
     list.appendChild(card)}
@@ -437,7 +440,7 @@ function drawSkin(px,py,sk,c,ang,dr){
   sk=sk===undefined?skin:sk;c=c||g;ang=ang===undefined?a:ang;dr=dr===undefined?dir:dr;
   const pc=c.fillStyle;
   c.save();c.translate(px,py);
-  if(sk===0){c.beginPath();c.arc(0,0,8,0,6.283);c.fill()}
+  if(sk===0){rocket(c,ang,dr)}
   else if(sk===3){
     c.beginPath();c.arc(0,-2,8,Math.PI,0);c.lineTo(8,9);c.lineTo(4,6);c.lineTo(0,9);c.lineTo(-4,6);c.lineTo(-8,9);c.closePath();c.fill();
     c.fillStyle='#0b0a1f';c.beginPath();c.arc(-3,-3,1.8,0,6.283);c.fill();c.beginPath();c.arc(3,-3,1.8,0,6.283);c.fill()}
@@ -612,7 +615,9 @@ function draw(){
   g.save();
   if(shake>0)g.translate((Math.random()-.5)*shake*30,(Math.random()-.5)*shake*30);
   // stars
-  g.fillStyle='rgba(242,240,255,.35)';if(stage===1)orbitSky();else if(stage===9)spaceBG();else if(stage===8)iceBG();else if(stage===6)forestBG();else if(stage===2)waves();else
+  if(stage===1)orbitSky()
+  paintWorld()
+  g.fillStyle='rgba(242,240,255,.35)';if(stage===9)spaceBG();else if(stage===8)iceBG();else if(stage===6)forestBG();else if(stage===2)waves();else
   for(let i=0;i<40;i++){const x=(i*9301+49297)%233280/233280*W,y=(i*4973+12345)%233280/233280*H;g.fillRect(x,y,1.5,1.5)}
   // ring and planet
   if(stage===1)orbitArc()
@@ -682,7 +687,7 @@ function draw(){
       const bw=boss.w||stage;if(bw===6)drawFB(x,y,s*1.15);else if(bw===7||bw===8)drawFB2(x,y,s*1.1);else{g.save();g.translate(x,y);g.rotate(performance.now()/900);g.fillStyle=boss.hit>0?'#fff':C.bad;g.shadowColor=C.bad;g.shadowBlur=20;g.beginPath();
       for(let i=0;i<8;i++){const an=i/8*6.283,r=s*(i%2?0.6:1.1);g.lineTo(Math.cos(an)*r,Math.sin(an)*r)}g.fill();g.restore()}}
     for(const h of haz){g.save();g.translate(h.x,h.y);g.rotate(h.rot);g.fillStyle=slow>0?'#8ecae6':C.bad;g.beginPath();
-      const NP=stage===2?12:7;for(let i=0;i<NP;i++){const an=i/NP*6.283,r=h.r*(i%2?(stage===2?0.55:0.75):1.05);g.lineTo(Math.cos(an)*r,Math.sin(an)*r)}g.fill();g.restore()}
+      if(stage!==2){meteor(h.r,g.fillStyle);g.restore();continue}const NP=12;for(let i=0;i<NP;i++){const an=i/NP*6.283,r=h.r*(i%2?(stage===2?0.55:0.75):1.05);g.lineTo(Math.cos(an)*r,Math.sin(an)*r)}g.fill();g.restore()}
     drawTrail();
     g.globalAlpha=1;
     if(mode==='play'){const RS=stage===3?shipR:R,px=cx+Math.cos(a)*RS,py=cy+Math.sin(a)*RS;
@@ -713,10 +718,14 @@ function draw(){
     g.restore();
     text(stage===9?'Сложность растёт без конца':stage===5?'30 очков: он снимет маску · 50 очков: скин':stage===4?'Набери 50 очков и получи скин Шестерня':stage===3?'Коснись экрана, чтобы сменить направление':'Коснись экрана, чтобы сменить направление',cx,Math.min(H-61,cy+R+39),15,C.ink,500);
     text(stage===9?'5 очков = $1 в конце игры · у тебя $'+money:isEv()?'Сложнее обычного: быстрые камни, без мин':stage===8?'Лёд скользкий, а метель закрывает обзор':stage===7?'Часовая башня: боссы-шестерни с хитрыми атаками':stage===6?'Лес: быстрые камни, мины и другие боссы':stage===3?'Вокруг тьма, камни быстрее, будь осторожен':'Собирай кристаллы, уворачивайся от камней',cx,Math.min(H-38,cy+R+62),14,C.gem,500);
+    if(stage===1){
+      const phase=performance.now()*.00034+1.47
+      drawSkin(cx+R*Math.cos(phase),cy+R*Math.sin(phase),skin,g,phase,1)
+    }
     const bw=Math.min(184,W*.55),by=cy+R*.48
     g.save();g.shadowColor='#4cc9f080';g.shadowBlur=18
     g.fillStyle='#91eeff';g.beginPath();g.roundRect(cx-bw/2,by,bw,40,20);g.fill();g.restore()
-    text('▶︎   Начать',cx,by+26,17,'#0a1642',800);
+    text('Начать',cx,by+26,17,'#0a1642',800);
     if(bb())text('Рекорд: '+bb(),cx,Math.min(H-14,cy+R+87),15,C.ink,500);
   }
   if(paused&&mode==='play'){g.fillStyle='rgba(11,10,31,.65)';g.fillRect(0,0,W,H);text('Пауза',cx,cy-10,44,C.ink,800);text('Коснись экрана или нажми Esc, чтобы продолжить',cx,cy+30,15,C.gem,500)}

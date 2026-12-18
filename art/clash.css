@@ -30,3 +30,13 @@
   .lobby .chests{grid-column:1;grid-row:7}.lobby .bpbar{grid-column:2;grid-row:6}.lobby .nav{grid-row:8}
   .lobby .lb-space{display:none}.lobby .nav{border-radius:16px;position:relative}
 }
+#hand .card.sel{border-color:#fff4ac;box-shadow:0 0 0 2px #ffb733,0 0 20px #ffd66880;transform:translateY(-8px)}
+#hand .cost,.dc .cost{background:radial-gradient(circle at 30% 22%,#fff2ff,#c755ff 38%,#5a159f 95%);border:1px solid #ffb1ff;box-shadow:0 3px 5px #03031a99}
+#hand .hart,.sc,.dc{background-image:radial-gradient(ellipse at 50% 25%,#745aaf66,#09082975)}
+.sc,.dc,.cs{border-width:1px;box-shadow:inset 0 1px #fff2,0 4px 14px #04051966}
+#hand .card .cname{font-size:clamp(9px,2.5vw,11px);background:#110d2b}
+#ov .dc.in{box-shadow:inset 0 0 10px #ffcb4540,0 0 0 1px #f4c85c}
+#ov .prof,.nav .ni,.lobby .rankc{transition:filter .18s}
+#ov .prof:hover,.nav .ni:hover,.lobby .rankc:hover{filter:brightness(1.2)}
+#ov .lobby .nav{background:#191431}
+@media(max-width:480px){#tut{white-space:nowrap;max-width:92vw;font-size:14px}.lobby .hero{width:min(85vw,390px)}.lobby .bigb{padding:10px}.lobby .nav{padding-top:5px}}

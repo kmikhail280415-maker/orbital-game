@@ -64,3 +64,54 @@ function orbitArc(){
   }
   g.restore()
 }
+
+const worlds=new Image()
+worlds.src='art/worlds.png'
+function paintWorld(){
+  if(!worlds.naturalWidth)return
+  const tile=worlds.naturalWidth/3,k=stage-1,side=Math.max(W,H)
+  g.save()
+  g.globalAlpha=stage===1?.72:.84
+  g.drawImage(worlds,k%3*tile+4,Math.floor(k/3)*tile+4,tile-8,tile-8,(W-side)/2,(H-side)/2,side,side)
+  g.globalAlpha=1
+  const shade=g.createRadialGradient(cx,cy,0,cx,cy,Math.max(R*1.8,1))
+  shade.addColorStop(0,'#06082399');shade.addColorStop(.65,'#0508229c');shade.addColorStop(1,'#06071933')
+  g.fillStyle=shade;g.fillRect(0,0,W,H)
+  const fade=g.createLinearGradient(0,0,0,H)
+  fade.addColorStop(0,'#02051fc4');fade.addColorStop(.34,'#02051f00')
+  fade.addColorStop(.67,'#02051f00');fade.addColorStop(1,'#02051fee')
+  g.fillStyle=fade;g.fillRect(0,0,W,H)
+  g.restore()
+}
+function rocket(c,angle,direction){
+  c.save();c.rotate(angle+direction*Math.PI/2)
+  function hull(color,points){
+    c.fillStyle=color;c.beginPath()
+    for(const [x,y] of points)c.lineTo(x,y)
+    c.closePath();c.fill()
+  }
+  c.shadowColor='#47deff';c.shadowBlur=9
+  hull('#46cfff',[[-5,-3],[-16-Math.sin(performance.now()*.016)*3,0],[-5,3]])
+  c.shadowBlur=0
+  hull('#ff8627',[[-8,-10],[3,-4],[3,4],[-8,10],[-5,0]])
+  hull('#e6f6ff',[[-7,-4],[4,-5],[12,0],[4,5],[-7,4]])
+  hull('#879bc3',[[-7,2],[10,0],[4,5],[-7,4]])
+  hull('#ff9023',[[7,-3],[12,0],[7,3]])
+  c.fillStyle='#12408b';c.beginPath();c.ellipse(2,0,4,3,0,0,7);c.fill()
+  c.fillStyle='#60eeff';c.fillRect(1,-2,3,1.6);c.restore()
+}
+function meteor(r,color){
+  g.save()
+  const stone=g.createRadialGradient(-r*.45,-r*.45,0,0,0,r)
+  stone.addColorStop(0,'#ffc09b');stone.addColorStop(.4,color);stone.addColorStop(1,'#570d37')
+  g.shadowColor=color;g.shadowBlur=7;g.fillStyle=stone;g.beginPath()
+  for(let j=0;j<9;j++){
+    const a=j*Math.PI*2/9,d=r*(.92+.12*Math.sin(18*j))
+    g.lineTo(Math.cos(a)*d,Math.sin(a)*d)
+  }
+  g.closePath();g.fill();g.strokeStyle=color;g.lineWidth=1.4;g.stroke();g.shadowBlur=0
+  for(const [x,y,s] of [[-.3,-.15,.26],[.35,.28,.2],[.31,-.38,.14]]){
+    g.beginPath();g.arc(x*r,y*r,s*r,0,7);g.fillStyle='#490d357b';g.fill()
+  }
+  g.restore()
+}

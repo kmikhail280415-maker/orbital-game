@@ -99,7 +99,11 @@ const THEMES = {
 };
 function makeTextures(th) {
   const plaster = tex(256, 512, (g, w, h) => {
-    noiseFill(g, w, h, th.wall, .16, 9000);
+    noiseFill(g, w, h, th.wall, .21, 14000);
+    const shading=g.createLinearGradient(0,0,0,h);
+    shading.addColorStop(0,'#291b152e');shading.addColorStop(.04,'#ffddab36');
+    shading.addColorStop(.44,'#00000000');shading.addColorStop(.9,'#25140732');shading.addColorStop(1,'#21182991');
+    g.fillStyle=shading;g.fillRect(0,0,w,h);
     if (th.style === 'brick') {
       g.fillStyle = 'rgba(60,40,30,.55)';
       for (let y = 0; y < h; y += 32) { g.fillRect(0, y, w, 4); for (let x = (y / 32) % 2 ? 0 : 32; x < w; x += 64) g.fillRect(x, y, 4, 32); }
@@ -144,11 +148,22 @@ function makeTextures(th) {
     }
     g.fillStyle = th.band; g.fillRect(0, h - 70, w, 70);
     g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, h - 72, w, 3);
-    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h * .7, 40, 20, 0, 0, 7); g.fill(); }
+    g.fillStyle='#50332066';g.fillRect(0,0,w,18);
+    g.fillStyle='#f7dfb999';g.fillRect(0,18,w,4);
+    for(let y=28;y<435;y+=42){
+      g.fillStyle='#50332322';g.fillRect(0,y,w,1);
+      for(let j=0;j<2;j++)g.fillRect(j*128+(y%84<42?24:88),y,1,42);
+    }
+    g.fillStyle='#37252244';g.fillRect(0,h-7,w,7);
   });
   const stone = tex(256, 256, (g, w, h) => {
     noiseFill(g, w, h, th.floor, .14, 6000);
-    g.strokeStyle = th.grout; g.lineWidth = 3;
+    for(let row=0;row<4;row++)for(let col=-1;col<4;col++){
+      const x=col*64+(row%2)*32,y=row*64;
+      g.fillStyle='rgba(38,20,16,'+Math.random()*.12+')';g.fillRect(x,y,64,64);
+      g.fillStyle='#ffffff49';g.fillRect(x+2,y+2,60,2);
+    }
+    g.strokeStyle = th.grout; g.lineWidth = 2;
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.strokeRect(x * 64 + (y % 2) * 32, y * 64, 64, 64); }
   }, GW);
   const wood = tex(256, 256, (g, w, h) => {
@@ -228,6 +243,19 @@ function buildMap() {
     m.makeTranslation(x * CS + CS / 2, HEIGHTS[ch] / 2, z * CS + CS / 2);
     inst[ch].setMatrixAt(idx[ch]++, m);
   }
+  // Bake soft contact shadows into a single transparent ground layer.
+  const shade=tex(GW*16,GH*16,ctx=>{
+    ctx.shadowColor='#120a1bac';ctx.shadowBlur=7;
+    ctx.fillStyle='#1c1427';
+    for(let z=0;z<GH;z++)for(let x=0;x<GW;x++){
+      if(MAP[z][x]==='#'||MAP[z][x]==='H')ctx.fillRect(x*16,z*16,16,16);
+    }
+  });
+  shade.wrapS=shade.wrapT=THREE.ClampToEdgeWrapping;
+  const groundShade=new THREE.Mesh(new THREE.PlaneGeometry(GW*CS,GH*CS),
+    new THREE.MeshBasicMaterial({map:shade,transparent:true,opacity:.7,depthWrite:false}));
+  groundShade.rotation.x=-Math.PI/2;groundShade.position.set(GW*CS/2,.008,GH*CS/2);
+  mapGroup.add(groundShade);
   // Разметка точек
   for (const s of ['a', 'b']) {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
@@ -482,7 +510,7 @@ const vm = new THREE.Group(); camera.add(vm);
 const vmCache = new Map(); let vmCur = null;
 const myTeam = () => (me() ? me().team : 1);
 // Положение модели в руках: нож и граната держатся иначе, чем ствол
-const VM_POSE = { knife: { p: [.02, .02, -.02], r: [.35, .3, -.2], s: 1.7 }, nade: { p: [.03, .04, -.06], r: [.1, .2, 0], s: 1.6 }, pistol: { p: [-.02, .05, -.02], r: [.02, -.08, 0], s: 1.3 }, gun: { p: [0, 0, 0], r: [.02, -.09, 0], s: 1 } };
+const VM_POSE = { knife: { p: [.02, .02, -.02], r: [.35, .3, -.2], s: 1.7 }, nade: { p: [.03, .04, -.06], r: [.1, .2, 0], s: 1.6 }, pistol: { p: [-.02, .05, -.02], r: [.025, .15, -.085], s: 1.48 }, gun: { p: [0, 0, 0], r: [.025, .16, -.05], s: 1 } };
 function getVM() {
   const wk = curW(), skin = wk === 'knife' ? mySkin('knife') : mySkin(wk), key = wk + '|' + skin + '|' + (wk === 'knife' ? inv.knife : '') + '|' + myTeam() + '|' + (inv.st[wk] || '');
   if (vmCur && vmCur.userData.key === key) return vmCur;
@@ -501,7 +529,7 @@ const flashTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 
 const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
 flash.scale.set(.22, .22, 1); flash.visible = false; flash.renderOrder = 11; vm.add(flash);
 const flashLight = new THREE.PointLight(0xffc070, 0, 8, 2); camera.add(flashLight); flashLight.position.set(0, 0, -.6);
-const vmBase = new THREE.Vector3(.2, -.2, -.52); vm.scale.setScalar(.5);
+const vmBase = new THREE.Vector3(.19, -.183, -.485); vm.scale.setScalar(.72);
 const vmTip = () => { const v = getVM(), t = v.userData.tip.clone(); v.localToWorld(t); return t; };
 
 // Трассеры и следы
@@ -1422,7 +1450,7 @@ function updateCamera(dt) {
       if (mouseDown || L.reload > 0 || L.swap > 0 || L.swing > 0) L.insp = 0;
       L.insp = Math.max(0, L.insp - dt); const k = 1 - L.insp / 2.4, e = Math.sin(Math.min(1, k * 1.25) * Math.PI), tw = Math.sin(k * Math.PI * 2);
       v.rotation.y += e * (1.1 + .5 * tw); v.rotation.z += e * .55 * tw + e * .3; v.rotation.x += e * .25;
-      v.position.x -= e * .09; v.position.y += e * .05; v.position.z += e * .05;
+      v.position.x -= e * .09; v.position.y += e * .05; v.position.z -= e * .09;
     }
     if (L.throwT > 0) { L.throwT = Math.max(0, L.throwT - dt * 1.9); const k = L.throwT > .55 ? (1 - L.throwT) / .45 : L.throwT / .55; v.position.y += k * .08; v.position.z += k * .14; v.rotation.x -= k * .9; }
     if (L.shake > 0) { L.shake = Math.max(0, L.shake - dt * 2); camera.rotation.x += (Math.random() - .5) * L.shake * .05; camera.rotation.y += (Math.random() - .5) * L.shake * .05; }
@@ -1478,7 +1506,7 @@ function frame(now) {
     const t = now / 14000; camera.position.set(GW + Math.sin(t) * 34, 26, GH + Math.cos(t) * 34); camera.lookAt(GW, 0, GH);
     camera.userData.sky.position.copy(camera.position); if (mapAnim) mapAnim(dt);
     if (vmCur) vmCur.visible = false;
-    renderer.render(scene, camera);
+    if ($('menu').classList.contains('hidden')) renderer.render(scene, camera);
   }
   requestAnimationFrame(frame);
 }
@@ -1767,21 +1795,74 @@ let prevR = null, prevScene = null, prevCam = null; const prevCache = new Map();
 function preview(key, build, tall) {
   if (prevCache.has(key)) return prevCache.get(key);
   if (!prevR) {
-    prevR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); prevR.setSize(260, 150); prevR.setPixelRatio(1);
+    prevR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); prevR.setSize(416, 240); prevR.setPixelRatio(1);
     prevR.outputColorSpace = THREE.SRGBColorSpace; prevR.toneMapping = THREE.ACESFilmicToneMapping;
     prevScene = new THREE.Scene(); prevScene.environment = makeEnv(prevR); prevScene.add(new THREE.HemisphereLight(0xffffff, 0x50463a, 1.4));
     const dl = new THREE.DirectionalLight(0xffffff, 2.6); dl.position.set(3, 4, 1); prevScene.add(dl);
+    const rim=new THREE.DirectionalLight(0xffc875,3.7);rim.position.set(-3,2,-1);prevScene.add(rim);
+    const fill=new THREE.DirectionalLight(0x83cdff,2);fill.position.set(0,2,-4);prevScene.add(fill);
     prevCam = new THREE.PerspectiveCamera(28, 260 / 150, .01, 30);
   }
   const obj = build(); prevScene.add(obj);
   const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-  const D = tall ? sz.y * 2.4 : Math.max(sz.z * 1.05, sz.y * 1.9) * 1.55;
+  const D = tall ? sz.y * 2.4 : Math.max(sz.z * 1.37, sz.y * 2.55);
   if (tall) { prevCam.position.set(c.x, c.y + .35, c.z + D); prevCam.lookAt(c.x, c.y, c.z); }
-  else { prevCam.position.set(c.x + D, c.y + D * .18, c.z - D * .12); prevCam.lookAt(c); }
+  else { prevCam.position.set(c.x + D, c.y + D * .18, c.z + D * .19); prevCam.lookAt(c); }
   prevR.render(prevScene, prevCam); const url = prevR.domElement.toDataURL('image/png');
   prevScene.remove(obj); obj.traverse(o => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   prevCache.set(key, url); return url;
 }
+// Reuse the thumbnail renderer. Only redraw the turntable on interaction.
+const studio=document.createElement('dialog');
+studio.id='studio';
+studio.innerHTML='<header><strong></strong><button aria-label="Закрыть">×</button></header><section></section><footer>Потяни, чтобы повернуть <button aria-label="Отдалить">−</button><button aria-label="Приблизить">+</button></footer>';
+document.body.append(studio);
+let exhibit, center, distance, az, elevation, zoom, drag, pending;
+function paintStudio(){
+  pending=0;
+  if(!studio.open||!exhibit)return;
+  const box=studio.querySelector('section');
+  const width=box.clientWidth,height=box.clientHeight;
+  prevR.setSize(width*1.5,height*1.5,false);
+  prevR.domElement.style.cssText="width:100%;height:100%";
+  prevCam.aspect=width/height;prevCam.updateProjectionMatrix();
+  const d=distance/zoom*Math.max(1,1.75/prevCam.aspect);
+  prevCam.position.set(Math.cos(az)*Math.cos(elevation),Math.sin(elevation),Math.sin(az)*Math.cos(elevation)).multiplyScalar(d).add(center);
+  prevCam.lookAt(center);
+  prevR.render(prevScene,prevCam);
+}
+function repaint(){if(studio.open&&!pending)pending=requestAnimationFrame(paintStudio)}
+window.addEventListener('resize',repaint);
+function inspectItem(button){
+  const id=button.dataset.id, wk=arsTab==='knives'?'knife':$('arsw').value;
+  const skin=arsTab==='skins'?id:mySkin('knife');
+  exhibit=wk==='knife'?MDL.buildKnife(arsTab==='knives'?id:inv.knife,skin):MDL.buildGun(MODEL_OF[wk],skin,inv.st[wk]);
+  const bounds=new THREE.Box3().setFromObject(exhibit),size=bounds.getSize(new THREE.Vector3());
+  center=bounds.getCenter(new THREE.Vector3());distance=Math.max(size.z*1.43,size.y*2.7);
+  az=.32;elevation=.19;zoom=1;
+  studio.querySelector('strong').textContent=arsTab==='knives'?KNIVES[id].name:(wk==='knife'?KNIVES[inv.knife].name:WEAPONS[wk].name)+' · '+SKINS[id].name;
+  prevScene.add(exhibit);studio.querySelector('section').append(prevR.domElement);studio.showModal();paintStudio();
+}
+studio.querySelector('header button').onclick=()=>studio.close();
+studio.querySelectorAll('footer button').forEach((b,i)=>b.onclick=()=>{zoom=THREE.MathUtils.clamp(zoom*(i?1.2:1/1.2),.7,2.4);repaint()});
+studio.onclose=()=>{
+  prevScene.remove(exhibit);exhibit.traverse(o=>o.geometry?.dispose());exhibit=null;drag=null;
+  prevR.domElement.remove();prevR.setSize(416,240);prevCam.aspect=416/240;prevCam.updateProjectionMatrix();
+};
+const turntable=studio.querySelector('section');
+turntable.onpointerdown=e=>{drag=e;turntable.setPointerCapture(e.pointerId)};
+turntable.onlostpointercapture=()=>drag=null;
+turntable.onpointermove=e=>{
+  if(!drag)return;
+  az+=(e.clientX-drag.clientX)*.012;
+  elevation=THREE.MathUtils.clamp(elevation+(e.clientY-drag.clientY)*.01,-1.48,1.48);
+  drag=e;repaint();
+};
+$('arsgrid').addEventListener('click',e=>{
+  const view=e.target.closest('.inspect');
+  if(view)inspectItem(view.closest('.acard').querySelector('[data-id]'));
+});
+
 let arsTab = 'knives';
 function openArsenal() { $('menu').classList.add('hidden'); $('arsenal').classList.remove('hidden'); renderArsenal(); }
 function closeArsenal() { if (caseBusy) return; $('arsenal').classList.add('hidden'); $('menu').classList.remove('hidden'); $('menucoins').textContent = inv.coins; }
@@ -1797,7 +1878,7 @@ function fillArsW() {
 $('arsw').onchange = renderArsenal;
 const gunPrev = (wk, skin, st) => preview('s:' + wk + ':' + skin + ':' + (wk === 'knife' ? inv.knife : '') + ':' + (st || ''), () => wk === 'knife' ? MDL.buildKnife(inv.knife, skin) : MDL.buildGun(MODEL_OF[wk], skin, st));
 const charPrev = (team, look) => preview('c:' + team + ':' + look, () => { const c = MDL.makeChar(team, 1, look); c.remove(c.userData.marker); c.rotation.y = Math.PI + .45; return c; }, true);
-const card = (img, title, note, btn, cls = '') => `<div class="acard${cls}"><img src="${img}" alt="">${title}<span class="note">${note}</span>${btn}</div>`;
+const card = (img, title, note, btn, cls = '') => `<div class="acard${cls}">${arsTab==='knives'||arsTab==='skins'?'<button class="inspect" aria-label="Осмотр модели"><img src="'+img+'" alt=""></button>':'<img src="'+img+'" alt="">'}${title}<span class="note">${note}</span>${btn}</div>`;
 const abtn = (act, id, label, dis, ghost) => `<button class="btn${ghost ? ' ghost' : ''}" data-act="${act}" data-id="${id}" ${dis ? 'disabled' : ''}>${label}</button>`;
 function renderArsenal() {
   $('arscoins').textContent = inv.coins; $('menucoins').textContent = inv.coins;

@@ -40,3 +40,28 @@ body:not(.touch) #hud #buyhint{bottom:122px}
   #menu #name+.row{flex-direction:column;gap:0}
   #menu #name+.row>div{flex:auto}
 }
+#arsenal .ars{background:linear-gradient(140deg,#152435,#08101b);width:min(1180px,100%)}
+.arshead h3{font-size:28px}
+#arsgrid .acard{background:#14202f;gap:9px;border-radius:15px;padding:11px}
+.acard img,#studio section{background:radial-gradient(ellipse at 50% 38%,#415b74,#172739 65%,#0b1420);object-fit:contain}
+.inspect{display:block;position:relative;border:0;padding:0;background:none;cursor:zoom-in;border-radius:9px;overflow:hidden}
+.inspect img{display:block;transition:transform .25s}
+.inspect:hover img{transform:scale(1.09)}
+.inspect::after{content:'360°';position:absolute;right:6px;bottom:6px;padding:2px 6px;background:#091321bc;color:#ffe1a2;font:bold 12px system-ui;border-radius:4px}
+#studio{width:min(960px,94vw);padding:0;border:1px solid #91acbe55;background:#0e1723;color:white;border-radius:20px}
+#studio::backdrop{background:#03060bd9;backdrop-filter:blur(12px)}
+#studio header,#studio footer{display:flex;align-items:center;gap:10px;padding:12px 18px}
+#studio strong{font:clamp(16px,3vw,24px) 'Russo One',sans-serif}
+#studio footer{color:#becde2;font-size:14px}
+#studio button{cursor:pointer;background:#253649;border:1px solid #ffffff20;border-radius:10px;font:24px system-ui;min-width:42px;height:42px}
+#studio button:first-of-type{margin-left:auto}
+#studio section{height:min(56vh,58vw);touch-action:none;cursor:grab}
+#studio section:active{cursor:grabbing}
+#studio canvas{display:block;width:100%;height:100%}
+#buy .item{background:linear-gradient(100deg,#223549,#152130);border-color:#92abc141;border-radius:8px}
+#buy .item:not(:disabled):hover{border-color:#ffb553;background:#334155}
+#hud .clock,#hud .sc{background:#0b1421ee}
+#hud .bl,#hud .br{font-variant-numeric:tabular-nums}
+#hud .lbl{letter-spacing:1px;text-transform:uppercase;font-weight:700}
+#radar{outline:2px solid #15202ccc;outline-offset:2px}
+@media(max-width:640px){#arsenal{padding:6px}.ars{padding:10px}#arsgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.ars .tab{font-size:12px;min-width:74px}.arshead h3{font-size:19px}.arshead{gap:6px}.arshead .coins{font-size:15px}.acard b{font-size:13px}}
