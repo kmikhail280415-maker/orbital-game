@@ -335,7 +335,7 @@ function finish(){
   $('result').hidden=false
   $('result').textContent=clock(lap.elapsed)+' · Лучший '+clock(lap.best.at(-1))
 }
-function toggle(){paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};pad.reset();if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}}
+function toggle(){drag=null;paused=!paused;$('overlay').hidden=!paused;$('distance').textContent=km.toFixed(2)+' км';keys={};pad.reset();if(audio){gain.gain.cancelScheduledValues(audio.currentTime);gain.gain.value=0}}
 $('pause').onclick=$('resume').onclick=toggle
 $('cam').onclick=()=>{mode=(mode+1)%4;orbit=0;pitch=.17}
 $('sound').onclick=()=>{
@@ -370,7 +370,7 @@ if($('route').open){
   if(e.code==='KeyK'&&!e.repeat)$('route').close()
   return
 }
-if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
+if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()
 if(e.repeat||finished)return
 if(garageView){
   if(e.code==='Escape'||e.code==='KeyG')garage(false)
@@ -383,26 +383,44 @@ if(e.code==='KeyK'||(e.code==='Enter'&&e.target===$('map'))){$('map').click();re
 if(e.code==='KeyT'&&!lap.active)setTrial(true)
 if(e.code==='KeyC')$('cam').click()
 if(e.code==='KeyM')$('sound').click()
-if(e.code==='KeyR')reset()
 keys[e.code]=true
 }
 window.onkeyup=e=>keys[e.code]=false
-window.onblur=()=>{keys={};pad.reset();if(speed&&!paused&&!garageView&&!$('route').open)toggle()}
+window.onblur=()=>{drag=null;keys={};pad.reset();if(speed&&!paused&&!garageView&&!$('route').open)toggle()}
 for(let b of document.querySelectorAll('[data-code]')){
 b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.code]=true}
 b.onlostpointercapture=()=>keys[b.dataset.code]=false}
-$('world').onpointerdown=e=>{if(mode>1)mode=0;drag=gamePointer(e);$('world').setPointerCapture(e.pointerId)}
-$('world').onpointermove=e=>{if(drag){
+const orbitCanvas=$('world')
+orbitCanvas.oncontextmenu=e=>e.preventDefault()
+function beginOrbit(e){
+  if(drag||paused||$('route').open)return
+  if(e.pointerType==='mouse'?e.button!==2:e.button!==0)return
+  e.preventDefault()
+  if(mode>1)mode=0
+  drag={id:e.pointerId,...gamePointer(e)}
+  orbitCanvas.setPointerCapture(e.pointerId)
+}
+orbitCanvas.onpointerdown=beginOrbit
+function endOrbit(e){
+  if(drag?.id!==e.pointerId)return
+  drag=null
+  if(orbitCanvas.hasPointerCapture(e.pointerId))orbitCanvas.releasePointerCapture(e.pointerId)
+}
+orbitCanvas.onpointermove=e=>{
+  // With another mouse button held, pressing RMB is a pointermove, not a pointerdown.
+  if(!drag&&e.pointerType==='mouse'&&e.button===2&&(e.buttons&2)){beginOrbit(e);return}
+  if(drag?.id!==e.pointerId)return
+  if(e.pointerType==='mouse'&&!(e.buttons&2)){endOrbit(e);return}
   const point=gamePointer(e)
   dirty=true;orbit-=(point.x-drag.x)*.008
   pitch=clamp(pitch+(point.y-drag.y)*.005,.03,.81)
-  drag=point
-}}
-$('world').onlostpointercapture=()=>drag=null
+  drag.x=point.x;drag.y=point.y
+}
+orbitCanvas.onpointerup=orbitCanvas.onpointercancel=orbitCanvas.onlostpointercapture=endOrbit
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)')
 function drive(dt){
 const previousSpeed=speed
-let gas=+(!!(keys.KeyW||keys.ArrowUp)),stop=+(!!(keys.KeyS||keys.ArrowDown)),brake=keys.Space
+let gas=+(!!(keys.KeyW||keys.ArrowUp)),stop=+(!!(keys.KeyS||keys.ArrowDown)),brake=keys.KeyR
 const input=pad.axis||((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.ArrowRight)))
 turn+=(input-turn)*(1-exp(-7*dt))
 let a=gas-stop
@@ -470,7 +488,7 @@ camera.quaternion.copy(car.quaternion);camera.rotateX(mode===2?-.15:-.06)
 camera.fov=garageView?48:mode===2?74:(camera.aspect<1?69:52)+abs(speed)*.13;camera.updateProjectionMatrix()
 if(speed<-.55)reversing=true
 if(speed>=0)reversing=false
-rearView(reversing&&!garageView,turn,abs(speed),keys.Space)
+rearView(reversing&&!garageView,turn,abs(speed),keys.KeyR)
 dome.position.copy(pos);dome.position.y-=105;sun.target.position.copy(pos);sun.position.copy(pos).add(new V(-35,51,20))
 }
 const ctx=$('dial').getContext('2d'),map=$('map').getContext('2d')

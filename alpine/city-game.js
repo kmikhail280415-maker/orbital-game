@@ -277,15 +277,25 @@ $('wingToggle').onclick=()=>{
   drawFrame(performance.now(),true)
 }
 const world=$('world')
-world.onpointerdown=e=>{
-  if(drag||e.button!==0||!menu.hidden||!route.hidden)return
+world.oncontextmenu=e=>e.preventDefault()
+function beginLook(e){
+  if(drag||!menu.hidden||!route.hidden)return
+  if(e.button!==(e.pointerType==='touch'?0:2))return
   e.preventDefault()
   const p=gamePointer(e)
   drag={id:e.pointerId,x:p.x,y:p.y,photo:!garage.hidden}
   world.setPointerCapture(e.pointerId)
 }
+world.onpointerdown=beginLook
 world.onpointermove=e=>{
+  // Pointer Events report extra mouse-button presses/releases as moves.
+  if(!drag&&e.pointerType==='mouse'&&e.button===2&&(e.buttons&2))return beginLook(e)
   if(!drag||e.pointerId!==drag.id)return
+  if(e.pointerType!=='touch'&&!(e.buttons&2)){
+    drag=null
+    if(world.hasPointerCapture(e.pointerId))world.releasePointerCapture(e.pointerId)
+    return
+  }
   const p=gamePointer(e)
   const dx=p.x-drag.x,dy=p.y-drag.y
   drag.x=p.x;drag.y=p.y
@@ -331,9 +341,8 @@ $('photo').onclick=()=>{
   },'image/png')
   $('photo').blur()
 }
-const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
+const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'hand'}
 function clear(){foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
-const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;driveLook.reset();resetCamera=true}
 addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){
     e.preventDefault();if(!garage.hidden)showGarage(false);else if(!route.hidden)showRoute(false);else pause();return
@@ -343,7 +352,6 @@ addEventListener('keydown',e=>{
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
   if(!e.repeat&&['KeyF','KeyE'].includes(e.code))changeSeat()
   if(walking||transition){if(!e.repeat&&e.code==='KeyK')showRoute(true);return}
-  if(e.code==='KeyR')reset()
   if(e.repeat)return
   if(e.code==='KeyC')flipCamera()
   if(e.code==='KeyM')$('sound').click()
@@ -387,7 +395,7 @@ function switchPlayer({out,door}){
   clear();driveLook.reset();resetCamera=true;invalidateView=true
   walking=contact.visible=out
   document.body.classList.toggle('on-foot',out)
-  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>F</kbd> Сесть':drivingHelp
+  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>F</kbd> Сесть <kbd>ПКМ</kbd> Обзор':drivingHelp
   if(out){
     returnCabin=cabinView
     if(cabinView)flipCamera()
