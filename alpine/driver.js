@@ -1,3 +1,4 @@
+import {driverStyle} from './appearance.js'
 import * as T from './engine.js'
 
 // The wheel clip is sampled by steering angle. Both maps use the same
@@ -11,18 +12,12 @@ export async function loadDriver(car){
     actions[clip.name]=action
   }
   body.scale.setScalar(1.1)
+  const appearance=driverStyle(T)
   body.traverse(o=>{
     if(o.isMesh){
       o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true
-      // Indigo fabric with the original seam detail and reflective stripes.
-      o.material.onBeforeCompile=shader=>{
-        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          #include <map_fragment>
-          vec3 dye=diffuseColor.rgb;
-          float cloth=smoothstep(.22,.45,dye.g-dye.b)*smoothstep(.25,.55,dye.r);
-          diffuseColor.rgb=mix(dye,vec3(.046,.085,.15)*dye.r,cloth);
-        `)
-      }
+      appearance.bindParts(o.geometry)
+      o.material.onBeforeCompile=appearance.shaderHook
       o.material.roughness=.82;o.material.envMapIntensity=.5
     }
   })
@@ -58,5 +53,5 @@ export async function loadDriver(car){
     pose({Wheel:sit,Rise:1-stand-sit,Idle:stand})
   }
   sit(0,false)
-  return {body,sit,move,climb}
+  return {body,sit,move,climb,appearance}
 }

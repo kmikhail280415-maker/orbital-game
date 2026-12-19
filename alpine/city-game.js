@@ -1,3 +1,4 @@
+import {wardrobe} from './wardrobe.js'
 import {doorAt,footControls,walkable} from './city-foot.js'
 import {loadDriver} from './driver.js'
 import {steeringControl} from './steering.js'
@@ -191,7 +192,8 @@ function flipCamera(){
 $('cam').onclick=()=>{flipCamera();$('cam').blur()}
 const menu=$('overlay'),route=$('cityRoute'),garage=$('garage')
 const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
-const blocked=()=>!menu.hidden||!route.hidden||!garage.hidden
+const editing=()=>!$("wardrobe").hidden
+const blocked=()=>editing()||!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
   for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad')){
     el.inert=blocked()
@@ -344,13 +346,22 @@ $('photo').onclick=()=>{
 const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'hand'}
 function clear(){foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 addEventListener('keydown',e=>{
+  if(editing()){
+    if(e.code==='Escape')editor.cancel()
+    return
+  }
+  if(e.code==='KeyP'&&!e.repeat){editor.open();return}
   if(e.code==='Escape'&&!e.repeat){
     e.preventDefault();if(!garage.hidden)showGarage(false);else if(!route.hidden)showRoute(false);else pause();return
   }
   if(!garage.hidden&&e.code==='KeyG'&&!e.repeat){showGarage(false);return}
   if(blocked()||e.target.closest?.('button,select,a'))return
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
-  if(!e.repeat&&['KeyF','KeyE'].includes(e.code))changeSeat()
+  if(['Space','KeyF','KeyE'].includes(e.code)){
+    e.preventDefault()
+    if(!e.repeat)changeSeat()
+    return
+  }
   if(walking||transition){if(!e.repeat&&e.code==='KeyK')showRoute(true);return}
   if(e.repeat)return
   if(e.code==='KeyC')flipCamera()
@@ -381,6 +392,14 @@ const contact=new T.Mesh(new T.PlaneGeometry(1.12,.82),new T.MeshBasicMaterial({
 }))
 scene.add(contact);contact.rotation.x=-Math.PI/2;contact.visible=false
 let walking=false,returnCabin=false,transition=null,vx=0,vz=0
+const editor=wardrobe({driver,render,makeTexture,
+  canOpen:()=>!blocked()&&!transition,
+  sync(){
+    clear();invalidateView=true
+    document.body.classList.toggle('dressing',editing())
+    syncOverlay()
+  }
+})
 function changeSeat(){
   enter.blur()
   if(blocked()||transition||Math.abs(speed)>.65)return
@@ -395,7 +414,7 @@ function switchPlayer({out,door}){
   clear();driveLook.reset();resetCamera=true;invalidateView=true
   walking=contact.visible=out
   document.body.classList.toggle('on-foot',out)
-  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>F</kbd> Сесть <kbd>ПКМ</kbd> Обзор':drivingHelp
+  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>Пробел</kbd> Сесть <kbd>ПКМ</kbd> Обзор':drivingHelp
   if(out){
     returnCabin=cabinView
     if(cabinView)flipCamera()
@@ -541,6 +560,7 @@ function updateResolution(seconds){
 }
 window.addEventListener('gameviewportchange',()=>{
   clear();drag=null;resetCamera=true;invalidateView=true;resize()
+  if(editing())return editor.draw()
   if(!garage.hidden)garageCamera()
   if(blocked())drawFrame(performance.now(),true)
 })
