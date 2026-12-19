@@ -44,7 +44,7 @@ export function detailCar({model,renderer,scene,car,software,makeTexture}){
   const paint=new T.MeshPhysicalMaterial({metalness:.48,roughness:.225,clearcoat:1,clearcoatRoughness:.048,envMapIntensity:1.17})
   body.material=paint
   const updateCoat=lacquer(paint)
-  glass.material=new T.MeshPhysicalMaterial({color:0x09151e,roughness:.075,metalness:.38,clearcoat:.8,clearcoatRoughness:.04,transparent:true,opacity:.87,envMapIntensity:1.13})
+  glass.material=new T.MeshPhysicalMaterial({color:0x09151e,roughness:.075,metalness:.38,clearcoat:.8,clearcoatRoughness:.04,transparent:true,opacity:.34,envMapIntensity:.86})
   // The source glass also contains the headlamp covers. Give them their own
   // clear material while leaving the windscreen and roof surround tinted.
   const lens=new T.MeshPhysicalMaterial({color:0xb7dbf0,metalness:.22,roughness:.08,transparent:true,opacity:.16})

@@ -12,3 +12,9 @@ https://polyhaven.com/a/concrete_pavement_02
 https://polyhaven.com/a/asphalt_02 (normal and color maps)
 https://polyhaven.com/a/shudu_lake (overcast panorama, cropped and resized)
 meshoptimizer 1.1 by Arseny Kapoulkine (MIT, see meshopt-license.txt) via Three.js
+
+Driver character based on Mixamo's Michelle, distributed via three.js examples
+https://threejs.org/examples/models/gltf/Michelle.glb
+Locomotion retargeted from the Mixamo animation clips in
+https://threejs.org/examples/models/gltf/Soldier.glb
+Custom seated steering and standing-up poses, adjusted idle stance and clothing.

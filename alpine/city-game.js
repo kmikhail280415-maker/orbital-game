@@ -1,3 +1,5 @@
+import {doorAt,footControls,walkable} from './city-foot.js'
+import {loadDriver} from './driver.js'
 import {steeringControl} from './steering.js'
 import {drawDial} from './drive-dial.js'
 import {paintOptions} from './drive-paint.js'
@@ -45,6 +47,7 @@ let chosen
 try{chosen=localStorage.getItem('alpine.paint')}catch{}
 const details=detailCar({model:ferrari,renderer:render,scene,car,software:lite,makeTexture})
 const carDetail=drivingDetail(ferrari)
+const driver=await loadDriver(car)
 const wheels=['fl','fr','rl','rr'].map(n=>part('wheel_'+n))
 const steering=part('steering_wheel'),steeringNeutral=steering?.quaternion.clone(),windshield=part('glass')
 const drops=windscreen(ferrari,windshield,reduced)
@@ -137,22 +140,27 @@ for(const [i,d] of CITY.destinations.entries()){
 }
 const lastMap={}
 function drawMap(){
+  const px=walking?person.x:x,pz=walking?person.z:z,angle=walking?yaw+driveLook.yaw:yaw
   const open=!$('cityRoute').hidden
-  if(lastMap.x===x&&lastMap.z===z&&lastMap.yaw===yaw&&lastMap.selected===selected&&lastMap.open===open)return
-  Object.assign(lastMap,{x,z,yaw,selected,open})
+  if(lastMap.x===px&&lastMap.z===pz&&lastMap.yaw===angle&&lastMap.walking===walking&&lastMap.selected===selected&&lastMap.open===open)return
+  Object.assign(lastMap,{x:px,z:pz,yaw:angle,walking,selected,open})
   map.drawImage(mapBase,0,0,220,220)
   map.strokeStyle='#16212e';map.lineWidth=1.7
   for(const [i,p] of CITY.destinations.entries()){
     map.fillStyle=i===selected?'#fed6a0':i===3?'#8af2b8':'#bedcf0'
     map.beginPath();map.arc(mapX(p.x),mapZ(p.z),i===selected?6:3.9,0,Math.PI*2);map.fill();map.stroke()
   }
-  map.save();map.translate(mapX(x),mapZ(z));map.rotate(yaw)
+  if(walking){
+    map.save();map.translate(mapX(x),mapZ(z));map.rotate(yaw)
+    map.fillStyle='#56e3ff';map.fillRect(-3,-5,6,10);map.strokeRect(-3,-5,6,10);map.restore()
+  }
+  map.save();map.translate(mapX(px),mapZ(pz));map.rotate(angle)
   map.strokeStyle='#fff4ed';map.fillStyle='#ff4936';map.lineJoin='round'
   map.beginPath();map.moveTo(0,-10);map.lineTo(6,6);map.lineTo(0,3);map.lineTo(-6,6);map.closePath()
   map.stroke();map.fill();map.restore()
   const target=CITY.destinations[selected]
   if(target){
-    const d=Math.hypot(target.x-x,target.z-z);if(d<9)reached=true
+    const d=Math.hypot(target.x-px,target.z-pz);if(d<9)reached=true
     $('waypoint').textContent=reached?'На месте':Math.ceil(d)+' м до точки'
   }else $('waypoint').textContent=''
   if(open)routeMap.drawImage($('map'),0,0)
@@ -185,10 +193,10 @@ const menu=$('overlay'),route=$('cityRoute'),garage=$('garage')
 const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
 const blocked=()=>!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
-  for(const el of document.querySelectorAll('nav,#touch,#map')){
+  for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad')){
     el.inert=blocked()
   }
-  sound?.update({speed,wet,paused:blocked()})
+  sound?.update({speed,wet,paused:blocked(),walking})
 }
 function pause(){
   clear()
@@ -219,7 +227,7 @@ $('sound').onclick=async()=>{
     $('sound').classList.toggle('on',on)
     $('sound').setAttribute('aria-pressed',String(on))
     $('wave').setAttribute('d',on?'M16 9q3 3 0 6M19 5q7 7 0 14':'m17 10 5 5m0-5-5 5')
-    sound.update({speed,wet,paused:blocked()})
+    sound.update({speed,wet,paused:blocked(),walking})
   }catch{ $('sound').title='Звук недоступен' }
   $('sound').blur()
 }
@@ -323,8 +331,8 @@ $('photo').onclick=()=>{
   },'image/png')
   $('photo').blur()
 }
-const bind={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
-function clear(){drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
+const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',Space:'hand'}
+function clear(){foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 const reset=()=>{x=CITY.start.x;z=CITY.start.z;yaw=speed=steer=spin=0;driveLook.reset();resetCamera=true}
 addEventListener('keydown',e=>{
   if(e.code==='Escape'&&!e.repeat){
@@ -333,6 +341,8 @@ addEventListener('keydown',e=>{
   if(!garage.hidden&&e.code==='KeyG'&&!e.repeat){showGarage(false);return}
   if(blocked()||e.target.closest?.('button,select,a'))return
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
+  if(!e.repeat&&['KeyF','KeyE'].includes(e.code))changeSeat()
+  if(walking||transition){if(!e.repeat&&e.code==='KeyK')showRoute(true);return}
   if(e.code==='KeyR')reset()
   if(e.repeat)return
   if(e.code==='KeyC')flipCamera()
@@ -351,9 +361,98 @@ function button(k){return keys.has(k)||[...touches.values()].includes(k)}
 let followRange=0,followYaw=0,cockpitRPM=.1,cockpitGear='N',cockpitSpeed=0
 const look=new V(),center=new V(),eye=new V(),dir=new V(0,0,-1),right=new V(1,0,0)
 let resetCamera=true
+const foot=footControls($('stick'),$('sprint')),enter=$('enterCar')
+const drivingHelp=document.querySelector('footer').innerHTML
+const person=driver.body.position
+const contact=new T.Mesh(new T.PlaneGeometry(1.12,.82),new T.MeshBasicMaterial({
+  map:makeTexture(64,64,g=>{
+    const grad=g.createRadialGradient(32,32,0,32,32,32)
+    grad.addColorStop(0,'#000a');grad.addColorStop(1,'#0000')
+    g.fillStyle=grad;g.fillRect(0,0,64,64)
+  }),transparent:true,depthWrite:false
+}))
+scene.add(contact);contact.rotation.x=-Math.PI/2;contact.visible=false
+let walking=false,returnCabin=false,transition=null,vx=0,vz=0
+function changeSeat(){
+  enter.blur()
+  if(blocked()||transition||Math.abs(speed)>.65)return
+  const door=doorAt(x,z,yaw,walking?person:null)
+  if(!door)return
+  clear();speed=steer=vx=vz=0
+  transition={door,time:0,out:!walking}
+  enter.disabled=true
+}
+enter.onclick=changeSeat
+function switchPlayer({out,door}){
+  clear();driveLook.reset();resetCamera=true;invalidateView=true
+  walking=contact.visible=out
+  document.body.classList.toggle('on-foot',out)
+  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>F</kbd> Сесть':drivingHelp
+  if(out){
+    returnCabin=cabinView
+    if(cabinView)flipCamera()
+    scene.add(driver.body)
+    person.set(door.x,onStreet(door.x,door.z)?.005:.125,door.z)
+    driver.body.rotation.y=Math.PI-yaw-door.side*.55
+  }else{
+    if(returnCabin)flipCamera()
+    driver.sit(0,cabinView)
+  }
+}
+function updateFoot(dt){
+  const view=yaw+driveLook.yaw,c=Math.cos(view),s=Math.sin(view)
+  const lateral=foot.x+Number(button('right'))-Number(button('left'))
+  const forward=foot.y+Number(button('gas'))-Number(button('brake'))
+  const amount=Math.hypot(lateral,forward)
+  const pace=transition||amount<.1?0:(foot.run||button('run')?4.85:1.62)/Math.max(1,amount)
+  const ease=1-Math.exp(-13*dt)
+  vx+=((c*lateral+s*forward)*pace-vx)*ease
+  vz+=((s*lateral-c*forward)*pace-vz)*ease
+  const px=person.x,pz=person.z
+  if(walkable(px+vx*dt,pz,x,z,yaw))person.x+=vx*dt
+  if(walkable(person.x,pz+vz*dt,x,z,yaw))person.z+=vz*dt
+  const stride=dt?Math.hypot(person.x-px,person.z-pz)/dt:0
+  if(stride>.04){
+    const delta=Math.atan2(person.x-px,person.z-pz)-driver.body.rotation.y
+    driver.body.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-16*dt))
+  }
+  const ground=onStreet(person.x,person.z)?.005:.125
+  contact.position.set(person.x,ground+.009,person.z)
+  if(transition){
+    const u=Math.min(1,Math.abs(transition.time-.3)/.39)
+    person.y=ground+.72*(1-u*u*(3-2*u))
+    driver.climb(.58+u*.42)
+  }else{
+    person.y+=(ground-person.y)*ease
+    if(driver.move(dt,stride))sound?.step(stride,wet)
+  }
+  center.copy(contact.position)
+  const range=cameraRange(buildings,person.x,person.z,-s,c,3.42+stride*.09)
+  followRange=resetCamera?range:Math.min(range,followRange+dt*4)
+  resetCamera=false
+  camera.position.set(person.x-s*followRange,ground+1.68+driveLook.tilt*3+Math.max(0,2.5-followRange),person.z+c*followRange)
+  nearWall(.08);camera.lookAt(person.x,ground+1.01,person.z)
+  sun.target.position.copy(center);sun.position.set(person.x-36,36,person.z+25)
+  const nearby=doorAt(x,z,yaw,person)
+  enter.disabled=!!transition||!nearby
+  enter.textContent=nearby?'Сесть':'Авто · '+Math.ceil(Math.hypot(person.x-x,person.z-z))+' м'
+  $('heading').textContent=compass(view)
+  drawMap();$('cityHint').textContent=$('waypoint').textContent
+}
+
 function update(dt){
-  const gas=button('gas'),brake=button('brake'),hand=button('hand')
-  const turn=-pad.axis||Number(button('right'))-Number(button('left'))
+  if(transition){
+    const t=transition.time+=dt
+    $('shade').style.backgroundColor='rgba(7,12,19,'+Math.max(0,Math.min(1,1.4-Math.abs(t-.3)*6))+')'
+    if(t>=.3&&walking!==transition.out)switchPlayer(transition)
+    if(t>=.7){transition=null;$('shade').style.backgroundColor='';clear()}
+  }
+  if(walking)return updateFoot(dt)
+  enter.disabled=!!transition||Math.abs(speed)>.65||!doorAt(x,z,yaw)
+  enter.textContent=Math.abs(speed)>.65?'Остановитесь':enter.disabled?'Нет места':'Выйти'
+
+  const gas=!transition&&button('gas'),brake=!transition&&button('brake'),hand=button('hand')
+  const turn=transition?0:-pad.axis||Number(button('right'))-Number(button('left'))
   distance+=Math.abs(speed)*dt/1000
   steer+=(turn-steer)*(1-Math.exp(-8*dt))
   if(gas)speed+=dt*(wet?9:11)
@@ -443,9 +542,10 @@ const reflectionHide=[coast.mesh,drops.mesh,shadow,rain.mesh,spray.mesh,streets.
   ...['leather','carbon_fibre_trim','interior_light','steering_column'].map(part)].filter(Boolean)
 const lastView={position:new V(),rotation:camera.quaternion.clone(),steer:0,braking:false}
 function drawFrame(t,force=false){
-  const braking=button('brake')||button('hand')
+  if(!walking)driver.sit(steer,cabinView&&garage.hidden)
+  const braking=!walking&&(button('brake')||button('hand'))
   const changed=streets.update(t,wet)
-  const still=!force&&!invalidateView&&!changed&&lastView.braking===braking&&
+  const still=!walking&&!force&&!invalidateView&&!changed&&lastView.braking===braking&&
     Math.abs(lastView.steer-steer)<.0001&&lastView.position.distanceToSquared(camera.position)<.000001&&
     Math.abs(lastView.rotation.dot(camera.quaternion))>.99999999
   const refresh=force||invalidateView||changed||lastView.braking!==braking
@@ -477,8 +577,8 @@ function animate(t){
   updateResolution(seconds)
   update(dt)
   rain.update({camera,center,dt})
-  spray.update({car,camera,dt,speed,active:wet&&onStreet(x,z)})
-  sound?.update({speed,wet,paused:false})
+  spray.update({car,camera,dt,speed,active:!walking&&wet&&onStreet(x,z)})
+  sound?.update({speed,wet,paused:false,walking})
   drawFrame(t);$('loading').hidden=true
 }
 requestAnimationFrame(animate)

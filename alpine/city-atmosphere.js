@@ -52,10 +52,25 @@ export function createCitySound(Audio){
   engine.connect(filtered).connect(engineVol).connect(master);engine.start()
   const tireGain=ctx.createGain();tireGain.gain.value=.014;tireGain.connect(master)
   const tires=roadAudio(ctx,tireGain)
+  const sole=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.16),ctx.sampleRate)
+  const data=sole.getChannelData(0)
+  for(let i=0;i<data.length;i++){
+    const t=i/ctx.sampleRate
+    data[i]=.4*Math.sin(580*t)*Math.exp(-32*t)+(Math.random()-.5)*Math.exp(-25*t)
+  }
   let enabled=false
   return {
     async toggle(){if(!enabled)await ctx.resume();enabled=!enabled;return enabled},
-    update({speed,wet,paused}){
+    step(speed,wet){
+      if(!enabled)return
+      const hit=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()
+      hit.buffer=sole;hit.playbackRate.value=.95+Math.random()*.13
+      filter.frequency.value=wet?3700:1200
+      gain.gain.value=.19+speed*.035
+      hit.connect(filter).connect(gain).connect(master);hit.start()
+    },
+    update({speed,wet,paused,walking=false}){
+      engineVol.gain.setTargetAtTime(walking?0:.069,ctx.currentTime,.1)
       const t=ctx.currentTime,v=Math.abs(speed)
       master.gain.setTargetAtTime(enabled&&!paused ? .60 : 0,t,.08)
       engine.frequency.setTargetAtTime(38+v*2.5,t,.10)

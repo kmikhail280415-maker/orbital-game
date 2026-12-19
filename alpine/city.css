@@ -31,3 +31,14 @@ body.garage #world:active{cursor:grabbing}
 @container (max-height:505px){
  #driveStage #wingToggle{bottom:12px;padding:0 10px}
 }
+
+#enterCar{position:absolute;left:var(--edge);top:calc(var(--edge) + 70px);padding:0 16px;width:auto;height:41px;color:white;font:15px Race;background:#101923df;border:1px solid #ffffff50;border-radius:13px;box-shadow:0 3px 14px #0003}
+#enterCar:disabled{opacity:.8}
+#footPad,.garage #enterCar,#enterCar[inert],.on-foot #driveStage :is(#cam,#customize,#dial),html.touch-game body.on-foot #driveStage #touch,body.on-foot #driveStage #touch{display:none!important}
+html.touch-game .on-foot #driveStage #footPad:not([inert]){display:flex!important;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:max(24px,env(safe-area-inset-left));right:max(24px,env(safe-area-inset-right));justify-content:space-between;align-items:center;pointer-events:none}
+#footPad>*{pointer-events:auto;touch-action:none;background:#09142377;border-radius:50%;border:2px solid #ffffff70;box-shadow:0 3px 16px #0004;display:grid;place-items:center;width:clamp(70px,24cqh,118px);aspect-ratio:1}
+#stick i{height:auto;margin:0;transform:none;width:42%;aspect-ratio:1;background:linear-gradient(#ffffffcc,#aabccccc);border-radius:50%;box-shadow:0 4px 10px #0006}
+#footPad #sprint{width:clamp(62px,18cqh,88px);height:auto;font:17px Race;color:white}
+#footPad #sprint.active{background:#d8331edb}
+html.touch-game .on-foot #driveStage #map{bottom:calc(22px + clamp(70px,24cqh,118px))}
+@container(max-height:350px){#enterCar{top:61px;height:34px}html.touch-game .on-foot #driveStage #map{left:auto;right:var(--edge)}}

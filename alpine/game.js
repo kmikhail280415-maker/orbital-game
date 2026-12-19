@@ -1,3 +1,4 @@
+import {loadDriver} from './driver.js'
 import {gameViewport,gamePointer,steeringAxis} from './landscape.js'
 import {drawDial} from './drive-dial.js'
 import {paintOptions} from './drive-paint.js'
@@ -61,7 +62,7 @@ model.attach(part('steering_column'))
 part('steering_leather').material=new T.MeshStandardMaterial({color:0x1a191b,roughness:.72})
 part('steering_carbon').material=new T.MeshStandardMaterial({color:0x26272b,roughness:.34,metalness:.4})
 part('body').material=new T.MeshPhysicalMaterial({color:0xe80802,metalness:.32,roughness:.17,clearcoat:1,clearcoatRoughness:.08})
-part('glass').material=new T.MeshPhysicalMaterial({color:0x162530,roughness:.07,metalness:.36,transparent:true,opacity:.89})
+part('glass').material=new T.MeshPhysicalMaterial({color:0x162530,roughness:.07,metalness:.36,transparent:true,opacity:.34})
 for(let n of ['fl','fr','rl','rr'])part('rim_'+n).material=new T.MeshStandardMaterial({color:0x78787b,metalness:.85,roughness:.25})
 let lights
 model.traverse(o=>{if(o.isMesh){o.castShadow=true;if(o.material.name==='Taillight_Glass'){lights=o.material;lights.emissive.set(0xff1000)}}})
@@ -70,6 +71,7 @@ let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2
 let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
 return new T.MeshBasicMaterial({map:t,alphaTest:.5})
 }
+const driver=await loadDriver(car)
 const updateCabin=cabin({model,part,steering,mesh,decal,renderer,scene,car,software})
 model.updateMatrixWorld(true)
 let hit=new T.Raycaster(new V(0,.635,4),new V(0,0,-1)).intersectObject(part('body'))[0]
@@ -449,6 +451,7 @@ if(!drag&&abs(speed)>.05){orbit*=exp(-dt*3);pitch+=(.17-pitch)*(1-exp(-dt*3))}
 const rearView=reverseCamera(camera,car,$('guides'))
 let reversing=false
 function view(){
+driver.sit(-turn,mode===2&&!garageView)
 aimLights(turn)
 showRival()
 part('glass').visible=mode!==2
