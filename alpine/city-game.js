@@ -1,3 +1,5 @@
+import {cityWorld} from './city-world.js'
+import {apps} from './city-apps.js'
 import {cityPhone} from './city-phone.js'
 import {wardrobe} from './wardrobe.js'
 import {doorAt,footControls,walkable,seatFrame,jumpFrame} from './city-foot.js'
@@ -140,12 +142,13 @@ map.scale(2,2)
 for(const [i,d] of CITY.destinations.entries()){
   const o=document.createElement('option');o.value=String(i);o.textContent=d.name;$('destination').append(o)
 }
+const game=cityWorld({scene,car,driver,camera,shotSound:()=>sound?.shot(),buildings:CITY_LOTS.flatMap(l=>l.buildings)})
 const lastMap={}
 function drawMap(){
   const px=walking?person.x:x,pz=walking?person.z:z,angle=walking?yaw+driveLook.yaw:yaw
   const open=!$('cityRoute').hidden
-  if(lastMap.x===px&&lastMap.z===pz&&lastMap.yaw===angle&&lastMap.walking===walking&&lastMap.selected===selected&&lastMap.open===open)return
-  Object.assign(lastMap,{x:px,z:pz,yaw:angle,walking,selected,open})
+  if(lastMap.revision===game.revision&&lastMap.x===px&&lastMap.z===pz&&lastMap.yaw===angle&&lastMap.walking===walking&&lastMap.selected===selected&&lastMap.open===open)return
+  Object.assign(lastMap,{revision:game.revision,x:px,z:pz,yaw:angle,walking,selected,open})
   map.drawImage(mapBase,0,0,220,220)
   map.strokeStyle='#16212e';map.lineWidth=1.7
   for(const [i,p] of CITY.destinations.entries()){
@@ -156,6 +159,7 @@ function drawMap(){
     map.save();map.translate(mapX(x),mapZ(z));map.rotate(yaw)
     map.fillStyle='#56e3ff';map.fillRect(-3,-5,6,10);map.strokeRect(-3,-5,6,10);map.restore()
   }
+  game.mapLayer(map,mapX,mapZ,px,pz)
   map.save();map.translate(mapX(px),mapZ(pz));map.rotate(angle)
   map.strokeStyle='#fff4ed';map.fillStyle='#ff4936';map.lineJoin='round'
   map.beginPath();map.moveTo(0,-10);map.lineTo(6,6);map.lineTo(0,3);map.lineTo(-6,6);map.closePath()
@@ -196,11 +200,12 @@ const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
 const editing=()=>!$("wardrobe").hidden
 const phone=cityPhone({
   canOpen:()=>!blocked()&&!transition,
-  sync(){clear();syncOverlay()}
+  sync(){clear();syncOverlay();if(phone.isOpen())showApp("home");else document.activeElement?.blur()}
 })
+const showApp=apps({phone,game})
 const blocked=()=>phone.isOpen()||editing()||!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
-  for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad')){
+  for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad,#fire')){
     el.inert=blocked()
   }
   sound?.update({speed,wet,paused:blocked(),walking})
@@ -293,7 +298,18 @@ function beginLook(e){
   drag={id:e.pointerId,x:p.x,y:p.y,photo:!garage.hidden}
   world.setPointerCapture(e.pointerId)
 }
-world.onpointerdown=beginLook
+function trigger(e){
+  if(blocked()||!walking||!game.armed||transition)return
+  e.preventDefault();game.trigger(true);e.currentTarget.setPointerCapture(e.pointerId)
+}
+$('fire').onpointerdown=trigger
+world.onpointerdown=e=>{
+  if(e.pointerType==='mouse'&&e.button===0)return trigger(e)
+  beginLook(e)
+}
+for(const b of [world,$('fire')]){
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>game.trigger(false))
+}
 world.onpointermove=e=>{
   // Pointer Events report extra mouse-button presses/releases as moves.
   if(!drag&&e.pointerType==='mouse'&&e.button===2&&(e.buttons&2))return beginLook(e)
@@ -321,6 +337,7 @@ world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>{
   if(drag?.id===e.pointerId)drag=null
 }
 function showGarage(open){
+  if(open&&game.trip)return
   clear();drag=null;invalidateView=true;garage.hidden=!open;document.body.classList.toggle('garage',open)
   syncOverlay()
   const spec=cameraSpec(cabinView,wet,speed)
@@ -349,8 +366,11 @@ $('photo').onclick=()=>{
   $('photo').blur()
 }
 const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'hand'}
-function clear(){foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
+function clear(){game.stop();foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 addEventListener('keydown',e=>{
+  if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!blocked()&&!transition){
+    phone.toggle();showApp('bag');return
+  }
   if(phone.isOpen()||(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){
     if(e.code==='KeyV'||e.code==='Escape'){
       e.preventDefault()
@@ -425,8 +445,8 @@ function jump(){
 $('jump').onclick=jump
 function changeSeat(){
   enter.blur()
-  if(blocked()||transition||jumpTime!==null||Math.abs(speed)>.65)return
-  const door=doorAt(x,z,yaw,walking?person:null)
+  if(game.locked||blocked()||transition||jumpTime!==null||Math.abs(speed)>.65)return
+  const door=doorAt(x,z,yaw,walking?person:null,game.blockedFoot)
   if(!door)return
   clear();speed=steer=vx=vz=0
   steering?.quaternion.copy(steeringNeutral)
@@ -491,13 +511,13 @@ function updateFoot(dt){
   const lateral=foot.x+Number(button('right'))-Number(button('left'))
   const forward=foot.y+Number(button('gas'))-Number(button('brake'))
   const amount=Math.hypot(lateral,forward)
-  const pace=amount<.1?0:(foot.run||button('run')?4.85:1.62)/Math.max(1,amount)
+  const pace=amount<.1?0:(foot.run||button('run')?(game.account.state.energy>0?4.85:2.8):1.62)/Math.max(1,amount)
   const ease=1-Math.exp(-13*dt)
   vx+=((c*lateral+s*forward)*pace-vx)*ease
   vz+=((s*lateral-c*forward)*pace-vz)*ease
   const px=person.x,pz=person.z
-  if(walkable(px+vx*dt,pz,x,z,yaw))person.x+=vx*dt
-  if(walkable(person.x,pz+vz*dt,x,z,yaw))person.z+=vz*dt
+  if(walkable(px+vx*dt,pz,x,z,yaw)&&!game.blockedFoot(px+vx*dt,pz))person.x+=vx*dt
+  if(walkable(person.x,pz+vz*dt,x,z,yaw)&&!game.blockedFoot(person.x,pz+vz*dt))person.z+=vz*dt
   const stride=dt?Math.hypot(person.x-px,person.z-pz)/dt:0
   if(stride>.04){
     const delta=Math.atan2(person.x-px,person.z-pz)-driver.body.rotation.y
@@ -522,9 +542,13 @@ function updateFoot(dt){
   followRange=resetCamera?range:Math.min(range,followRange+dt*4)
   resetCamera=false
   camera.position.set(person.x-s*followRange,ground+rise+1.68+driveLook.tilt*3+Math.max(0,2.5-followRange),person.z+c*followRange)
-  nearWall(.08);camera.lookAt(person.x,ground+rise+1.01,person.z)
+  nearWall(.08)
+  if(game.armed){
+    camera.position.x+=c*.55;camera.position.z+=s*.55
+    camera.lookAt(person.x+c*.55,ground+rise+1.53,person.z+s*.55)
+  }else camera.lookAt(person.x,ground+rise+1.01,person.z)
   sun.target.position.copy(center);sun.position.set(person.x-36,36,person.z+25)
-  const nearby=doorAt(x,z,yaw,person)
+  const nearby=doorAt(x,z,yaw,person,game.blockedFoot)
   enter.disabled=jumpTime!==null||!nearby
   enter.textContent=nearby?'Сесть':'Авто · '+Math.ceil(Math.hypot(person.x-x,person.z-z))+' м'
   $('heading').textContent=compass(view)
@@ -532,12 +556,19 @@ function updateFoot(dt){
 }
 
 function update(dt){
+  movePlayer(dt)
+  game.tick(dt,{x,z,yaw,speed},walking&&!transition?person:null,yaw+driveLook.yaw,jumpTime===null&&!transition)
+  ferrari.visible=!game.trip
+  $('customize').disabled=!!game.trip
+}
+function movePlayer(dt){
   if(transition&&boarding(dt))return
   if(walking)return updateFoot(dt)
-  enter.disabled=Math.abs(speed)>.65||!doorAt(x,z,yaw)
+  enter.disabled=game.locked||Math.abs(speed)>.65||!doorAt(x,z,yaw,null,game.blockedFoot)
   enter.textContent=Math.abs(speed)>.65?'Остановитесь':enter.disabled?'Нет места':'Выйти'
 
-  const gas=button('gas'),brake=button('brake'),hand=button('hand')
+  if(game.locked)speed=0
+  const gas=!game.locked&&button('gas'),brake=!game.locked&&button('brake'),hand=button('hand')
   const turn=-pad.axis||Number(button('right'))-Number(button('left'))
   distance+=Math.abs(speed)*dt/1000
   steer+=(turn-steer)*(1-Math.exp(-8*dt))
@@ -547,9 +578,15 @@ function update(dt){
   speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag)
   speed=Math.max(-8,Math.min(wet?40:49,speed))
   const nextYaw=yaw+steer*speed*dt*.29/(1+Math.abs(speed)*.13)*(hand?1.46:1)
-  if(nextYaw!==yaw&&fitsCityCar(x,z,nextYaw))yaw=nextYaw
+  if(nextYaw!==yaw&&fitsCityCar(x,z,nextYaw)&&!game.blockedCar({x,z,yaw:nextYaw}))yaw=nextYaw
   const moved=advanceCity(x,z,Math.sin(yaw)*speed*dt,-Math.cos(yaw)*speed*dt,yaw)
-  x=moved.x;z=moved.z
+  const dx=moved.x-x,dz=moved.z-z
+  const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.4))
+  for(let i=0;i<count;i++){
+    const next={x:x+dx/count,z:z+dz/count,yaw}
+    if(game.blockedCar(next)){speed=0;break}
+    x=next.x;z=next.z
+  }
   if(moved.blocked)speed*=Math.exp(-9*dt)
   if(atAlpineExit(x,z,yaw,speed)&&!leaving){
     leaving=true;$('cityHint').textContent='Выезд в Альпы…'
@@ -654,7 +691,7 @@ function drawFrame(t,force=false){
     lastView.steer=steer;lastView.braking=braking;invalidateView=false
   }
   carDetail(garage.hidden&&!cabinView)
-  render.shadowMap.autoUpdate=!lite&&!still
+  render.shadowMap.autoUpdate=!lite
   render.render(scene,camera)
 }
 function animate(t){

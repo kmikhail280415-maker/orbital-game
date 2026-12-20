@@ -61,6 +61,13 @@ export function createCitySound(Audio){
   let enabled=false
   return {
     async toggle(){if(!enabled)await ctx.resume();enabled=!enabled;return enabled},
+    shot(){
+      if(!enabled)return
+      const burst=ctx.createBufferSource(),gain=ctx.createGain()
+      burst.buffer=sole;burst.playbackRate.value=1.38+Math.random()*.13
+      gain.gain.value=.85
+      burst.connect(gain).connect(master);burst.start()
+    },
     step(speed,wet){
       if(!enabled)return
       const hit=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain()

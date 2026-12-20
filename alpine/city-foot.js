@@ -1,11 +1,11 @@
 import {canDriveCity} from './city-map.js'
 import {gamePointer} from './landscape.js'
 
-export function doorAt(x,z,yaw,person){
+export function doorAt(x,z,yaw,person,occupied){
   const c=Math.cos(yaw),s=Math.sin(yaw)
   for(const side of [-1,1]){
     const px=x+side*1.63*c,pz=z+side*1.63*s
-    if(canDriveCity(px,pz)&&(!person||Math.hypot(person.x-px,person.z-pz)<1.65))return {x:px,z:pz,side}
+    if(!occupied?.(px,pz)&&canDriveCity(px,pz)&&(!person||Math.hypot(person.x-px,person.z-pz)<1.65))return {x:px,z:pz,side}
   }
 }
 
