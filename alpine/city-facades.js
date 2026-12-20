@@ -200,14 +200,6 @@ export function upperFloors(makeTexture,style){
         rect(bx,by+168,160,4,'#899195')
         rect(bx+1,by,4,192,'#afb8ba')
       }
-      if(style===3){
-        // Steel railing and the cast shadow of a shallow balcony.
-        rect(bx,by+107,160,4,'#20292f')
-        rect(bx,by+111,160,53,'#19314044')
-        for(let k=0;k<160;k+=10)rect(bx+k,by+111,2,54,'#2a3136')
-        rect(bx,by+164,160,11,'#d5d0c2')
-        rect(bx,by+175,160,17,fade(g,by+175,17,'#302b24a6','#23232113'))
-      }
     }
     textureGrain(g,random)
   }))
@@ -256,5 +248,126 @@ export function stationClock(makeTexture){
     g.rotate(-Math.PI/3)
     rect(-11,-112,22,133,'#1b2732')
     disc(0,0,17,'#d44023')
+  })
+}
+
+// Four ironwork panels share a cutout atlas. The rail casts a real shadow,
+// while the finer bars and trailing plants cost one face per panel.
+export function railAtlas(makeTexture){
+  const random=generator(814)
+  return makeTexture(1024,512,g=>{
+    const {rect,disc}=painters(g)
+    for(let n=0;n<4;n++){
+      g.save();g.translate(n%2*512,Math.floor(n/2)*256)
+      g.beginPath();g.rect(0,0,512,256);g.clip()
+      const iron='#20272a'
+      for(let x=0;x<=512;x+=32){
+        rect(x-2,90,5,163,iron)
+        rect(x,90,1,160,'#909699')
+        if(n!==0){
+          g.strokeStyle=iron;g.lineWidth=4
+          g.beginPath();g.ellipse(x+16,169,15,49,0,0,Math.PI*2);g.stroke()
+          disc(x+16,169,5,'#98714b')
+        }
+      }
+      for(const y of [88,106,232,247])rect(0,y,512,6,iron)
+      for(const x of [0,256,512])rect(x-5,87,10,169,iron)
+      if(n>=2){
+        const left=n===2?26:253
+        rect(left,91,228,36,fade(g,91,36,'#aa7351','#683827'))
+        rect(left-4,86,236,9,'#be8058')
+        for(let i=0;i<280;i++){
+          const x=left+random()*228,y=88-random()*43+Math.sin(x*.1)*10
+          disc(x,y,4+random()*12,['#274522','#436027','#729141','#335531'][i%4])
+        }
+        for(let i=0;i<12;i++){
+          const x=left+random()*225,h=random()*101
+          for(let j=0;j<h;j+=5)disc(x+Math.sin(j*.3)*5,84+j,7-j*.045,j%2?'#51692e':'#36562c')
+        }
+        for(let i=0;i<64;i++)disc(left+random()*225,41+random()*39,2+random()*6,
+          (n===2?['#d5313b','#ff6253','#981d31']:['#fff2cb','#dfa0b2','#eef4f9'])[i%3])
+      }
+      g.restore()
+    }
+  })
+}
+
+export function lobbyAtlas(makeTexture){
+  const random=generator(114)
+  return makeTexture(1024,1024,g=>{
+    const {rect,disc,glow}=painters(g)
+    for(let n=0;n<4;n++){
+      g.save();g.translate(n%2*512,Math.floor(n/2)*512)
+      g.beginPath();g.rect(0,0,512,512);g.clip()
+      const wood=['#344946','#562d20','#253244','#49382c'][n]
+      rect(0,0,512,512,'#242426')
+      for(let i=0;i<10;i++)for(let j=0;j<4;j++){
+        const x=j*144-i%2*72,y=i*52
+        rect(x,y,143,51,['#ada192','#a3988b','#b0a99a','#9c9086'][Math.floor(random()*4)])
+        rect(x,y,143,2,'#dbd1bf')
+      }
+      rect(95,62,322,450,'#635548');rect(100,60,312,450,'#e0d6bf')
+      rect(116,78,280,434,'#17191e')
+      rect(125,90,262,73,fade(g,90,73,'#63432c','#ffd993','#885332'))
+      for(let x=132;x<390;x+=26)rect(x,89,4,76,'#282323')
+      for(const x of [124,258]){
+        rect(x,170,130,342,wood)
+        rect(x+12,185,106,192,'#171b20')
+        rect(x+18,192,94,178,fade(g,192,178,'#2e3945','#997b53','#382d2a'))
+        for(let j=0;j<3;j++)rect(x+18,230+j*47,95,5,wood)
+        rect(x+63,192,5,178,wood)
+        rect(x+12,390,106,92,'#110e0d85');rect(x+17,395,96,83,wood)
+        rect(x+17,395,96,2,'#ffffff48')
+        rect(x+14,495,102,6,'#b58a53')
+      }
+      rect(424,263,38,64,'#26272a')
+      for(let i=0;i<6;i++)rect(430,270+i*9,24,4,'#b2a590')
+      rect(199,102,114,48,'#243037')
+      g.fillStyle='#ffe7b9';g.textAlign='center';g.font='bold 27px Georgia'
+      g.fillText(String([17,24,38,52][n]),256,135)
+      for(const x of [60,452]){
+        glow(x,177,87,'#ffcd74ab');disc(x,177,14,'#ffecb2')
+      }
+      rect(0,0,512,52,fade(g,0,52,'#21191999','#21191900'))
+      g.restore()
+    }
+    textureGrain(g,random)
+  })
+}
+
+export function gardenWindow(makeTexture){
+  const random=generator(7429)
+  return makeTexture(512,512,g=>{
+    const {rect,disc,glow}=painters(g)
+    rect(0,0,512,512,'#776e64')
+    for(let j=0;j<12;j++)for(let i=-1;i<4;i++){
+      const x=i*160+j%2*80,y=j*43
+      rect(x,y,159,42,['#b3a99b','#bfb6a6','#bcb2a4','#b5ab9b'][Math.floor(random()*4)])
+      rect(x,y,159,2,'#f7eee066')
+      rect(x,y+40,159,2,'#62574c4f')
+    }
+    rect(0,0,512,45,fade(g,0,45,'#231f1b79','#231f1b00'))
+    rect(0,452,512,60,fade(g,452,60,'#8a8276','#625c54'))
+    rect(115,110,282,320,'#28221e54')
+    rect(112,97,282,296,'#e2d7c5')
+    rect(126,109,256,278,'#28272a')
+    rect(135,118,238,255,fade(g,118,255,'#283342','#58626a','#ac865d','#43362e'))
+    for(let x=140;x<370;x+=6){
+      const edge=Math.abs(x-255)
+      if(edge>48)rect(x,120,5,245,random()>.45?'#eed8b752':'#6b5b5044')
+    }
+    glow(255,211,73,'#ffbf5c9a')
+    rect(254,118,3,75,'#302724')
+    rect(230,192,51,19,'#ffe7bb')
+    for(let i=0;i<2;i++)rect(135,173+i*119,238,6,'#2c2b2b')
+    for(let i=0;i<2;i++)rect(208+i*88,118,6,255,'#242628')
+    rect(90,393,330,42,fade(g,393,42,'#191414a6','#241f1d00'))
+    for(let i=0;i<360;i++){
+      const x=121+random()*270,y=365-random()*42+9*Math.sin(x*.094)
+      disc(x,y,random()*9+2,['#40502a','#657539','#8c9c52','#353f25'][i%4])
+    }
+    for(let i=0;i<75;i++)disc(125+random()*260,320+random()*32,random()*4+2,i%2?'#ee826f':'#fff3cf')
+    rect(112,366,290,28,'#985b40');rect(108,363,298,7,'#cb865e')
+    textureGrain(g,random)
   })
 }

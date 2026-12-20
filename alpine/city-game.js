@@ -74,7 +74,7 @@ function makeTexture(w,h,draw){
   const c=document.createElement('canvas');c.width=w;c.height=h
   draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
 }
-cityArchitecture({scene,makeTexture,environment:env,grassTex,paving})
+const showBuildings=cityArchitecture({scene,makeTexture,environment:env,grassTex,paving})
 const {x:xs,z:zs,bounds}=CITY
 const coast=waterfront({scene,paving,grassTex,sky:panoramas,normal:relief})
 cityTrees(scene,makeTexture)
@@ -570,6 +570,7 @@ const reflectionHide=[coast.mesh,drops.mesh,shadow,rain.mesh,spray.mesh,streets.
   ...['leather','carbon_fibre_trim','interior_light','steering_column'].map(part)].filter(Boolean)
 const lastView={position:new V(),rotation:camera.quaternion.clone(),steer:0,braking:false}
 function drawFrame(t,force=false){
+  showBuildings(camera.position.x,camera.position.z)
   if(!walking)driver.sit(steer,cabinView&&garage.hidden)
   const braking=!walking&&(button('brake')||button('hand'))
   const changed=streets.update(t,wet)
