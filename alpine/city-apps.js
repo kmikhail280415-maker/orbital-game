@@ -29,7 +29,7 @@ export function apps({phone,game}){
       if(page==='go'){
         html+=`<article><small>${game.trip?'ЗАКАЗ В РАБОТЕ':'● НОВЫЙ ЗАКАЗ'}</small><strong>${money(trip.fare)}</strong>
         <p>Откуда · ${trip.pickup.name}</p><p>Куда · ${trip.drop.name}</p></article>`
-        if(!game.trip)html+=btn('accept','Принять заказ')+'<p>Для поездки выдаётся четырёхместная машина. Сядьте за руль и остановитесь у жёлтого круга.</p>'
+        if(!game.trip)html+=btn('accept','Принять заказ')+'<p>Поездка на вашей машине. Сядьте за руль и остановитесь у жёлтого круга.</p>'
         else html+=`<p>${game.task()}</p>`+btn('resume','К маршруту')+btn('cancel','Отменить заказ',trip.stage==='board')
       }
       if(page==='bank'){

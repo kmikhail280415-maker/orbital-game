@@ -1,3 +1,6 @@
+import {automobile} from './coachwork.js'
+import {wallet} from './city-life.js'
+import {selectedCar,finish as carFinish} from './fleet.js'
 import {loadDriver} from './driver.js'
 import {gameViewport,gamePointer,steeringAxis} from './landscape.js'
 import {drawDial} from './drive-dial.js'
@@ -71,6 +74,15 @@ let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2
 let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
 return new T.MeshBasicMaterial({map:t,alphaTest:.5})
 }
+let storage
+try{storage=localStorage}catch{}
+const account=wallet(storage),spec=selectedCar(account.state)
+const ownedModel=spec.seats===2?null:automobile(spec)
+if(ownedModel){
+  car.add(ownedModel.root);model.visible=false
+  ownedModel.aero.visible=account.state.wings?.[spec.id]??ownedModel.aero.visible
+}
+$('vehicleName').textContent=spec.name
 const driver=await loadDriver(car)
 const updateCabin=cabin({model,part,steering,mesh,decal,renderer,scene,car,software})
 model.updateMatrixWorld(true)
@@ -425,9 +437,9 @@ const input=pad.axis||((!!(keys.KeyA||keys.ArrowLeft))-(!!(keys.KeyD||keys.Arrow
 turn+=(input-turn)*(1-exp(-7*dt))
 let a=gas-stop
 const opposing=a*speed<0,grip=traction(wet)
-if(a&&!brake)speed+=dt*a*(opposing?18*grip.brake:(a<0?5:10)*grip.accel)
+if(a&&!brake)speed+=dt*a*(opposing?18*grip.brake:(a<0?5:spec.power)*grip.accel)
 speed=Math.sign(speed)*max(0,abs(speed)-dt*((brake?22*grip.brake:a?.18:1.9)+.00165*speed**2))
-speed=clamp(speed,-14,77)
+speed=clamp(speed,-14,spec.limit/3.6)
 const acceleration=clamp((speed-previousSpeed)/dt,-20,10)
 surge+=((reduceMotion.matches?0:acceleration*.017)-surge)*(1-exp(-5*dt))
 yaw+=dt*turn*speed*(brake?1.6:1)*.29*grip.steer/(1+abs(speed)*.22+speed*speed*.011)
@@ -470,6 +482,7 @@ const rearView=reverseCamera(camera,car,$('guides'))
 let reversing=false
 function view(){
 driver.sit(-turn,mode===2&&!garageView)
+ownedModel?.update(spin,-turn,!!(keys.KeyR||keys.KeyS||keys.ArrowDown),mode===2&&!garageView,false,speed)
 aimLights(turn)
 showRival()
 part('glass').visible=mode!==2
@@ -537,8 +550,9 @@ let dirty=true,low=false; addEventListener("resize",()=>dirty=true);document.add
 let garageView=null
 function paintCar(color){
   const option=paintOptions.find(p=>p[1]===color)||paintOptions[0]
-  part('body').material.color.set(option[1])
-  $('paintName').textContent=option[0]
+  const paint=ownedModel?.coat||part('body').material
+  paint.color.set(color)
+  $('paintName').textContent=color===option[1]?option[0]:'Заводской цвет'
   for(const b of $('palette').children)b.setAttribute('aria-pressed',String(b.title===option[0]))
   dirty=true
 }
@@ -549,7 +563,8 @@ for(const [name,color] of paintOptions){
   b.style.setProperty('--paint',color)
   b.onclick=()=>{
     paintCar(color)
-    try{localStorage.setItem('alpine.paint',color)}catch{}
+    account.state.finishes??={}
+    account.state.finishes[spec.id]=color;account.save()
   }
   $('palette').append(b)
 }
@@ -585,9 +600,7 @@ $('weather').onclick=()=>{
   syncWeather(false)
 }
 syncWeather(false)
-let savedPaint
-try{savedPaint=localStorage.getItem('alpine.paint')}catch{}
-paintCar(savedPaint)
+paintCar(carFinish(account.state,spec))
 function garage(open){
   if(open){
     garageView={mode,orbit,pitch}

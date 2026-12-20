@@ -2,7 +2,9 @@ import * as T from './engine.js'
 import {onStreet,canDriveCity} from './city-map.js'
 import {storageKey} from './appearance.js'
 import {goods,traffic,advanceTraffic,overlap,nearCar,offer,distance,wallet,wanted,routeStep,rayBox} from './city-life.js'
-import {vehicle,citizen,paints,handgun} from './city-actors.js'
+import {fleet,selectedCar} from './fleet.js'
+import {automobile} from './coachwork.js'
+import {citizen,handgun} from './city-actors.js'
 
 const $=id=>document.getElementById(id)
 const ground=p=>onStreet(p.x,p.z)?.01:.125
@@ -15,8 +17,6 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
   try{storage=localStorage}catch{}
   const account=wallet(storage),state=account.state
   const world=traffic(),{cars,people}=world,law=wanted()
-  const taxi=vehicle(car,0xffac14,true)
-  taxi.visible=false
   const marker=new T.Group()
   scene.add(marker)
   const gold=new T.MeshBasicMaterial({color:0xffd33a,transparent:true,opacity:.88,side:T.DoubleSide})
@@ -86,7 +86,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       trip={...job,rider,stage:'pickup',wait:0}
       notify('Яндекс Go · Заказ принят')
     }
-    taxi.visible=!!trip;revision++
+    revision++
   }
   function ship(){
     if(!state.delivery||courier)return
@@ -127,7 +127,8 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     if(!stopped&&trip.stage!=='board'){trip.wait=0;return}
     const c=Math.cos(player.yaw),s=Math.sin(player.yaw)
     const side=(r.x-player.x)*c+(r.z-player.z)*s<0?-1:1
-    const door={x:player.x+1.49*side*c-.9*s,z:player.z+1.49*side*s+.9*c}
+    const coupe=selectedCar(state).seats===2,seatZ=coupe?.075:.88
+    const door={x:player.x+1.49*side*c-seatZ*s,z:player.z+1.49*side*s+seatZ*c}
     if(trip.stage==='pickup'){
       trip.wait+=dt
       if(trip.wait<.65)return
@@ -137,14 +138,15 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     }
     if(trip.stage==='board'){
       const t=Math.min(1,trip.wait+=dt),u=smooth(t,.08,.96)
-      r.x=trip.from.x+(player.x+.37*trip.side*c-.93*s-trip.from.x)*u
-      r.z=trip.from.z+(player.z+.37*trip.side*s+.93*c-trip.from.z)*u
-      r.yaw=player.yaw;r.seated=u;r.height=.35*Math.sin(Math.PI*t)-.31*u
+      const seatX=.37*(coupe?1:trip.side)
+      r.x=trip.from.x+(player.x+seatX*c-seatZ*s-trip.from.x)*u
+      r.z=trip.from.z+(player.z+seatX*s+seatZ*c-trip.from.z)*u
+      r.yaw=player.yaw;r.seated=u;r.height=.09*Math.sin(Math.PI*t)-.31*smooth(t,0,.55)
       if(t===1){
         trip.stage='drive';trip.wait=0;revision++
         people.splice(people.indexOf(r),1)
         const m=r.actor.mesh
-        car.add(m);m.position.set(.37*trip.side,-.31,.93);m.rotation.y=0
+        car.add(m);m.position.set(seatX,-.31,seatZ);m.scale.setScalar(.856);m.rotation.y=0
         r.actor.animate(0,1)
         notify('Пассажир в машине · '+trip.drop.name)
       }
@@ -271,22 +273,38 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       if(state.weapon!=='smg')shooting=false
     }
   }
-  const carModels=paints.map(color=>{
-    const model=vehicle(scene,color);scene.remove(model);return model
-  })
+  const templates=new Map()
+  function trafficModel(p,i){
+    const id=i%(fleet.length-1)
+    if(!templates.has(id))templates.set(id,automobile(fleet[id],true))
+    const source=templates.get(id)
+    p.model=source.root.clone()
+    p.body=p.model.children[source.root.children.indexOf(source.body)]
+    p.tires=p.model.children.filter(o=>o.name==='axle')
+    p.radius=p.tires[0].position.y
+    p.spin=0
+    scene.add(p.model)
+  }
   function models(dt){
     const focus=walker||player
     cars.forEach((p,i)=>{
       const visible=distance(focus,p)<110
-      if(!p.model&&visible){p.model=carModels[i%paints.length].clone();scene.add(p.model)}
+      if(!p.model&&visible)trafficModel(p,i)
       if(!p.model)return
       p.model.visible=visible
       if(visible){
+        const shift=Math.hypot(p.x-p.model.position.x,p.z-p.model.position.z)
+        const turn=T.MathUtils.clamp((-p.yaw-p.model.rotation.y)*2,-.38,.38)
+        p.spin-=shift/p.radius
+        for(const tire of p.tires){
+          const side=Math.sign(tire.position.x)
+          tire.rotation.set(side*p.spin,(side<0?Math.PI:0)+(tire.position.z<0?turn:0),0,'YXZ')
+        }
         p.model.position.set(p.x,.01,p.z);p.model.rotation.y=-p.yaw
         if(p.hp<=0&&!p.damaged){
           p.damaged=true
-          const dark= p.model.children[0].material.clone()
-          dark.color.set(0x474748);p.model.children[0].material=dark
+          const dark= p.body.material.clone()
+          dark.color.set(0x474748);p.body.material=dark
         }
       }
     })
@@ -299,6 +317,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       if(!visible)continue
       const step=Math.min(dt*4,Math.hypot(mesh.position.x-p.x,mesh.position.z-p.z))
       const fall=p.hp<=0?smooth(clock-p.down,0,.48):0
+      if(p.seated)mesh.scale.setScalar(1-.144*p.seated)
       mesh.position.set(p.x,ground(p)+(p.height||0)+fall*.15,p.z)
       mesh.rotation.set(fall*1.54,-(p.yaw||0),0,'YXZ')
       animate(step,p.seated)

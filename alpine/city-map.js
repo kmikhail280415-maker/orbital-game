@@ -11,6 +11,7 @@ export const CITY=Object.freeze({
     Object.freeze({name:'Выезд в Альпы',x:0,z:-237}),
     Object.freeze({name:'Северный парк',x:-108,z:-160}),
     Object.freeze({name:'Восточный квартал',x:169,z:92}),
+    Object.freeze({name:"Автосалон · Orbit Motors",x:4,z:16}),
   ])
 })
 const inRange=(n,a,b)=>n>=a&&n<=b

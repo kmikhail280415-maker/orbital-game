@@ -1,3 +1,5 @@
+import {dealership,atDealer,showroom,storefront} from './dealer.js'
+import {finish} from './fleet.js'
 import {cityWorld} from './city-world.js'
 import {apps} from './city-apps.js'
 import {cityPhone} from './city-phone.js'
@@ -47,8 +49,6 @@ shadow.rotation.x=-Math.PI/2;shadow.position.y=.009
 const ferrari=model.scene.children[0],car=new T.Group()
 scene.add(car);car.add(ferrari,shadow)
 const part=name=>ferrari.getObjectByName(name),body=part('body')
-let chosen
-try{chosen=localStorage.getItem('alpine.paint')}catch{}
 const details=detailCar({model:ferrari,renderer:render,scene,car,software:lite,makeTexture})
 const carDetail=drivingDetail(ferrari)
 const driver=await loadDriver(car)
@@ -143,6 +143,7 @@ for(const [i,d] of CITY.destinations.entries()){
   const o=document.createElement('option');o.value=String(i);o.textContent=d.name;$('destination').append(o)
 }
 const game=cityWorld({scene,car,driver,camera,shotSound:()=>sound?.shot(),buildings:CITY_LOTS.flatMap(l=>l.buildings)})
+storefront(scene,makeTexture)
 const lastMap={}
 function drawMap(){
   const px=walking?person.x:x,pz=walking?person.z:z,angle=walking?yaw+driveLook.yaw:yaw
@@ -152,12 +153,17 @@ function drawMap(){
   map.drawImage(mapBase,0,0,220,220)
   map.strokeStyle='#16212e';map.lineWidth=1.7
   for(const [i,p] of CITY.destinations.entries()){
-    map.fillStyle=i===selected?'#fed6a0':i===3?'#8af2b8':'#bedcf0'
+    map.fillStyle=p===showroom?'#57ffcd':i===selected?'#fed6a0':i===3?'#8af2b8':'#bedcf0'
     map.beginPath();map.arc(mapX(p.x),mapZ(p.z),i===selected?6:3.9,0,Math.PI*2);map.fill();map.stroke()
   }
   if(walking){
     map.save();map.translate(mapX(x),mapZ(z));map.rotate(yaw)
     map.fillStyle='#56e3ff';map.fillRect(-3,-5,6,10);map.strokeRect(-3,-5,6,10);map.restore()
+  }
+  if(CITY.destinations[selected]===showroom){
+    map.save();map.strokeStyle='#57ffcd';map.lineWidth=2;map.setLineDash([3,2])
+    map.beginPath();map.moveTo(mapX(px),mapZ(pz));map.lineTo(mapX(showroom.x),mapZ(showroom.z));map.stroke()
+    map.restore()
   }
   game.mapLayer(map,mapX,mapZ,px,pz)
   map.save();map.translate(mapX(px),mapZ(pz));map.rotate(angle)
@@ -205,7 +211,7 @@ const phone=cityPhone({
 const showApp=apps({phone,game})
 const blocked=()=>phone.isOpen()||editing()||!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
-  for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad,#fire')){
+  for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad,#fire,#visitDealer')){
     el.inert=blocked()
   }
   sound?.update({speed,wet,paused:blocked(),walking})
@@ -243,23 +249,43 @@ $('sound').onclick=async()=>{
   }catch{ $('sound').title='Звук недоступен' }
   $('sound').blur()
 }
+const dealer=dealership({
+  account:game.account,car,ferrari,body,
+  canVisit:()=>!walking&&!game.trip&&!transition&&Math.abs(speed)<.65&&atDealer(x,z),
+  navigate(){
+    selected=CITY.destinations.indexOf(showroom);$('destination').value=String(selected)
+    reached=false;drawMap()
+  },
+  show(open){
+    if(open)speed=0
+    else {
+      camera.clearViewOffset()
+      if(CITY.destinations[selected]===showroom){
+        selected=-1;$('destination').value='';reached=false
+      }
+    }
+    showGarage(open)
+  },
+  refresh(){garageCamera();drawFrame(performance.now(),true)}
+})
 function paintCar(color){
   const [name,value]=paintOptions.find(p=>p[1]===color)||paintOptions[4]
-  body?.material.color.set(value);$('paintName').textContent=name
-  for(const b of $('palette').children)b.setAttribute('aria-pressed',String(b.title===name))
+  dealer.paint(color);$('paintName').textContent=color===value?name:'Заводской цвет'
+  for(const b of $('palette').children)b.setAttribute('aria-pressed',String(color===value&&b.title===name))
 }
 for(const [name,color] of paintOptions){
   const b=document.createElement('button')
   b.title=name;b.setAttribute('aria-label',name);b.style.setProperty('--paint',color)
   b.onclick=()=>{
     paintCar(color)
-    chosen=color
-    try{localStorage.setItem('alpine.paint',color)}catch{}
+    const {state}=game.account
+    state.finishes??={}
+    state.finishes[dealer.spec.id]=color;game.account.save()
     drawFrame(performance.now(),true)
   }
   $('palette').append(b)
 }
-paintCar(chosen)
+paintCar(finish(game.account.state,dealer.spec))
 const buildings=CITY_LOTS.flatMap(lot=>lot.buildings)
 let photoYaw=.9,photoTilt=.21,drag=null,queued=false
 const driveLook=createDriveLook()
@@ -269,7 +295,11 @@ function nearWall(distance){
 }
 function garageCamera(){
   const angle=yaw+photoYaw,dx=Math.sin(angle),dz=-Math.cos(angle)
-  const radius=Math.max(5.1,5.55/camera.aspect)
+  if(dealer.open){
+    const {width,height}=gameViewport()
+    camera.setViewOffset(width,height,width*.204,0,width,height)
+  }
+  const radius=dealer.open?Math.max(5.9,10.5/camera.aspect):Math.max(5.1,5.55/camera.aspect)
   const range=cameraRange(buildings,x,z,dx,dz,radius*Math.cos(photoTilt))
   // When parked tight to a building, move up instead of putting the lens
   // inside the car or behind the shop display.
@@ -279,20 +309,24 @@ function garageCamera(){
   nearWall(up>3.1?Math.max(.08,up-2.08):.08)
 }
 function wing(on){
-  details.wing.visible=on
+  if(dealer.model)dealer.model.aero.visible=on
+  else details.wing.visible=on
   $('wingToggle').setAttribute('aria-pressed',String(on))
 }
-try{wing(localStorage.getItem('alpine.city.wing')!=='off')}catch{wing(true)}
+details.wing.visible=game.account.state.wings?.[19]??true
 $('wingToggle').onclick=()=>{
-  wing(!details.wing.visible)
-  try{localStorage.setItem('alpine.city.wing',details.wing.visible?'on':'off')}catch{}
+  wing(!(dealer.model?.aero.visible??details.wing.visible))
+  const state=game.account.state
+  state.wings??={}
+  state.wings[dealer.spec.id]=dealer.model?.aero.visible??details.wing.visible
+  game.account.save()
   drawFrame(performance.now(),true)
 }
 const world=$('world')
 world.oncontextmenu=e=>e.preventDefault()
 function beginLook(e){
   if(transition||drag||!menu.hidden||!route.hidden)return
-  if(e.button!==(e.pointerType==='touch'?0:2))return
+  if(!dealer.open&&e.button!==(e.pointerType==='touch'?0:2))return
   e.preventDefault()
   const p=gamePointer(e)
   drag={id:e.pointerId,x:p.x,y:p.y,photo:!garage.hidden}
@@ -304,7 +338,7 @@ function trigger(e){
 }
 $('fire').onpointerdown=trigger
 world.onpointerdown=e=>{
-  if(e.pointerType==='mouse'&&e.button===0)return trigger(e)
+  if(!dealer.open&&e.pointerType==='mouse'&&e.button===0)return trigger(e)
   beginLook(e)
 }
 for(const b of [world,$('fire')]){
@@ -314,7 +348,7 @@ world.onpointermove=e=>{
   // Pointer Events report extra mouse-button presses/releases as moves.
   if(!drag&&e.pointerType==='mouse'&&e.button===2&&(e.buttons&2))return beginLook(e)
   if(!drag||e.pointerId!==drag.id)return
-  if(e.pointerType!=='touch'&&!(e.buttons&2)){
+  if(!dealer.open&&e.pointerType!=='touch'&&!(e.buttons&2)){
     drag=null
     if(world.hasPointerCapture(e.pointerId))world.releasePointerCapture(e.pointerId)
     return
@@ -344,7 +378,9 @@ function showGarage(open){
   camera.fov=open?48:spec.fov;camera.updateProjectionMatrix();resetCamera=true
   if(windshield)windshield.visible=open?initialGlass:!cabinView&&initialGlass
   if(open){
-    photoYaw=.9;photoTilt=.21
+    paintCar(finish(game.account.state,dealer.spec))
+    $('wingToggle').setAttribute('aria-pressed',String(dealer.model?.aero.visible??details.wing.visible))
+    photoYaw=.94;photoTilt=.19
     garageCamera()
     drawFrame(performance.now(),true)
     $('done').focus()
@@ -368,6 +404,14 @@ $('photo').onclick=()=>{
 const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'hand'}
 function clear(){game.stop();foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 addEventListener('keydown',e=>{
+  if(dealer.open){
+    if(e.code==='Escape'||e.code==='KeyB'){if(!e.repeat)dealer.close()}
+    if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+      e.preventDefault();dealer.step(e.code==='ArrowRight'?1:-1)
+    }
+    return
+  }
+  if(e.code==='KeyB'&&!blocked()&&!e.repeat){dealer.visit();return}
   if(e.code==='KeyI'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!blocked()&&!transition){
     phone.toggle();showApp('bag');return
   }
@@ -558,7 +602,13 @@ function updateFoot(dt){
 function update(dt){
   movePlayer(dt)
   game.tick(dt,{x,z,yaw,speed},walking&&!transition?person:null,yaw+driveLook.yaw,jumpTime===null&&!transition)
-  ferrari.visible=!game.trip
+  const near=atDealer(x,z)
+  $('visitDealer').textContent=near&&!game.trip&&!walking&&Math.abs(speed)<.65?'В салон · B':'Автосалон'
+  if(selected===CITY.destinations.indexOf(showroom)){
+    const angle=Math.atan2(showroom.x-x,z-showroom.z)-yaw-driveLook.yaw
+    const arrow=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/Math.PI)%8+8)%8]
+    $('cityHint').textContent=near?(game.trip?'Завершите заказ':walking?'Сядьте за руль':Math.abs(speed)>.65?'Остановитесь у салона':'Автосалон · B'):arrow+' Автосалон · '+Math.ceil(Math.hypot(x-showroom.x,z-showroom.z))+' м'
+  }
   $('customize').disabled=!!game.trip
 }
 function movePlayer(dt){
@@ -572,11 +622,11 @@ function movePlayer(dt){
   const turn=-pad.axis||Number(button('right'))-Number(button('left'))
   distance+=Math.abs(speed)*dt/1000
   steer+=(turn-steer)*(1-Math.exp(-8*dt))
-  if(gas)speed+=dt*(wet?9:11)
+  if(gas)speed+=dt*dealer.spec.power*(wet?.84:1)
   if(brake)speed-=dt*(speed>0?(wet?17:22):5)
-  const drag=dt*((hand?23:gas||brake?.38:2.1)+speed*speed*.0035)
+  const drag=dt*((hand?23:gas||brake?.38:2.1)+speed*speed*.0026)
   speed=Math.sign(speed)*Math.max(0,Math.abs(speed)-drag)
-  speed=Math.max(-8,Math.min(wet?40:49,speed))
+  speed=Math.max(-8,Math.min(dealer.spec.limit/3.6*(wet?.92:1),speed))
   const nextYaw=yaw+steer*speed*dt*.29/(1+Math.abs(speed)*.13)*(hand?1.46:1)
   if(nextYaw!==yaw&&fitsCityCar(x,z,nextYaw)&&!game.blockedCar({x,z,yaw:nextYaw}))yaw=nextYaw
   const moved=advanceCity(x,z,Math.sin(yaw)*speed*dt,-Math.cos(yaw)*speed*dt,yaw)
@@ -590,7 +640,6 @@ function movePlayer(dt){
   if(moved.blocked)speed*=Math.exp(-9*dt)
   if(atAlpineExit(x,z,yaw,speed)&&!leaving){
     leaving=true;$('cityHint').textContent='Выезд в Альпы…'
-    if(!chosen)try{localStorage.setItem('alpine.paint','#8851d8')}catch{}
     location.assign('./?from=city&weather='+(wet?'rain':'dry'))
     return
   }
@@ -669,6 +718,7 @@ function drawFrame(t,force=false){
   showBuildings(camera.position.x,camera.position.z)
   if(!walking)driver.sit(steer,cabinView&&garage.hidden)
   const braking=!walking&&(button('brake')||button('hand'))
+  dealer.model?.update(spin,steer,braking,cabinView&&garage.hidden,!!transition,speed)
   const changed=streets.update(t,wet)
   const still=!walking&&!force&&!invalidateView&&!changed&&lastView.braking===braking&&
     Math.abs(lastView.steer-steer)<.0001&&lastView.position.distanceToSquared(camera.position)<.000001&&
@@ -678,8 +728,8 @@ function drawFrame(t,force=false){
   coast.update(reduced.matches?0:t,wet)
   lamps.update(x,z,steer,wet,t);drawLampGlow()
   details.update({wet,braking,camera,lightPositions:surface.streetLamps})
-  drops.update(t,cabinView&&garage.hidden&&wet)
-  if(cabinView&&garage.hidden)details.updateCabin(t,cockpitSpeed,cockpitGear,cockpitRPM)
+  drops.update(t,!dealer.model&&cabinView&&garage.hidden&&wet)
+  if(!dealer.model&&cabinView&&garage.hidden)details.updateCabin(t,cockpitSpeed,cockpitGear,cockpitRPM)
   if(wet){
     surface.update(car,camera,braking)
     if(!still)carDetail(true)

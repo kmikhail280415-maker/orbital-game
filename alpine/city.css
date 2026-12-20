@@ -147,3 +147,29 @@ html.landscape-game #apps,html.landscape-game #apps *{touch-action:none}
 #driveStage #phoneHome{height:9%;background:transparent}
 #apps button[data-do=go] b{position:relative}
 #apps button[data-do=go] b:after{content:"";width:4.2cqw;height:4.2cqw;position:absolute;right:-1cqw;top:-1cqw;background:#ff3939;border:1px solid white;border-radius:50%}
+
+#visitDealer{position:absolute;left:var(--edge);top:calc(var(--edge) + 119px);width:auto;height:36px;padding:0 13px;font:13px Race;background:#09232bec;color:#82ffdf;border:1px solid #71e8ce80;border-radius:12px}
+#visitDealer[inert],.garage #visitDealer,.shopping #garage{display:none!important}
+@container (max-height:510px){
+ #driveStage #visitDealer{top:calc(var(--edge) + 70px);left:calc(var(--edge) + 169px);height:36px}
+}
+@container (max-height:350px){
+ #driveStage #visitDealer{top:61px;height:34px;left:calc(var(--edge) + 150px)}
+}
+#dealer{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;padding:var(--edge);background:linear-gradient(90deg,transparent 54%,#08121a66)}
+#showcard,#exitDealer{pointer-events:auto}
+#showcard{width:36cqw;align-self:center;display:grid;gap:clamp(4px,2.7cqh,28px);padding:clamp(9px,2.2cqw,34px);background:linear-gradient(138deg,#142330f7,#050c15f5);border-radius:2.1cqw;border:1px solid #ffffff30;box-shadow:0 12px 44px #02050a77;font:clamp(11px,1.45cqw,21px) Race}
+.dealerBrand{font-style:italic;letter-spacing:.17em;color:#77ffdc}
+.dealerBrand span{color:white}
+.dealerTop,.browseCars,#stats{display:flex;align-items:center;justify-content:space-between}
+#dealer button,#carType{height:clamp(30px,9.4cqh,52px);width:auto;margin:0;padding:0 1.4cqw;color:white;font:clamp(11px,1.42cqw,20px) Race;border-radius:11px;background:#172839;border:1px solid #ffffff30}
+#carType{width:51%;padding:0 .5cqw}
+#credit{font-weight:400;color:#85fddd}
+#series,#stats{font:clamp(10px,1.25cqw,18px) Arial;color:#adbdcc}
+#modelTitle{font-size:clamp(16px,2.6cqw,44px);margin-top:4px}
+#stats{border-block:1px solid #ffffff25;padding:1.9cqh 0}
+#stats b{color:white;font-family:Race;font-weight:400}
+#dealer .browseCars button{font:26px/1 Arial;width:clamp(32px,5cqw,58px);padding:0}
+#dealer #buyCar{background:#6ff5d6;color:#0b2027}
+#dealer #buyCar:disabled{background:#263546;color:#b3c4d8}
+@container (max-height:370px){#showcard{gap:1.5cqh;padding:1.4cqw}.dealerBrand{display:none}}

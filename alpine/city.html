@@ -20,6 +20,18 @@
 </section>
 <section id="wardrobe" hidden role="dialog" aria-label="Персонаж"><div id="fitting"><button id="turnModel" aria-label="Повернуть персонажа">↻ Повернуть</button></div><div id="styles"><div class="styleTitle">Персонаж<button id="randomStyle">Случайно</button></div><div id="colors"></div><div class="styleActions"><button id="cancelStyle">Отмена</button><button id="saveStyle">Сохранить</button></div></div></section>
 <div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="palette"></div><button id="wingToggle" aria-pressed="true">Антикрыло</button></div>
+<button id="visitDealer" title="Маршрут в автосалон (B)">Автосалон</button>
+<section id="dealer" role="dialog" aria-label="Автосалон" hidden>
+ <button id="exitDealer">← В город</button>
+ <div id="showcard">
+  <div class="dealerBrand">ORBIT <span>MOTORS</span></div>
+  <div class="dealerTop"><select id="carType" aria-label="Кузов"></select><strong id="credit"></strong></div>
+  <div><small id="series"></small><div id="modelTitle"></div></div>
+  <div id="stats"></div>
+  <div class="browseCars"><button id="prevCar" aria-label="Предыдущая машина">‹</button><b id="price"></b><button id="nextCar" aria-label="Следующая машина">›</button></div>
+  <button id="buyCar"></button>
+ </div>
+</section>
 <nav><a id="cityLink" href="./" aria-label="На горную трассу" title="На горную трассу">Альпы</a><button id="phoneButton" aria-label="Телефон" aria-controls="phonePanel" aria-expanded="false" aria-keyshortcuts="V" title="Телефон (V)"><svg viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M10 19h4"/></svg></button><button id="character" title="Персонаж (P)" aria-label="Персонаж"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg></button><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)" aria-label="Звук" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)" aria-label="Вид из салона" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)" aria-label="Пауза"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
@@ -39,7 +51,7 @@
 <button data-code="KeyS" class="pedal"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg>Тормоз</button>
 <button data-code="KeyW" class="pedal gas"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg>Газ</button>
 </div>
-<div id="overlay" hidden role="dialog" aria-labelledby="status"><h1 id="status">ПАУЗА</h1><p>Ferrari 458 Italia · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="fullStage" hidden>На весь экран</button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
+<div id="overlay" hidden role="dialog" aria-labelledby="status"><h1 id="status">ПАУЗА</h1><p><span id="vehicleName"></span> · <span id="distance"></span></p><button id="resume">Продолжить</button><button id="steerMode"></button><button id="fullStage" hidden>На весь экран</button><button id="weather" type="button" aria-label="Дождь в свободной езде" aria-pressed="false">Погода: сухо</button>
 <p><a class="back" href="../">← Все игры Lans</a></p><p><a href="./credits.txt" target="_blank">Авторы материалов</a></p></div>
 
 <section id="cityRoute" role="dialog" aria-labelledby="mapTitle" hidden><div id="mapCard">
