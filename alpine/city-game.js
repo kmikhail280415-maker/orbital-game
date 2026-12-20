@@ -1,5 +1,5 @@
 import {wardrobe} from './wardrobe.js'
-import {doorAt,footControls,walkable} from './city-foot.js'
+import {doorAt,footControls,walkable,seatFrame,jumpFrame} from './city-foot.js'
 import {loadDriver} from './driver.js'
 import {steeringControl} from './steering.js'
 import {drawDial} from './drive-dial.js'
@@ -281,7 +281,7 @@ $('wingToggle').onclick=()=>{
 const world=$('world')
 world.oncontextmenu=e=>e.preventDefault()
 function beginLook(e){
-  if(drag||!menu.hidden||!route.hidden)return
+  if(transition||drag||!menu.hidden||!route.hidden)return
   if(e.button!==(e.pointerType==='touch'?0:2))return
   e.preventDefault()
   const p=gamePointer(e)
@@ -357,9 +357,12 @@ addEventListener('keydown',e=>{
   if(!garage.hidden&&e.code==='KeyG'&&!e.repeat){showGarage(false);return}
   if(blocked()||e.target.closest?.('button,select,a'))return
   const k=bind[e.code];if(k){e.preventDefault();keys.add(k)}
-  if(['Space','KeyF','KeyE'].includes(e.code)){
+  if(e.code==='Space'||e.code==='KeyE'){
     e.preventDefault()
-    if(!e.repeat)changeSeat()
+    if(!e.repeat){
+      if(e.code==='Space')jump()
+      else changeSeat()
+    }
     return
   }
   if(walking||transition){if(!e.repeat&&e.code==='KeyK')showRoute(true);return}
@@ -393,28 +396,73 @@ const contact=new T.Mesh(new T.PlaneGeometry(1.12,.82),new T.MeshBasicMaterial({
 scene.add(contact);contact.rotation.x=-Math.PI/2;contact.visible=false
 let walking=false,returnCabin=false,transition=null,vx=0,vz=0
 const editor=wardrobe({driver,render,makeTexture,
-  canOpen:()=>!blocked()&&!transition,
+  canOpen:()=>!blocked()&&!transition&&jumpTime===null,
   sync(){
     clear();invalidateView=true
     document.body.classList.toggle('dressing',editing())
     syncOverlay()
   }
 })
+let jumpTime=null
+function jump(){
+  $('jump').blur()
+  if(!walking||blocked()||transition||jumpTime!==null)return
+  jumpTime=0
+  $('jump').disabled=true
+}
+$('jump').onclick=jump
 function changeSeat(){
   enter.blur()
-  if(blocked()||transition||Math.abs(speed)>.65)return
+  if(blocked()||transition||jumpTime!==null||Math.abs(speed)>.65)return
   const door=doorAt(x,z,yaw,walking?person:null)
   if(!door)return
   clear();speed=steer=vx=vz=0
-  transition={door,time:0,out:!walking}
+  steering?.quaternion.copy(steeringNeutral)
+  transition={door,time:0,out:!walking,from:person.clone(),
+    approach:walking?Math.hypot(person.x-door.x,person.z-door.z)/2.7:0}
+  document.body.classList.add('boarding')
   enter.disabled=true
+  if(!walking)switchPlayer(transition)
+}
+function boarding(dt){
+  const {door,approach,out,from}=transition
+  const time=transition.time+=dt
+  const side=door.side,ground=onStreet(door.x,door.z)?.005:.125
+  const u=Math.max(0,Math.min(1,(time-approach)/1.45))
+  const t=out?u:1-u,frame=seatFrame(t,side)
+  if(time<approach){
+    person.lerpVectors(from,look.set(door.x,ground,door.z),time/approach)
+    driver.body.rotation.y=Math.atan2(door.x-from.x,door.z-from.z)
+    driver.move(dt,2.7)
+  }else{
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    person.set(x+c*frame.offset-s*frame.back,rideY+(ground-rideY)*t+frame.height,
+      z+s*frame.offset+c*frame.back)
+    driver.body.rotation.y=frame.yaw-yaw
+    driver.vault(frame)
+  }
+  contact.visible=t>.74
+  contact.position.set(person.x,ground+.009,person.z)
+  center.set(person.x,ground,person.z)
+  const view=yaw-side*1.04*(1-T.MathUtils.smoothstep(t,.57,1))
+  const dx=-Math.sin(view),dz=Math.cos(view)
+  const radius=cameraRange(buildings,person.x,person.z,dx,dz,3.42+.68*(1-t))
+  const lift=Math.max(0,2.6-radius)
+  camera.position.set(person.x+dx*radius,ground+1.68+.56*(1-t)+lift,person.z+dz*radius)
+  nearWall(.08)
+  camera.lookAt(person.x,ground+1.01+.42*Math.sin(t*Math.PI),person.z)
+  if(u<1)return true
+  if(!out)switchPlayer(transition)
+  transition=null;clear();resetCamera=true
+  document.body.classList.remove('boarding')
+  return false
 }
 enter.onclick=changeSeat
 function switchPlayer({out,door}){
   clear();driveLook.reset();resetCamera=true;invalidateView=true
   walking=contact.visible=out
   document.body.classList.toggle('on-foot',out)
-  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>Пробел</kbd> Сесть <kbd>ПКМ</kbd> Обзор':drivingHelp
+  document.querySelector('footer').innerHTML=out?'<kbd>W A S D</kbd> Ходьба <kbd>Shift</kbd> Бег <kbd>Пробел</kbd> Прыжок <kbd>E</kbd> Сесть <kbd>ПКМ</kbd> Обзор':drivingHelp
   if(out){
     returnCabin=cabinView
     if(cabinView)flipCamera()
@@ -431,7 +479,7 @@ function updateFoot(dt){
   const lateral=foot.x+Number(button('right'))-Number(button('left'))
   const forward=foot.y+Number(button('gas'))-Number(button('brake'))
   const amount=Math.hypot(lateral,forward)
-  const pace=transition||amount<.1?0:(foot.run||button('run')?4.85:1.62)/Math.max(1,amount)
+  const pace=amount<.1?0:(foot.run||button('run')?4.85:1.62)/Math.max(1,amount)
   const ease=1-Math.exp(-13*dt)
   vx+=((c*lateral+s*forward)*pace-vx)*ease
   vz+=((s*lateral-c*forward)*pace-vz)*ease
@@ -445,10 +493,14 @@ function updateFoot(dt){
   }
   const ground=onStreet(person.x,person.z)?.005:.125
   contact.position.set(person.x,ground+.009,person.z)
-  if(transition){
-    const u=Math.min(1,Math.abs(transition.time-.3)/.39)
-    person.y=ground+.72*(1-u*u*(3-2*u))
-    driver.climb(.58+u*.42)
+  let rise=0
+  if(jumpTime!==null){
+    const frame=jumpFrame(jumpTime+=dt)
+    driver.jump(frame)
+    person.y=ground+frame.height
+    rise=frame.air*.38
+    if(jumpTime>=.82&&jumpTime-dt<.82)sound?.step(4,wet)
+    if(frame.done){jumpTime=null;$('jump').disabled=false}
   }else{
     person.y+=(ground-person.y)*ease
     if(driver.move(dt,stride))sound?.step(stride,wet)
@@ -457,29 +509,24 @@ function updateFoot(dt){
   const range=cameraRange(buildings,person.x,person.z,-s,c,3.42+stride*.09)
   followRange=resetCamera?range:Math.min(range,followRange+dt*4)
   resetCamera=false
-  camera.position.set(person.x-s*followRange,ground+1.68+driveLook.tilt*3+Math.max(0,2.5-followRange),person.z+c*followRange)
-  nearWall(.08);camera.lookAt(person.x,ground+1.01,person.z)
+  camera.position.set(person.x-s*followRange,ground+rise+1.68+driveLook.tilt*3+Math.max(0,2.5-followRange),person.z+c*followRange)
+  nearWall(.08);camera.lookAt(person.x,ground+rise+1.01,person.z)
   sun.target.position.copy(center);sun.position.set(person.x-36,36,person.z+25)
   const nearby=doorAt(x,z,yaw,person)
-  enter.disabled=!!transition||!nearby
+  enter.disabled=jumpTime!==null||!nearby
   enter.textContent=nearby?'Сесть':'Авто · '+Math.ceil(Math.hypot(person.x-x,person.z-z))+' м'
   $('heading').textContent=compass(view)
   drawMap();$('cityHint').textContent=$('waypoint').textContent
 }
 
 function update(dt){
-  if(transition){
-    const t=transition.time+=dt
-    $('shade').style.backgroundColor='rgba(7,12,19,'+Math.max(0,Math.min(1,1.4-Math.abs(t-.3)*6))+')'
-    if(t>=.3&&walking!==transition.out)switchPlayer(transition)
-    if(t>=.7){transition=null;$('shade').style.backgroundColor='';clear()}
-  }
+  if(transition&&boarding(dt))return
   if(walking)return updateFoot(dt)
-  enter.disabled=!!transition||Math.abs(speed)>.65||!doorAt(x,z,yaw)
+  enter.disabled=Math.abs(speed)>.65||!doorAt(x,z,yaw)
   enter.textContent=Math.abs(speed)>.65?'Остановитесь':enter.disabled?'Нет места':'Выйти'
 
-  const gas=!transition&&button('gas'),brake=!transition&&button('brake'),hand=button('hand')
-  const turn=transition?0:-pad.axis||Number(button('right'))-Number(button('left'))
+  const gas=button('gas'),brake=button('brake'),hand=button('hand')
+  const turn=-pad.axis||Number(button('right'))-Number(button('left'))
   distance+=Math.abs(speed)*dt/1000
   steer+=(turn-steer)*(1-Math.exp(-8*dt))
   if(gas)speed+=dt*(wet?9:11)

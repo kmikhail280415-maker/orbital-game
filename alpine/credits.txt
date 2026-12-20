@@ -18,3 +18,4 @@ https://threejs.org/examples/models/gltf/Michelle.glb
 Locomotion retargeted from the Mixamo animation clips in
 https://threejs.org/examples/models/gltf/Soldier.glb
 Custom seated steering and standing-up poses, adjusted idle stance and clothing.
+Custom vault, crouch and leap poses for convertible entry, exit and jumping.

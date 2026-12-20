@@ -45,3 +45,35 @@ export function footControls(stick,sprint){
   sprint.onlostpointercapture=sprint.onpointercancel=sprint.onpointerup=e=>{if(e.pointerId===runner)stop()}
   return pad
 }
+
+const smooth=(x,a,b)=>{
+  const t=Math.min(1,Math.max(0,(x-a)/(b-a)))
+  return t*t*(3-2*t)
+}
+
+// The crouch and leap clips use a hip origin. Idle uses the ground.
+export function jumpFrame(time){
+  const t=Math.max(0,Math.min(1,(time-.14)/.68))
+  const air=4*t*(1-t)
+  const bend=time<.14?smooth(time,0,.1)*(1-smooth(time,.1,.2)):
+    smooth(time,.72,.84)*(1-smooth(time,.84,1.02))
+  const leap=(1-bend)*smooth(time,.1,.28)*(1-smooth(time,.64,.84))
+  return {bend,leap,height:.94*bend+1.03*leap+.67*air,air,done:time>=1.02}
+}
+
+// Sample one reversible motion, from the steering wheel to the pavement.
+// The feet clear the sill before the character shifts across the door.
+export function seatFrame(t,side){
+  const lift=smooth(t,.03,.4),lower=smooth(t,.635,.85)
+  const turn=smooth(t,.17,.49)*(1-smooth(t,.62,1))
+  const seat=1-smooth(t,0,.26),idle=smooth(t,.8,1)
+  const vault=Math.min(1-seat,smooth(t,.16,.4))*(1-smooth(t,.61,.8))
+  const crossed=smooth(t,.21,.795)
+  return {
+    offset:-.346+(side*1.63+.346)*crossed,
+    back:.072*(1-crossed)+.17*turn,
+    yaw:Math.PI-side*(turn*1.36+.55*idle),
+    height:.56+.98*lift-.82*lower-.72*idle,
+    seat,vault,idle,side
+  }
+}

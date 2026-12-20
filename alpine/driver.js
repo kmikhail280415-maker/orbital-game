@@ -52,6 +52,13 @@ export async function loadDriver(car){
     head.scale.setScalar(.84)
     pose({Wheel:sit,Rise:1-stand-sit,Idle:stand})
   }
+  function vault({side,seat,vault,idle}){
+    head.scale.setScalar(.84)
+    pose({Wheel:seat,[side<0?'VaultLeft':'VaultRight']:vault,Idle:idle,Rise:Math.max(0,1-seat-vault-idle)})
+  }
+  function jump({bend,leap}){
+    pose({Idle:1-bend-leap,Bend:bend,Leap:leap})
+  }
   sit(0,false)
-  return {body,sit,move,climb,appearance}
+  return {body,sit,move,climb,appearance,vault,jump}
 }
