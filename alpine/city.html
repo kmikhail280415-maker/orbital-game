@@ -2,9 +2,24 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#161b24"><link rel="icon" href="data:,"><title>Alpine Run · Прибрежный город</title><link rel="stylesheet" href="./drive-ui.css"><link rel="stylesheet" href="./race.css"><link rel="stylesheet" href="./city.css"><link rel="stylesheet" href="./landscape.css"></head>
 <body><main id="driveStage"><canvas id="world" aria-label="Улицы прибрежного города"></canvas><div id="shade"></div>
 <header><h1><i></i><i></i><i></i>ALPINE RUN</h1><small><svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>Прибрежный город</small></header>
+<section id="phonePanel" hidden role="dialog" aria-modal="true" aria-label="Телефон">
+  <div class="handset">
+    <div class="phoneGlass">
+      <canvas id="phoneArt" width="720" height="1440" aria-hidden="true"></canvas>
+      <div class="phoneStatus" aria-hidden="true">
+        <span>ORBIT</span><span class="phoneLens"></span>
+        <svg viewBox="0 0 68 14"><path fill="currentColor" stroke="none" d="M0 13V9h3v4zm5 0V7h3v6zm5 0V4h3v9zm5 0V1h3v12z"/>
+        <path d="M23 4q7-6 14 0m-12 3q5-4 10 0m-8 3q3-2 6 0m-3 2h.1"/>
+        <rect x="43" y="2" width="21" height="10" rx="2" stroke-width="1"/><rect x="45" y="4" width="15" height="6" rx="1" fill="currentColor" stroke="none"/><path d="M66 6v2"/></svg>
+      </div>
+      <div id="phoneDate"></div><time id="phoneTime"></time>
+      <button id="phoneHome" aria-label="Закрыть телефон" title="Закрыть (V или Esc)"></button>
+    </div>
+  </div>
+</section>
 <section id="wardrobe" hidden role="dialog" aria-label="Персонаж"><div id="fitting"><button id="turnModel" aria-label="Повернуть персонажа">↻ Повернуть</button></div><div id="styles"><div class="styleTitle">Персонаж<button id="randomStyle">Случайно</button></div><div id="colors"></div><div class="styleActions"><button id="cancelStyle">Отмена</button><button id="saveStyle">Сохранить</button></div></div></section>
 <div id="garage" hidden><button id="done">К поездке</button><span id="paintName"></span><button id="photo">Снять фото</button><div id="palette"></div><button id="wingToggle" aria-pressed="true">Антикрыло</button></div>
-<nav><a id="cityLink" href="./" aria-label="На горную трассу" title="На горную трассу">Альпы</a><button id="character" title="Персонаж (P)" aria-label="Персонаж"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg></button><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)" aria-label="Звук" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
+<nav><a id="cityLink" href="./" aria-label="На горную трассу" title="На горную трассу">Альпы</a><button id="phoneButton" aria-label="Телефон" aria-controls="phonePanel" aria-expanded="false" aria-keyshortcuts="V" title="Телефон (V)"><svg viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M10 19h4"/></svg></button><button id="character" title="Персонаж (P)" aria-label="Персонаж"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2Z"/></svg></button><button id="customize" title="Гараж и фото (G)" aria-label="Гараж и фото"><svg viewBox="0 0 24 24"><path d="M2 21V8l10-5 10 5v13M6 21V10h12v11M6 14h12M6 18h12"/></svg></button><button id="sound" title="Звук (M)" aria-label="Звук" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
 <button id="cam" title="Камера (C)" aria-label="Вид из салона" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 <button id="pause" title="Пауза (Esc)" aria-label="Пауза"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></nav>
 <canvas id="map" role="button" tabindex="0" width="440" height="440" aria-label="Карта города (K)" title="Карта города (K)"></canvas>

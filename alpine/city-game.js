@@ -1,3 +1,4 @@
+import {cityPhone} from './city-phone.js'
 import {wardrobe} from './wardrobe.js'
 import {doorAt,footControls,walkable,seatFrame,jumpFrame} from './city-foot.js'
 import {loadDriver} from './driver.js'
@@ -193,7 +194,11 @@ $('cam').onclick=()=>{flipCamera();$('cam').blur()}
 const menu=$('overlay'),route=$('cityRoute'),garage=$('garage')
 const pad=steeringControl($('steerPad'),$('steerMode'),steeringAxis)
 const editing=()=>!$("wardrobe").hidden
-const blocked=()=>editing()||!menu.hidden||!route.hidden||!garage.hidden
+const phone=cityPhone({
+  canOpen:()=>!blocked()&&!transition,
+  sync(){clear();syncOverlay()}
+})
+const blocked=()=>phone.isOpen()||editing()||!menu.hidden||!route.hidden||!garage.hidden
 function syncOverlay(){
   for(const el of document.querySelectorAll('nav,#touch,#map,#enterCar,#footPad')){
     el.inert=blocked()
@@ -346,6 +351,13 @@ $('photo').onclick=()=>{
 const bind={ShiftLeft:'run',ShiftRight:'run',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',KeyR:'hand'}
 function clear(){foot.reset();drag=null;keys.clear();touches.clear();pad.reset();document.querySelectorAll('#touch [data-code]').forEach(b=>b.classList.remove('active'))}
 addEventListener('keydown',e=>{
+  if(phone.isOpen()||(e.code==='KeyV'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)){
+    if(e.code==='KeyV'||e.code==='Escape'){
+      e.preventDefault()
+      if(!e.repeat)phone.toggle()
+    }
+    return
+  }
   if(editing()){
     if(e.code==='Escape')editor.cancel()
     return
