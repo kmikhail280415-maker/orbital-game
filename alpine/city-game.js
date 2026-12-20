@@ -23,6 +23,8 @@ import {CITY,CITY_LOTS,fitsCityCar,onStreet,atAlpineExit,advanceCity} from './ci
 import {rainyRoad,puddleSpray} from './rain-drive.js'
 import {worldRain} from './world-rain.js'
 import {cityLighting,citySky,compass,createCitySound,nearestLampIndices} from './city-atmosphere.js'
+import {startProgress} from './progress.js'
+await startProgress()
 const $=id=>document.getElementById(id),V=T.Vector3
 const render=new T.WebGLRenderer({canvas:$('world'),antialias:true})
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(cameraSpec(false,true,0).fov,1,.08,770)

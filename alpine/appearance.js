@@ -1,3 +1,4 @@
+import {progress} from './progress.js'
 export const choices=[
   ['Волосы',['#271f1e','#773b24','#ca8135','#ffd795','#963947','#494d99','#c3c5d6']],
   ['Кожа',['#743f27','#48291f','#935638','#b87149','#cb9069','#dfab89','#f2c9ac']],
@@ -8,7 +9,7 @@ export const choices=[
 export const storageKey='alpine.appearance.v1'
 export function readStyle(storage){
   let data
-  try{data=JSON.parse((storage??localStorage).getItem(storageKey))}catch{}
+  try{data=JSON.parse((storage??progress).getItem(storageKey))}catch{}
   return choices.map(([,colors],i)=>Number.isInteger(data?.[i])&&colors[data[i]]?data[i]:0)
 }
 

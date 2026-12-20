@@ -1,3 +1,4 @@
+import {progress} from './progress.js'
 import * as T from './engine.js'
 import {onStreet,canDriveCity} from './city-map.js'
 import {storageKey} from './appearance.js'
@@ -13,8 +14,7 @@ const money=n=>n.toLocaleString('ru-RU')+' ₸'
 
 
 export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
-  let storage
-  try{storage=localStorage}catch{}
+  const storage=progress
   const account=wallet(storage),state=account.state
   const world=traffic(),{cars,people}=world,law=wanted()
   const marker=new T.Group()

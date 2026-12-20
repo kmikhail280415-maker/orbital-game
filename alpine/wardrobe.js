@@ -1,3 +1,4 @@
+import {progress} from './progress.js'
 import * as T from './engine.js'
 import {choices,storageKey} from './appearance.js'
 import {gamePointer,gameViewport} from './landscape.js'
@@ -55,7 +56,7 @@ export function wardrobe({driver,render,makeTexture,canOpen,sync}){
   function close(save){
     if(panel.hidden)return
     if(save){
-      try{localStorage.setItem(storageKey,JSON.stringify(appearance.style))}
+      try{progress.setItem(storageKey,JSON.stringify(appearance.style))}
       catch{$('saveStyle').textContent='Только на сеанс'}
     }else appearance.apply(previous.style)
     previous.parent.add(body);body.position.copy(previous.pos);body.rotation.copy(previous.rotation)

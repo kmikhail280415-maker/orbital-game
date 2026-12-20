@@ -110,6 +110,14 @@ async function pullCloud(){if(!acct)return;try{if(localStorage.getItem('orbita-d
   if(nw!==cur&&!sessionStorage.getItem('orbita-synced')){sessionStorage.setItem('orbita-synced','1');location.reload()}}catch(e){}}
 setInterval(()=>{pushCloud()},4000);
 document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(document.hidden)pushCloud()});
+let alpineReady
+function syncAlpine(){
+  return alpineReady??=import('./alpine/progress.js').then(m=>m.startProgress()).catch(()=>null)
+}
+async function saveAccount(){
+  const [ok,game]=await Promise.all([pushCloud(true),syncAlpine()])
+  return ok&&!!game&&(!game.needsSync()||await game.flush())
+}
 function setLogged(k,n){acct=k;nick=n;try{localStorage.setItem('orbita-acct',k);localStorage.setItem('orbita-nick',n);localStorage.removeItem('orbita-dirty')}catch(e){}lastPush=JSON.stringify(snap())}
 function showAuth(tab,err,pre){tab=tab||'new';nickEl.innerHTML='';nickEl.style.display='flex';nickEl.style.overflowY='auto';
   const mk=(t,txt,css)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(css)e.style.cssText=css;nickEl.appendChild(e);return e};
@@ -136,7 +144,7 @@ function showAuth(tab,err,pre){tab=tab||'new';nickEl.innerHTML='';nickEl.style.d
       if(tab==='new'){if(u)return E('Ник «'+n+'» уже занят, выбери другой');
         const sl=rndHex(),h=await phash(p1.value,sl);
         const w=await fetch(DB_URL+'/users/'+k+'.json',{method:'PUT',body:JSON.stringify({n,s:sl,h,t:Date.now(),d:snap()})});if(!w.ok)throw 0;
-        setLogged(k,n);nickEl.style.display='none';renderSkins();showLans()}
+        setLogged(k,n);syncAlpine();nickEl.style.display='none';renderSkins();showLans()}
       else{if(!u||!u.h)return E('Аккаунта с ником «'+n+'» нет');
         const h=await phash(p1.value,u.s);if(h!==u.h)return E('Неверный пароль');
         applyData(mergeData(u.d||{},snap(),true));setLogged(k,u.n||n);try{localStorage.setItem('orbita-dirty','1')}catch(e){}try{sessionStorage.setItem('orbita-synced','1')}catch(e){}location.reload()}
@@ -148,10 +156,11 @@ function showAcct(){skP.innerHTML='';
   mk('div','👤 Аккаунт','font-size:24px;font-weight:800');
   mk('div',nick,'font-size:28px;font-weight:800;color:#ffd166');
   mk('div','Рекорды, достижения, скины и доллары сохраняются в аккаунте. На другом устройстве нажми «Уже есть аккаунт» и введи ник и пароль.','font-size:13px;opacity:.75;text-align:center;max-width:320px;font-weight:500');
+  mk('div','Alpine Run · '+(window.alpineStatus||'Синхронизация…'),'font-size:13px;color:#8de0d7').id='alpineStatus';
   const msg=mk('div','','min-height:20px;font-size:14px;text-align:center');
   let conf=false;const lo=mk('div','Сменить аккаунт / выйти','padding:10px 20px;border-radius:10px;background:#2b2a55;color:#fff;font-weight:800');
   lo.onclick=async()=>{if(!conf){conf=true;lo.textContent='Точно выйти?';lo.style.background='#ff4d6d';return}
-    lo.textContent='Сохраняю…';const ok=await pushCloud(true);
+    lo.textContent='Сохраняю…';const ok=await saveAccount();
     if(!ok){msg.style.color='#ff4d6d';msg.textContent='Нет связи: прогресс не сохранился, попробуй позже';lo.textContent='Сменить аккаунт / выйти';lo.style.background='#2b2a55';conf=false;return}
     try{localStorage.setItem('orbita-lastnick',nick);for(const k of PK)localStorage.removeItem(k);['orbita-acct','orbita-nick','orbita-dirty'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('orbita-synced')}catch(e){}location.reload()};
   const cl=mk('div','Закрыть','margin-top:8px;padding:10px 24px;border-radius:10px;background:#ffd166;color:#0b0a1f;font-weight:800');cl.onclick=()=>{skP.style.display='none';renderSkins()};
@@ -200,17 +209,18 @@ function lansAcct(){lansEl.innerHTML='';
   lansMk('div','👤 Аккаунт Lans','font-size:22px;font-weight:800');
   lansMk('div',nick,'font-size:30px;font-weight:800;color:#ffd166');
   lansMk('div','Этот аккаунт общий для всех игр Lans. Прогресс сохраняется в нём сам. На другом устройстве нажми «Уже есть аккаунт» и введи ник и пароль.','font-size:13px;opacity:.75;text-align:center;max-width:320px;font-weight:500');
+  lansMk('div','Alpine Run · '+(window.alpineStatus||'Синхронизация…'),'font-size:13px;color:#8de0d7').id='alpineStatus';
   const msg=lansMk('div','','min-height:20px;font-size:14px;text-align:center');
   let conf=false;const lo=lansMk('div','Сменить аккаунт / выйти','padding:11px 20px;border-radius:12px;background:#2b2a55;font-weight:800;cursor:pointer');
   lo.onclick=async()=>{if(!conf){conf=true;lo.textContent='Точно выйти?';lo.style.background='#ff4d6d';return}
-    lo.textContent='Сохраняю…';const ok=await pushCloud(true);
+    lo.textContent='Сохраняю…';const ok=await saveAccount();
     if(!ok){msg.style.color='#ff4d6d';msg.textContent='Нет связи: прогресс не сохранился, попробуй позже';lo.textContent='Сменить аккаунт / выйти';lo.style.background='#2b2a55';conf=false;return}
     try{localStorage.setItem('orbita-lastnick',nick);for(const k of PK)localStorage.removeItem(k);['orbita-acct','orbita-nick','orbita-dirty'].forEach(k=>localStorage.removeItem(k));sessionStorage.removeItem('orbita-synced')}catch(e){}location.reload()};
   const bk=lansMk('div','← Назад','padding:11px 26px;border-radius:12px;background:#ffd166;color:#0b0a1f;font-weight:800;cursor:pointer;margin-bottom:auto');bk.onclick=showLans}
 showLans();
 if(!acct){let ln=nick;try{ln=localStorage.getItem('orbita-lastnick')||nick}catch(e){}
   if(ln){showAuth('login','',ln);fetch(DB_URL+'/users/'+nkey(ln)+'.json').then(r=>r.json()).then(u=>{const ni=document.getElementById('nickIn');if(!u&&nickOpen()&&ni&&ni.value===ln)showAuth('new','',ln)}).catch(()=>{})}
-  else showAuth('new','','')}else pullCloud();loadBoard();
+  else showAuth('new','','')}else {pullCloud();syncAlpine()}loadBoard();
 const AL=[{id:'g20',n:'Охотник',d:'собери 20 кристаллов за игру'},{id:'boss',n:'Победитель',d:'победи босса'},{id:'shield',n:'Щитовик',d:'спаси корабль щитом'},{id:'time',n:'Хозяин времени',d:'останови время'},{id:'mag',n:'Магнитчик',d:'подбери магнит'},{id:'lvl3',n:'Космонавт',d:'дойди до 3 уровня'},{id:'st2',n:'Мореплаватель',d:'набери 70 очков и открой океан'},{id:'g50',n:'Коллекционер',d:'собери 50 кристаллов за игру'},{id:'g100',n:'Легенда',d:'набери 100 очков'},{id:'lvl5',n:'Звёздный капитан',d:'дойди до 5 уровня'},{id:'ocean',n:'Покоритель океана',d:'набери 20 очков на океане'},{id:'shield3',n:'Неуязвимый',d:'спаси корабль щитом 3 раза за игру'},{id:'st3',n:'Исследователь',d:'набери 50 очков на океане и открой лабиринт'},{id:'lab',n:'Выход из тьмы',d:'набери 30 очков в лабиринте'},{id:'dark',n:'Хранитель тьмы',d:'победи босса в лабиринте'},{id:'lab100',n:'Повелитель лабиринта',d:'набери 100 очков в лабиринте'},{id:'gear',n:'Механик',d:'набери 50 очков в ивенте и получи скин Шестерня'},{id:'mask',n:'Без маски',d:'набери 30 очков в ивенте «В маске»'},{id:'face',n:'Greanlander',d:'набери 50 очков в «В маске» и получи скин с его лицом'},{id:'for30',n:'Лесной путник',d:'набери 30 очков в лесу (этап 4)'},{id:'forboss',n:'Хозяин леса',d:'победи босса в лесу'},{id:'st4',n:'Дверь в лес',d:'набери 50 очков в лабиринте и открой этап 4'},{id:'for50',n:'Следопыт',d:'набери 50 очков в лесу'},{id:'for100',n:'Лесной король',d:'набери 100 очков в лесу'},{id:'flvl3',n:'Глубже в чащу',d:'дойди до 3 уровня в лесу'},{id:'fshield',n:'Лесной щит',d:'спаси корабль щитом в лесу'},{id:'fb_ent',n:'Дровосек',d:'победи Лешего'},{id:'fb_spider',n:'Паукобой',d:'победи Паука'},{id:'fb_mush',n:'Грибник',d:'победи Гриб-мухомор'},{id:'fb_wisp',n:'Друг духов',d:'победи Духа леса'},{id:'forall',n:'Повелитель леса',d:'победи всех четырёх лесных боссов'},{id:'for10',n:'Первые шаги',d:'набери 10 очков в лесу и получи скин Листок'},{id:'for25',n:'Светлячки',d:'набери 25 очков в лесу и получи скин Светлячок'},{id:'for80',n:'Глухая чаща',d:'набери 80 очков в лесу и получи скин Сова'},{id:'st5',n:'Ключ от башни',d:'набери 50 очков в лесу и открой этап 5'},{id:'clk10',n:'Тик-так',d:'набери 10 очков в башне и получи скин Часы'},{id:'csec',n:'Секундная стрелка',d:'набери 25 очков в башне и получи скин Песочные часы'},{id:'clk50',n:'Полночь',d:'набери 50 очков в башне и получи скин Стрелка'},{id:'clk80',n:'Часовщик',d:'набери 80 очков в башне и получи скин Маятник'},{id:'clk100',n:'Мастер времени',d:'набери 100 очков в башне и получи скин Ключ'},{id:'clk150',n:'Хранитель башни',d:'набери 150 очков в башне'},{id:'cshield',n:'Часовой щит',d:'спаси корабль щитом от стрелки'},{id:'cstop',n:'Остановись, мгновение',d:'останови время в башне'},{id:'cmag',n:'Магнит времени',d:'подбери магнит в башне'},{id:'cboss',n:'Механик башни',d:'победи босса в башне'},{id:'clvl3',n:'Третий оборот',d:'дойди до 3 уровня в башне'},{id:'st6',n:'Ледяные врата',d:'набери 50 очков в башне и открой этап 6'},{id:'ice10',n:'Первый снег',d:'набери 10 очков в пустоши и получи скин Снежинка'},{id:'ice25',n:'Холодный ветер',d:'набери 25 очков в пустоши и получи скин Пингвин'},{id:'ice50',n:'Ледник',d:'набери 50 очков в пустоши и получи скин Ледышка'},{id:'ice80',n:'Вечная мерзлота',d:'набери 80 очков в пустоши и получи скин Снеговик'},{id:'ice100',n:'Хозяин пустоши',d:'набери 100 очков в пустоши и получи скин Белый медведь'},{id:'ice150',n:'Ледяной король',d:'набери 150 очков в пустоши'},{id:'iblizz',n:'Пережил метель',d:'выдержи метель в пустоши'},{id:'iblizz3',n:'Снежный ураган',d:'выдержи 3 метели за одну игру'},{id:'ishield',n:'Ледяной щит',d:'спаси корабль щитом в пустоши'},{id:'icstop',n:'Заморозка',d:'останови время в пустоши'},{id:'icmag',n:'Магнитный лёд',d:'подбери магнит в пустоши'},{id:'iboss',n:'Победитель стужи',d:'победи босса в пустоши'},{id:'ilvl3',n:'Глубокая зима',d:'дойди до 3 уровня в пустоши'},{id:'idrift',n:'Дрифтер',d:'сделай 50 разворотов за одну игру в пустоши'},
 {id:'inf25',n:'Бесконечность',d:'набери 25 очков в бесконечном режиме'},{id:'inf50',n:'Марафонец',d:'набери 50 очков в бесконечном режиме'},{id:'inf100',n:'Неостановимый',d:'набери 100 очков в бесконечном режиме'},{id:'inf200',n:'Вечный',d:'набери 200 очков в бесконечном режиме'},{id:'infboss',n:'Охотник миров',d:'победи 5 боссов за одну бесконечную игру'},
 {id:'cash1',n:'Первый доллар',d:'заработай первый $'},{id:'cash100',n:'Богач',d:'накопи $100'},{id:'buy1',n:'Покупатель',d:'купи скин в магазине'},{id:'buyall',n:'Коллекционер',d:'купи все скины магазина'}];

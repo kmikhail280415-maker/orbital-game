@@ -1,3 +1,4 @@
+import {progress} from './progress.js'
 import {automobile} from './coachwork.js'
 import {wallet} from './city-life.js'
 import {selectedCar,finish as carFinish} from './fleet.js'
@@ -22,6 +23,8 @@ import {cabin} from './cabin.js'
 import * as T from './engine.js'
 import {GLTFLoader} from './engine.js'
 import {DRACOLoader} from './engine.js'
+import {startProgress} from './progress.js'
+await startProgress()
 const $=id=>document.getElementById(id),V=T.Vector3,pi=Math.PI,{sin,cos,abs,min,max,exp}=Math,clamp=T.MathUtils.clamp
 let seed=1981
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
@@ -74,8 +77,7 @@ let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2
 let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
 return new T.MeshBasicMaterial({map:t,alphaTest:.5})
 }
-let storage
-try{storage=localStorage}catch{}
+const storage=progress
 const account=wallet(storage),spec=selectedCar(account.state)
 const ownedModel=spec.seats===2?null:automobile(spec)
 if(ownedModel){

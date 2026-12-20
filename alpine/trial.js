@@ -1,3 +1,4 @@
+import {progress} from './progress.js'
 const key='alpine.lap.v1'
 export function clock(seconds){
   const n=Math.floor(seconds*100)
@@ -7,7 +8,7 @@ export function trial(length){
   const sectors=6
   let best=[]
   try{
-    const data=JSON.parse(localStorage.getItem(key))
+    const data=JSON.parse(progress.getItem(key))
     if(Array.isArray(data)&&data.length===sectors&&data.every((t,i)=>Number.isFinite(t)&&t>(data[i-1]||0)))best=data
   }catch{}
   return {
@@ -29,7 +30,7 @@ export function trial(length){
           this.record=!this.best.length||split<this.best.at(-1)
           if(this.record){
             this.best=this.splits.slice()
-            try{localStorage.setItem(key,JSON.stringify(this.best))}catch{}
+            try{progress.setItem(key,JSON.stringify(this.best))}catch{}
           }
           return
         }

@@ -18,7 +18,24 @@ export function wallet(storage){
   const key='alpine.life.1'
   let saved
   try{saved=JSON.parse(storage.getItem(key))}catch{}
-  const state={balance:0,trips:0,energy:60,bag:{},weapon:null,delivery:null,history:[],...saved}
+  const count=n=>Number.isSafeInteger(n)&&n>=0?n:0
+  const state={
+    balance:count(saved?.balance),trips:count(saved?.trips),
+    energy:Number.isFinite(saved?.energy)?Math.max(0,Math.min(100,saved.energy)):60,
+    bag:{},weapon:['smg','pistol'].includes(saved?.weapon)?saved.weapon:null,
+    delivery:typeof saved?.delivery==='string'&&Object.hasOwn(goods,saved.delivery)?saved.delivery:null,
+    history:Array.isArray(saved?.history)?saved.history.slice(0,6).filter(e=>
+      typeof e?.label==='string'&&!/[<>]/.test(e.label)&&Number.isSafeInteger(e.amount)):[]
+  }
+  for(const id of Object.keys(goods)){
+    if(Number.isSafeInteger(saved?.bag?.[id]))state.bag[id]=count(saved.bag[id])
+  }
+  if(Array.isArray(saved?.owned))state.owned=saved.owned.filter(Number.isSafeInteger)
+  if(Number.isSafeInteger(saved?.activeCar))state.activeCar=saved.activeCar
+  for(const field of ['finishes','wings']){
+    if(saved?.[field])state[field]=Object.fromEntries(Object.entries(saved[field]).filter(([id,v])=>
+      /^\d+$/.test(id)&&(field==='wings'?typeof v==='boolean':typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v))))
+  }
   function save(){try{storage.setItem(key,JSON.stringify(state))}catch{}}
   function pay(amount,label){
     state.balance+=amount

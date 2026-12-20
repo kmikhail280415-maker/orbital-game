@@ -1,3 +1,4 @@
+import {progress as saves} from './progress.js'
 // Ten samples per second. Cap unusually long recordings to bound storage on phones.
 const key='alpine.ghost.v1', rate=10, limit=12000, stride=6
 export function replay(){
@@ -11,7 +12,7 @@ export function replay(){
       if(time!==duration){
         best=[]
         try{
-          const data=JSON.parse(localStorage.getItem(key))
+          const data=JSON.parse(saves.getItem(key))
           if(time>0&&time===data?.time&&Array.isArray(data.frames)
             &&data.frames.length===(Math.ceil(time*rate)+1)*stride
             &&data.frames.length<=(limit+1)*stride&&data.frames.every(Number.isSafeInteger)){
@@ -34,7 +35,7 @@ export function replay(){
       sample(pos,yaw,pitch,progress)
       best=frames
       duration=time
-      try{localStorage.setItem(key,JSON.stringify({time,frames}))}catch{}
+      try{saves.setItem(key,JSON.stringify({time,frames}))}catch{}
     },
     at(time){
       if(!best.length||time<0||time>=duration)return null
