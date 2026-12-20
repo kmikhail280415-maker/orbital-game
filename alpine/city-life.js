@@ -20,7 +20,7 @@ export function wallet(storage){
   try{saved=JSON.parse(storage.getItem(key))}catch{}
   const count=n=>Number.isSafeInteger(n)&&n>=0?n:0
   const state={
-    balance:count(saved?.balance),trips:count(saved?.trips),
+    balance:count(saved?.balance),parcels:count(saved?.parcels),trips:count(saved?.trips),
     energy:Number.isFinite(saved?.energy)?Math.max(0,Math.min(100,saved.energy)):60,
     bag:{},weapon:['smg','pistol'].includes(saved?.weapon)?saved.weapon:null,
     delivery:typeof saved?.delivery==='string'&&Object.hasOwn(goods,saved.delivery)?saved.delivery:null,
@@ -69,6 +69,24 @@ export function wallet(storage){
     save()
   }
   return {state,pay,buy,deliver,use,save}
+}
+
+export function express(n){
+  const pickup=stops[n%stops.length],drop=stops[(n+3)%stops.length]
+  const meters=Math.abs(pickup.x-drop.x)+Math.abs(pickup.z-drop.z)
+  return {pickup,drop,parcel:true,fare:1400+50*Math.ceil(meters/10),bonus:800,
+    remaining:22+Math.ceil(meters/7),stage:'pickup',wait:0}
+}
+
+export function advanceExpress(job,dt,stopped){
+  if(job.stage==='paid')return 0
+  if(job.stage==='drive')job.remaining=Math.max(0,job.remaining-dt)
+  job.wait=stopped?job.wait+dt:0
+  if(job.wait<1.2)return 0
+  job.wait=0
+  if(job.stage==='pickup'){job.stage='drive';return 0}
+  job.stage='paid'
+  return job.fare+(job.remaining>0?job.bonus:0)
 }
 
 export function offer(n){

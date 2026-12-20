@@ -1,3 +1,4 @@
+import {hingedDoor} from './city-door.js'
 import {dealership,atDealer,showroom,storefront} from './dealer.js'
 import {finish} from './fleet.js'
 import {cityWorld} from './city-world.js'
@@ -472,7 +473,7 @@ const contact=new T.Mesh(new T.PlaneGeometry(1.12,.82),new T.MeshBasicMaterial({
   }),transparent:true,depthWrite:false
 }))
 scene.add(contact);contact.rotation.x=-Math.PI/2;contact.visible=false
-let walking=false,returnCabin=false,transition=null,vx=0,vz=0
+let walking=false,returnCabin=false,transition=null,blend=null,vx=0,vz=0
 const editor=wardrobe({driver,render,makeTexture,
   canOpen:()=>!blocked()&&!transition&&jumpTime===null,
   sync(){
@@ -489,6 +490,11 @@ function jump(){
   $('jump').disabled=true
 }
 $('jump').onclick=jump
+function cameraBlend(duration){
+  if(!cabinView&&!reduced.matches)blend={
+    from:camera.position.clone(),orientation:camera.quaternion.clone(),time:0,duration
+  }
+}
 function changeSeat(){
   enter.blur()
   if(game.locked||blocked()||transition||jumpTime!==null||Math.abs(speed)>.65)return
@@ -496,7 +502,8 @@ function changeSeat(){
   if(!door)return
   clear();speed=steer=vx=vz=0
   steering?.quaternion.copy(steeringNeutral)
-  transition={door,time:0,out:!walking,from:person.clone(),
+  cameraBlend(.46)
+  transition={hinge:hingedDoor(car,dealer.model?.root||ferrari,dealer.spec,door.side),door,time:0,out:!walking,from:person.clone(),
     approach:walking?Math.hypot(person.x-door.x,person.z-door.z)/2.7:0}
   document.body.classList.add('boarding')
   enter.disabled=true
@@ -506,7 +513,7 @@ function boarding(dt){
   const {door,approach,out,from}=transition
   const time=transition.time+=dt
   const side=door.side,ground=onStreet(door.x,door.z)?.005:.125
-  const u=Math.max(0,Math.min(1,(time-approach)/1.45))
+  const u=Math.max(0,Math.min(1,(time-approach)/2.68))
   const t=out?u:1-u,frame=seatFrame(t,side)
   if(time<approach){
     person.lerpVectors(from,look.set(door.x,ground,door.z),time/approach)
@@ -517,19 +524,26 @@ function boarding(dt){
     person.set(x+c*frame.offset-s*frame.back,rideY+(ground-rideY)*t+frame.height,
       z+s*frame.offset+c*frame.back)
     driver.body.rotation.y=frame.yaw-yaw
-    driver.vault(frame)
+    driver.board(frame,transition.hinge.swing(frame.open,t))
+    if(!transition.unlatched&&frame.open>.015){
+      transition.unlatched=true;sound?.door(false)
+    }else if(transition.unlatched&&!transition.latched&&frame.open<.015){
+      transition.latched=true;sound?.door(true)
+    }
   }
-  contact.visible=t>.74
+  contact.visible=t>.47
   contact.position.set(person.x,ground+.009,person.z)
   center.set(person.x,ground,person.z)
-  const view=yaw-side*1.04*(1-T.MathUtils.smoothstep(t,.57,1))
+  const view=yaw-side*.98*(1-T.MathUtils.smoothstep(t,.82,1))
   const dx=-Math.sin(view),dz=Math.cos(view)
-  const radius=cameraRange(buildings,person.x,person.z,dx,dz,3.42+.68*(1-t))
+  const radius=cameraRange(buildings,person.x,person.z,dx,dz,3.42-.65*Math.sin(t*Math.PI))
   const lift=Math.max(0,2.6-radius)
-  camera.position.set(person.x+dx*radius,ground+1.68+.56*(1-t)+lift,person.z+dz*radius)
+  camera.position.set(person.x+dx*radius,ground+1.53+.15*t+lift,person.z+dz*radius)
   nearWall(.08)
-  camera.lookAt(person.x,ground+1.01+.42*Math.sin(t*Math.PI),person.z)
+  camera.lookAt(person.x,ground+.84+.19*t,person.z)
   if(u<1)return true
+  transition.hinge.close()
+  if(!out&&!returnCabin)cameraBlend(.52)
   if(!out)switchPlayer(transition)
   transition=null;clear();resetCamera=true
   document.body.classList.remove('boarding')
@@ -603,6 +617,12 @@ function updateFoot(dt){
 
 function update(dt){
   movePlayer(dt)
+  if(blend){
+    const amount=1-T.MathUtils.smoothstep(blend.time+=dt,0,blend.duration)
+    camera.position.lerp(blend.from,amount)
+    camera.quaternion.slerp(blend.orientation,amount)
+    if(!amount)blend=null
+  }
   game.tick(dt,{x,z,yaw,speed},walking&&!transition?person:null,yaw+driveLook.yaw,jumpTime===null&&!transition)
   const near=atDealer(x,z)
   $('visitDealer').textContent=near&&!game.trip&&!walking&&Math.abs(speed)<.65?'В салон · B':'Автосалон'
@@ -720,7 +740,7 @@ function drawFrame(t,force=false){
   showBuildings(camera.position.x,camera.position.z)
   if(!walking)driver.sit(steer,cabinView&&garage.hidden)
   const braking=!walking&&(button('brake')||button('hand'))
-  dealer.model?.update(spin,steer,braking,cabinView&&garage.hidden,!!transition,speed)
+  dealer.model?.update(spin,steer,braking,cabinView&&garage.hidden,false,speed)
   const changed=streets.update(t,wet)
   const still=!walking&&!force&&!invalidateView&&!changed&&lastView.braking===braking&&
     Math.abs(lastView.steer-steer)<.0001&&lastView.position.distanceToSquared(camera.position)<.000001&&

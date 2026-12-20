@@ -173,3 +173,7 @@ html.landscape-game #apps,html.landscape-game #apps *{touch-action:none}
 #dealer #buyCar{background:#6ff5d6;color:#0b2027}
 #dealer #buyCar:disabled{background:#263546;color:#b3c4d8}
 @container (max-height:370px){#showcard{gap:1.5cqh;padding:1.4cqw}.dealerBrand{display:none}}
+#apps [data-do=express] b,#apps [data-do=dispatch]{background:linear-gradient(135deg,#09b88f,#08585a);color:white}
+[data-page=express] #apps article{background:linear-gradient(130deg,#0d645e,#112f40)}
+#apps [data-do=express] svg{width:72%;height:72%}
+[data-page=express] #apps article svg{float:right;width:18cqw;transform:rotate(10deg);color:#94ffdb}

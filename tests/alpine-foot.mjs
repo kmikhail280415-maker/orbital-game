@@ -36,8 +36,8 @@ test('Boarding connects either side of the car to the driver seat',()=>{
     assert.ok(Math.abs(ground.height)<1e-6)
     for(let i=0;i<=100;i++){
       const frame=seatFrame(i/100,side)
-      assert.ok(frame.vault+frame.seat+frame.idle<=1.00001)
-      if(Math.abs(frame.offset)>.87&&Math.abs(frame.offset)<1.04)assert.ok(frame.height>1.34)
+      assert.ok(frame.seat+frame.idle<=1.00001)
+      if(Math.abs(frame.offset)>.87&&Math.abs(frame.offset)<1.04)assert.ok(frame.open>.98&&frame.height<.9)
     }
   }
 })
@@ -49,5 +49,18 @@ test('Jump takes off and lands at ground height with a single apex',()=>{
   for(let i=0;i<=110;i++){
     const {air,bend,leap}=jumpFrame(i/100)
     assert.ok(air>=0&&air<=1&&bend+leap<=1.00001)
+  }
+})
+
+test('Doors open before either side is crossed and latch after the driver stands',()=>{
+  for(const side of [-1,1]){
+    assert.equal(seatFrame(0,side).open,0)
+    assert.equal(seatFrame(1,side).open,0)
+    for(let i=0;i<=100;i++){
+      const f=seatFrame(i/100,side)
+      if(Math.abs(f.offset)>.8&&Math.abs(f.offset)<1.12)assert.equal(f.open,1)
+      if(f.open>0&&f.open<1)assert.ok(f.grip>.9)
+      assert.ok(f.height<.9)
+    }
   }
 })

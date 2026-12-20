@@ -61,6 +61,14 @@ export function createCitySound(Audio){
   let enabled=false
   return {
     async toggle(){if(!enabled)await ctx.resume();enabled=!enabled;return enabled},
+    door(closed){
+      if(!enabled)return
+      for(const [delay,rate,volume] of closed?[[0,.18,.7],[.026,.48,.3]]:[[0,1.65,.22],[.052,1.1,.17]]){
+        const hit=ctx.createBufferSource(),gain=ctx.createGain()
+        hit.buffer=sole;hit.playbackRate.value=rate;gain.gain.value=volume
+        hit.connect(gain).connect(master);hit.start(ctx.currentTime+delay)
+      }
+    },
     shot(){
       if(!enabled)return
       const burst=ctx.createBufferSource(),gain=ctx.createGain()

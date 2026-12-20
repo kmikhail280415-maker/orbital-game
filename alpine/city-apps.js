@@ -1,5 +1,5 @@
 import {gamePointer} from './landscape.js'
-import {goods,offer} from './city-life.js'
+import {goods,offer,express} from './city-life.js'
 
 export function apps({phone,game}){
   const $=id=>document.getElementById(id)
@@ -16,6 +16,7 @@ export function apps({phone,game}){
     if(Math.abs(dy)>6){screen.setPointerCapture(e.pointerId);screen.scrollTop=scroll.top+dy}
   }
   screen.onpointerup=screen.onpointercancel=()=>{scroll=null}
+  const parcelIcon='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9l12-6 12 6v14l-12 6-12-6zM4 9l12 6 12-6M16 15v14M10 6l12 6v5"/></svg>'
   const money=n=>n.toLocaleString('ru-RU')+' ₸'
   const btn=(action,label,disabled=false)=>`<button data-do="${action}" ${disabled?'disabled':''}>${label}</button>`
   function render(){
@@ -23,14 +24,25 @@ export function apps({phone,game}){
     document.querySelector('.phoneGlass').dataset.page=page
     let html=''
     if(page==='home'){
-      html=btn('go','<b>Go</b>Яндекс Go')+btn('bank','<b>₸</b>Kaspi')+btn('bag','<b>▤</b>Инвентарь')
+      html=btn('go','<b>Go</b>Яндекс Go')+btn('bank','<b>₸</b>Kaspi')+btn('bag','<b>▤</b>Инвентарь')+btn('express','<b>'+parcelIcon+'</b>Экспресс')
     }else{
-      html='<header>'+btn('home','‹')+({go:'Яндекс Go',bank:'Kaspi',bag:'Инвентарь'})[page]+'</header>'
-      if(page==='go'){
+      html='<header>'+btn('home','‹')+({go:'Яндекс Go',bank:'Kaspi',express:'Экспресс',bag:'Инвентарь'})[page]+'</header>'
+      if(page==='go'&&trip.parcel)html+='<p>У вас активная доставка.</p>'+btn('express','К доставке')
+      else if(page==='go'){
         html+=`<article><small>${game.trip?'ЗАКАЗ В РАБОТЕ':'● НОВЫЙ ЗАКАЗ'}</small><strong>${money(trip.fare)}</strong>
         <p>Откуда · ${trip.pickup.name}</p><p>Куда · ${trip.drop.name}</p></article>`
         if(!game.trip)html+=btn('accept','Принять заказ')+'<p>Поездка на вашей машине. Сядьте за руль и остановитесь у жёлтого круга.</p>'
         else html+=`<p>${game.task()}</p>`+btn('resume','К маршруту')+btn('cancel','Отменить заказ',trip.stage==='board')
+      }
+      if(page==='express'){
+        const job=game.trip||express(s.parcels)
+        if(game.trip&&!job.parcel)html+='<p>Сначала завершите поездку в Яндекс Go.</p>'+btn('go','К поездке')
+        else{
+          html+=`<article>${parcelIcon}<small>ЭКСПРЕСС · № ${s.parcels+1}</small><strong>${money(job.fare)}</strong>
+          <p>${job.pickup.name} → ${job.drop.name}</p></article>`
+          if(game.trip)html+='<p>'+game.task()+'</p>'+btn('resume','К маршруту')+btn('cancel','Отменить доставку')
+          else html+=btn('dispatch','Взять посылку')+`<p>Бонус +${money(job.bonus)}, если успеете за ${job.remaining} с после загрузки. Останавливайтесь у жёлтых меток до подтверждения. При опоздании базовая оплата сохраняется.</p>`
+        }
       }
       if(page==='bank'){
         html+=`<article><small>ИГРОВОЙ БАЛАНС</small><strong>${money(s.balance)}</strong></article>`
@@ -63,10 +75,10 @@ export function apps({phone,game}){
   screen.onclick=e=>{
     const action=e.target.closest('[data-do]')?.dataset.do
     if(!action)return
-    if(['home','go','bank','bag'].includes(action))return show(action)
+    if(['home','go','bank','bag','express'].includes(action))return show(action)
     if(action==='resume')return phone.toggle()
-    if(action==='accept'||action==='cancel'){
-      game.order(action==='accept');phone.toggle();return
+    if(action==='dispatch'||action==='accept'||action==='cancel'){
+      game.order(action==='dispatch'?'express':action==='accept');phone.toggle();return
     }
     const [op,id]=action.split('-')
     if(op==='buy'&&account.buy(id)){

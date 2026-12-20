@@ -2,7 +2,7 @@ import {progress} from './progress.js'
 import * as T from './engine.js'
 import {onStreet,canDriveCity} from './city-map.js'
 import {storageKey} from './appearance.js'
-import {goods,traffic,advanceTraffic,overlap,nearCar,offer,distance,wallet,wanted,routeStep,rayBox} from './city-life.js'
+import {goods,traffic,advanceTraffic,overlap,nearCar,express,advanceExpress,offer,distance,wallet,wanted,routeStep,rayBox} from './city-life.js'
 import {fleet,selectedCar} from './fleet.js'
 import {automobile} from './coachwork.js'
 import {citizen,handgun} from './city-actors.js'
@@ -53,7 +53,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     if(!p)return
     const i=people.indexOf(p)
     if(i>=0)people.splice(i,1)
-    if(p.actor){p.actor.mesh.removeFromParent();p.actor.mesh.geometry.dispose()}
+    if(p.actor){p.actor.mesh.removeFromParent();if(p.actor.dispose)p.actor.dispose();else p.actor.mesh.geometry.dispose()}
   }
   function travel(p,to,speed,dt){
     const d=distance(p,to)
@@ -79,7 +79,10 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
   function order(accept){
     if(trip)remove(trip.rider)
     trip=null
-    if(accept){
+    if(accept==='express'){
+      trip=express(state.parcels)
+      notify('Экспресс · Заберите посылку у жёлтой метки')
+    }else if(accept){
       const job=offer(state.trips),rider=spawn({x:job.pickup.x+4.55,z:job.pickup.z},'rider',0)
       if(!rider){notify('Площадка занята. Попробуйте ещё раз');return}
       rider.look=state.trips+7
@@ -101,6 +104,12 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       if(trip.stage==='board')return 'Посадка пассажира…'
       const place=target(),d=Math.round(distance(player,place))
       if(walker)return 'Сядьте за руль · E'
+      if(trip.parcel){
+        const pickup=trip.stage==='pickup'
+        const bonus=trip.remaining>0?' · +800 ₸ · '+Math.ceil(trip.remaining)+' с':' · Без бонуса'
+        if(d<=4)return Math.abs(player.speed)>.4?'Остановитесь':pickup?'Загрузка…':'Передача посылки…'
+        return (pickup?'Забрать':'Доставить')+' · '+place.name+' · '+d+' м'+(pickup?'':bonus)
+      }
       if(d<=4)return Math.abs(player.speed)>.4?'Остановитесь':trip.stage==='drive'?'Высадка…':'Ждите пассажира'
       return (trip.stage==='drive'?'Высадка':'Подача')+' · '+place.name+' · '+d+' м'
     }
@@ -111,6 +120,17 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     if(!trip)return
     const r=trip.rider
     const stopped=!walker&&Math.abs(player.speed)<.4&&distance(player,target())<4.1
+    if(trip.parcel){
+      const stage=trip.stage
+      const pay=advanceExpress(trip,dt,stopped)
+      if(pay){
+        state.parcels++;account.pay(pay,'Экспресс')
+        order(false);notify('Kaspi · +'+money(pay)+' за доставку',5)
+      }else if(stage!==trip.stage){
+        revision++;notify('Посылка загружена · '+trip.drop.name)
+      }
+      return
+    }
     if(trip.stage==='drive'){
       trip.wait=stopped?trip.wait+dt:0
       if(trip.wait<.85)return
@@ -310,7 +330,10 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     })
     for(const [i,p] of people.entries()){
       const visible=distance(focus,p)<62||p===trip?.rider
-      if(!p.actor&&visible)p.actor=citizen(scene,p.look??i,p.special)
+      if(!p.actor&&visible){
+        const look=p.look??i
+        p.actor=!p.special&&look%3===1?driver.pedestrian(scene,look):citizen(scene,look,p.special)
+      }
       if(!p.actor)continue
       const {mesh,animate}=p.actor
       mesh.visible=visible
@@ -320,7 +343,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       if(p.seated)mesh.scale.setScalar(1-.144*p.seated)
       mesh.position.set(p.x,ground(p)+(p.height||0)+fall*.15,p.z)
       mesh.rotation.set(fall*1.54,-(p.yaw||0),0,'YXZ')
-      animate(step,p.seated)
+      animate(step,p.seated,dt)
     }
   }
   function tick(dt,vehicleState,person,view,canFire){

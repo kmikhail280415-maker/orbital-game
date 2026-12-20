@@ -61,19 +61,20 @@ export function jumpFrame(time){
   return {bend,leap,height:.94*bend+1.03*leap+.67*air,air,done:time>=1.02}
 }
 
-// Sample one reversible motion, from the steering wheel to the pavement.
-// The feet clear the sill before the character shifts across the door.
+// Wheel, latch, swing, plant, stand and pull shut. Entry reverses the motion.
 export function seatFrame(t,side){
-  const lift=smooth(t,.03,.4),lower=smooth(t,.635,.85)
-  const turn=smooth(t,.17,.49)*(1-smooth(t,.62,1))
-  const seat=1-smooth(t,0,.26),idle=smooth(t,.8,1)
-  const vault=Math.min(1-seat,smooth(t,.16,.4))*(1-smooth(t,.61,.8))
-  const crossed=smooth(t,.21,.795)
+  const open=smooth(t,.09,.33)*(1-smooth(t,.72,.95))
+  const pivot=smooth(t,.22,.55),stand=smooth(t,.49,.72)
+  const idle=smooth(t,.54,.74),seat=1-smooth(t,.14,.4)
+  const release=smooth(t,.84,1)
+  const shift=smooth(t,.28,.68)
   return {
-    offset:-.346+(side*1.63+.346)*crossed,
-    back:.072*(1-crossed)+.17*turn,
-    yaw:Math.PI-side*(turn*1.36+.55*idle),
-    height:.56+.98*lift-.82*lower-.72*idle,
-    seat,vault,idle,side
+    offset:-.346+(side*1.63+.346)*shift,
+    back:.072+.12*smooth(t,.52,.7)-.192*smooth(t,.82,1),
+    yaw:Math.PI-side*(1.29*pivot-2.48*smooth(t,.58,.77)+1.74*release),
+    height:.56+.055*pivot+.505*stand-1.12*idle,
+    open,seat,idle,side,t,
+    grip:smooth(t,0,.095)*(1-smooth(t,.36,.49))+smooth(t,.62,.73)*(1-smooth(t,.94,1)),
+    lean:smooth(t,.18,.46)*(1-smooth(t,.55,.71))
   }
 }

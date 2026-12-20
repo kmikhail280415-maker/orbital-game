@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {advanceTraffic,nearCar,overlap,offer,rayBox,traffic,wallet,wanted,goods,routeStep} from '../alpine/city-life.js'
+import {express,advanceExpress,advanceTraffic,nearCar,overlap,offer,rayBox,traffic,wallet,wanted,goods,routeStep} from '../alpine/city-life.js'
 
 test('Taxi pay, pending shipment, receipt and inventory persist separately',()=>{
   let saved
@@ -79,4 +79,24 @@ test('Fourth death starts a local search, sight resets the timer and escape ends
 test('Service NPCs find a path around obstructions',()=>{
   const first=routeStep({x:0,z:0},{x:4,z:0},p=>!(p.x>.4&&p.x<1.4&&Math.abs(p.z)<1))
   assert.ok(first&&first.z!==0)
+})
+
+test('Express starts its bonus clock after loading and pays once after a full stop',()=>{
+  for(let n=0;n<14;n++){
+    const job=express(n)
+    assert.notEqual(job.pickup,job.drop)
+    const initial=job.remaining
+    advanceExpress(job,100,false)
+    advanceExpress(job,.9,true)
+    advanceExpress(job,.5,false)
+    advanceExpress(job,.4,true)
+    assert.equal(job.stage,'pickup')
+    advanceExpress(job,.9,true)
+    assert.equal(job.stage,'drive')
+    assert.equal(job.remaining,initial)
+    const fast=n%2===0
+    advanceExpress(job,fast?2:initial+5,false)
+    assert.equal(advanceExpress(job,1.25,true),job.fare+(fast?800:0))
+    assert.equal(advanceExpress(job,5,true),0)
+  }
 })
