@@ -98,5 +98,7 @@ export function dealership({account,car,ferrari,body,show,refresh,canVisit,navig
     if(selectCar(account,spec.id))close()
   }
   display(selectedCar(state))
-  return {get spec(){return spec},get model(){return model},get open(){return !panel.hidden},paint,visit,close,step}
+  // Loan cars never enter the owned list or change the saved selection.
+  function loan(id){display(id?fleet[id]:selectedCar(state))}
+  return {loan,get spec(){return spec},get model(){return model},get open(){return !panel.hidden},paint,visit,close,step}
 }

@@ -145,7 +145,11 @@ map.scale(2,2)
 for(const [i,d] of CITY.destinations.entries()){
   const o=document.createElement('option');o.value=String(i);o.textContent=d.name;$('destination').append(o)
 }
-const game=cityWorld({scene,car,driver,camera,shotSound:()=>sound?.shot(),buildings:CITY_LOTS.flatMap(l=>l.buildings)})
+const game=cityWorld({scene,car,driver,camera,loan(id){
+  speed=steer=0
+  dealer.loan(id)
+  invalidateView=true
+},shotSound:()=>sound?.shot(),buildings:CITY_LOTS.flatMap(l=>l.buildings)})
 storefront(scene,makeTexture)
 const lastMap={}
 function drawMap(){
@@ -623,7 +627,7 @@ function update(dt){
     camera.quaternion.slerp(blend.orientation,amount)
     if(!amount)blend=null
   }
-  game.tick(dt,{x,z,yaw,speed},walking&&!transition?person:null,yaw+driveLook.yaw,jumpTime===null&&!transition)
+  game.tick(dt,{x,z,yaw,speed,boarding:!!transition},walking&&!transition?person:null,yaw+driveLook.yaw,jumpTime===null&&!transition)
   const near=atDealer(x,z)
   $('visitDealer').textContent=near&&!game.trip&&!walking&&Math.abs(speed)<.65?'В салон · B':'Автосалон'
   if(selected===CITY.destinations.indexOf(showroom)){
@@ -656,10 +660,10 @@ function movePlayer(dt){
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.4))
   for(let i=0;i<count;i++){
     const next={x:x+dx/count,z:z+dz/count,yaw}
-    if(game.blockedCar(next)){speed=0;break}
+    if(game.blockedCar(next)){game.impact(speed);speed=0;break}
     x=next.x;z=next.z
   }
-  if(moved.blocked)speed*=Math.exp(-9*dt)
+  if(moved.blocked){game.impact(speed);speed*=Math.exp(-9*dt)}
   if(atAlpineExit(x,z,yaw,speed)&&!leaving){
     leaving=true;$('cityHint').textContent='Выезд в Альпы…'
     location.assign('./?from=city&weather='+(wet?'rain':'dry'))

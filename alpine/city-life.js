@@ -20,7 +20,7 @@ export function wallet(storage){
   try{saved=JSON.parse(storage.getItem(key))}catch{}
   const count=n=>Number.isSafeInteger(n)&&n>=0?n:0
   const state={
-    balance:count(saved?.balance),parcels:count(saved?.parcels),trips:count(saved?.trips),
+    balance:count(saved?.balance),parcels:count(saved?.parcels),transfers:count(saved?.transfers),trips:count(saved?.trips),
     energy:Number.isFinite(saved?.energy)?Math.max(0,Math.min(100,saved.energy)):60,
     bag:{},weapon:['smg','pistol'].includes(saved?.weapon)?saved.weapon:null,
     delivery:typeof saved?.delivery==='string'&&Object.hasOwn(goods,saved.delivery)?saved.delivery:null,
@@ -69,6 +69,35 @@ export function wallet(storage){
     save()
   }
   return {state,pay,buy,deliver,use,save}
+}
+
+export function transfer(n,personalId=0){
+  const pickup=stops[n%stops.length],drop=stops[(n+2)%stops.length]
+  let carId=1+(n*7+11)%19
+  if(carId===personalId)carId=carId%19+1
+  return {pickup,drop,carId,stage:'pickup',wait:0,bonus:1200,
+    fare:2100+100*Math.ceil(distance(pickup,drop)/20)}
+}
+
+// Each destination lies on a north-south street. Both parking directions count.
+export function parkingHint(job,vehicle){
+  const {x,z,speed,yaw}=vehicle
+  if(Math.abs(x-job.drop.x)>1.1||Math.abs(z-job.drop.z)>1.65)return 'Встаньте в рамку'
+  if(Math.abs(Math.cos(yaw))<.94)return 'Выровняйте авто вдоль улицы'
+  if(Math.abs(speed)>.25)return 'Остановитесь'
+  return ''
+}
+
+export function advanceTransfer(job,dt,vehicle,inCar){
+  if(job.stage==='paid')return 0
+  const pickup=job.stage==='pickup'
+  const ready=inCar&&(pickup?distance(vehicle,job.pickup)<4&&Math.abs(vehicle.speed)<.4:!parkingHint(job,vehicle))
+  job.wait=ready?job.wait+dt:0
+  if(job.wait<1.25)return 0
+  job.wait=0
+  if(pickup){job.stage='drive';return 0}
+  job.stage='paid'
+  return job.fare+job.bonus
 }
 
 export function express(n){

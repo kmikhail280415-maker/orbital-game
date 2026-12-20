@@ -1,5 +1,6 @@
+import {fleet,selectedCar} from './fleet.js'
 import {gamePointer} from './landscape.js'
-import {goods,offer,express} from './city-life.js'
+import {goods,offer,express,transfer} from './city-life.js'
 
 export function apps({phone,game}){
   const $=id=>document.getElementById(id)
@@ -16,6 +17,7 @@ export function apps({phone,game}){
     if(Math.abs(dy)>6){screen.setPointerCapture(e.pointerId);screen.scrollTop=scroll.top+dy}
   }
   screen.onpointerup=screen.onpointercancel=()=>{scroll=null}
+  const carIcon='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 15l4-8h16l4 8v9H4zM4 15h24M8 19h3m10 0h3M7 24v3m18-3v3M3 12h2m22 0h2"/></svg>'
   const parcelIcon='<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9l12-6 12 6v14l-12 6-12-6zM4 9l12 6 12-6M16 15v14M10 6l12 6v5"/></svg>'
   const money=n=>n.toLocaleString('ru-RU')+' ₸'
   const btn=(action,label,disabled=false)=>`<button data-do="${action}" ${disabled?'disabled':''}>${label}</button>`
@@ -24,10 +26,21 @@ export function apps({phone,game}){
     document.querySelector('.phoneGlass').dataset.page=page
     let html=''
     if(page==='home'){
-      html=btn('go','<b>Go</b>Яндекс Go')+btn('bank','<b>₸</b>Kaspi')+btn('bag','<b>▤</b>Инвентарь')+btn('express','<b>'+parcelIcon+'</b>Экспресс')
+      html=btn('go','<b>Go</b>Яндекс Go')+btn('bank','<b>₸</b>Kaspi')+btn('bag','<b>▤</b>Инвентарь')+btn('express','<b>'+parcelIcon+'</b>Экспресс')+btn('transfer','<b>'+carIcon+'</b>Перегон')
     }else{
-      html='<header>'+btn('home','‹')+({go:'Яндекс Go',bank:'Kaspi',express:'Экспресс',bag:'Инвентарь'})[page]+'</header>'
-      if(page==='go'&&trip.parcel)html+='<p>У вас активная доставка.</p>'+btn('express','К доставке')
+      html='<header>'+btn('home','‹')+({go:'Яндекс Go',bank:'Kaspi',express:'Экспресс',transfer:'Перегон',bag:'Инвентарь'})[page]+'</header>'
+      if(page==='transfer'){
+        const job=game.trip||transfer(s.transfers,selectedCar(s).id)
+        if(!job.carId)html+='<p>Сначала завершите текущий заказ.</p>'+btn(job.parcel?'express':'go','К заказу')
+        else{
+          html+=`<article>${carIcon}<small>ПЕРЕГОН · № ${s.transfers+1}</small><strong>${money(job.fare)}</strong>
+          <p>${fleet[job.carId].name}<br>${job.pickup.name} → ${job.drop.name}</p></article>`
+          if(game.trip)html+='<p>'+game.task()+'</p>'+btn('resume','К маршруту')+btn('cancel','Отменить перегон')
+          else html+=btn('takeCar','Принять заказ')+`<p>+${money(job.bonus)} без столкновений. У метки остановитесь для пересадки. На финише припаркуйтесь вдоль улицы в зелёной рамке. Личное авто вернётся автоматически.</p>`
+        }
+      }
+      if(page==='go'&&trip.carId)html+='<p>Идёт перегон автомобиля.</p>'+btn('transfer','К перегону')
+      else if(page==='go'&&trip.parcel)html+='<p>У вас активная доставка.</p>'+btn('express','К доставке')
       else if(page==='go'){
         html+=`<article><small>${game.trip?'ЗАКАЗ В РАБОТЕ':'● НОВЫЙ ЗАКАЗ'}</small><strong>${money(trip.fare)}</strong>
         <p>Откуда · ${trip.pickup.name}</p><p>Куда · ${trip.drop.name}</p></article>`
@@ -36,7 +49,8 @@ export function apps({phone,game}){
       }
       if(page==='express'){
         const job=game.trip||express(s.parcels)
-        if(game.trip&&!job.parcel)html+='<p>Сначала завершите поездку в Яндекс Go.</p>'+btn('go','К поездке')
+        if(job.carId)html+='<p>Идёт перегон автомобиля.</p>'+btn('transfer','К перегону')
+        else if(game.trip&&!job.parcel)html+='<p>Сначала завершите поездку в Яндекс Go.</p>'+btn('go','К поездке')
         else{
           html+=`<article>${parcelIcon}<small>ЭКСПРЕСС · № ${s.parcels+1}</small><strong>${money(job.fare)}</strong>
           <p>${job.pickup.name} → ${job.drop.name}</p></article>`
@@ -75,8 +89,9 @@ export function apps({phone,game}){
   screen.onclick=e=>{
     const action=e.target.closest('[data-do]')?.dataset.do
     if(!action)return
-    if(['home','go','bank','bag','express'].includes(action))return show(action)
+    if(['home','go','bank','bag','express','transfer'].includes(action))return show(action)
     if(action==='resume')return phone.toggle()
+    if(action==='takeCar'){game.order('transfer');phone.toggle();return}
     if(action==='dispatch'||action==='accept'||action==='cancel'){
       game.order(action==='dispatch'?'express':action==='accept');phone.toggle();return
     }

@@ -2,7 +2,7 @@ import {progress} from './progress.js'
 import * as T from './engine.js'
 import {onStreet,canDriveCity} from './city-map.js'
 import {storageKey} from './appearance.js'
-import {goods,traffic,advanceTraffic,overlap,nearCar,express,advanceExpress,offer,distance,wallet,wanted,routeStep,rayBox} from './city-life.js'
+import {goods,traffic,advanceTraffic,overlap,nearCar,transfer,advanceTransfer,parkingHint,express,advanceExpress,offer,distance,wallet,wanted,routeStep,rayBox} from './city-life.js'
 import {fleet,selectedCar} from './fleet.js'
 import {automobile} from './coachwork.js'
 import {citizen,handgun} from './city-actors.js'
@@ -13,7 +13,7 @@ const smooth=T.MathUtils.smoothstep
 const money=n=>n.toLocaleString('ru-RU')+' ₸'
 
 
-export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
+export function cityWorld({scene,car,driver,camera,buildings,shotSound,loan}){
   const storage=progress
   const account=wallet(storage),state=account.state
   const world=traffic(),{cars,people}=world,law=wanted()
@@ -24,6 +24,16 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     const a=i*Math.PI/16,m=new T.Mesh(new T.BoxGeometry(.64,.034,.125),gold)
     m.position.set(Math.sin(a)*3.9,.05,Math.cos(a)*3.9);m.rotation.y=a;marker.add(m)
   }
+  const bay=new T.Group()
+  const mint=new T.MeshBasicMaterial({color:0x54ffd4})
+  for(const sign of [-1,1]){
+    const side=new T.Mesh(new T.BoxGeometry(.115,.045,6.4),mint)
+    side.position.set(sign*1.75,.06,0)
+    const end=new T.Mesh(new T.BoxGeometry(3.6,.045,.115),mint)
+    end.position.set(0,.06,sign*3.2)
+    bay.add(side,end)
+  }
+  marker.add(bay)
   const pointer=new T.Mesh(new T.DodecahedronGeometry(.36),gold)
   pointer.scale.y=1.56;marker.add(pointer);marker.visible=false
   let player={x:2.78,z:76,yaw:0},walker=null,trip=null,courier=null,clock=0,expiry=0,revision=1
@@ -77,9 +87,14 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     Object.assign(p,next)
   }
   function order(accept){
+    if(accept&&trip)return
+    if(trip?.carId&&trip.stage!=='pickup')loan(null)
     if(trip)remove(trip.rider)
     trip=null
-    if(accept==='express'){
+    if(accept==='transfer'){
+      trip=transfer(state.transfers,selectedCar(state).id)
+      notify('Перегон · Заберите '+fleet[trip.carId].name+' у метки')
+    }else if(accept==='express'){
       trip=express(state.parcels)
       notify('Экспресс · Заберите посылку у жёлтой метки')
     }else if(accept){
@@ -104,6 +119,12 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
       if(trip.stage==='board')return 'Посадка пассажира…'
       const place=target(),d=Math.round(distance(player,place))
       if(walker)return 'Сядьте за руль · E'
+      if(trip.carId){
+        if(trip.stage==='pickup')return d>4?'За машиной · '+place.name+' · '+d+' м':
+          Math.abs(player.speed)>.4?'Остановитесь для пересадки':'Получаем ключи…'
+        if(d<=6)return parkingHint(trip,player)||'Передача ключей…'
+        return place.name+' · '+d+' м · '+(trip.bonus?'Бонус +1 200 ₸':'Без бонуса')
+      }
       if(trip.parcel){
         const pickup=trip.stage==='pickup'
         const bonus=trip.remaining>0?' · +800 ₸ · '+Math.ceil(trip.remaining)+' с':' · Без бонуса'
@@ -116,8 +137,26 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     if(courier)return 'Курьер · '+Math.ceil(distance(courier,walker||player))+' м'
     return ''
   }
+  function impact(speed){
+    if(trip?.carId&&trip.stage==='drive'&&trip.bonus&&Math.abs(speed)>1){
+      trip.bonus=0
+      notify('Удар · Бонус за аккуратность потерян')
+    }
+  }
   function ride(dt){
     if(!trip)return
+    if(trip.carId){
+      const stage=trip.stage
+      const pay=advanceTransfer(trip,dt,player,!walker&&!player.boarding)
+      if(pay){
+        state.transfers++;account.pay(pay,'Перегон')
+        order(false);notify('Kaspi · +'+money(pay)+' за перегон',6)
+      }else if(stage!==trip.stage){
+        loan(trip.carId);revision++
+        notify(fleet[trip.carId].name+' · Припаркуйтесь в зелёной рамке')
+      }
+      return
+    }
     const r=trip.rider
     const stopped=!walker&&Math.abs(player.speed)<.4&&distance(player,target())<4.1
     if(trip.parcel){
@@ -367,6 +406,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     const text=(arrow&&distance(focus,destination)>4.1?arrow+'  ':'')+task()
     if($('job').textContent!==text)$('job').textContent=text
     const place=destination
+    bay.visible=!!trip?.carId&&trip.stage==='drive'
     marker.visible=!!place
     if(place){
       marker.position.set(place.x,ground(place),place.z)
@@ -394,7 +434,7 @@ export function cityWorld({scene,car,driver,camera,buildings,shotSound}){
     map.restore()
   }
   notify('Яндекс Go · Новый заказ в телефоне · V',7)
-  return {account,wear,order,ship,tick,task,blockedFoot,blockedCar,mapLayer,
+  return {account,wear,order,ship,tick,task,impact,blockedFoot,blockedCar,mapLayer,
     get revision(){return revision},get trip(){return trip},
     get locked(){return trip?.stage==='board'},
     get armed(){return !!state.weapon},

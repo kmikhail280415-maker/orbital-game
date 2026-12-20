@@ -177,3 +177,7 @@ html.landscape-game #apps,html.landscape-game #apps *{touch-action:none}
 [data-page=express] #apps article{background:linear-gradient(130deg,#0d645e,#112f40)}
 #apps [data-do=express] svg{width:72%;height:72%}
 [data-page=express] #apps article svg{float:right;width:18cqw;transform:rotate(10deg);color:#94ffdb}
+#apps [data-do=transfer] b,#apps [data-do=takeCar]{background:linear-gradient(135deg,#6964ff,#3421a2);color:white}
+[data-page=transfer] #apps article{background:linear-gradient(120deg,#4438ad,#151934)}
+#apps [data-do=transfer] svg{width:78%;height:78%}
+[data-page=transfer] #apps article svg{float:right;width:19cqw;color:#b5c8ff}

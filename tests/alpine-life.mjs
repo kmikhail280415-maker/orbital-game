@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {express,advanceExpress,advanceTraffic,nearCar,overlap,offer,rayBox,traffic,wallet,wanted,goods,routeStep} from '../alpine/city-life.js'
+import {transfer,advanceTransfer,express,advanceExpress,advanceTraffic,nearCar,overlap,offer,rayBox,traffic,wallet,wanted,goods,routeStep} from '../alpine/city-life.js'
 
 test('Taxi pay, pending shipment, receipt and inventory persist separately',()=>{
   let saved
@@ -98,5 +98,27 @@ test('Express starts its bonus clock after loading and pays once after a full st
     advanceExpress(job,fast?2:initial+5,false)
     assert.equal(advanceExpress(job,1.25,true),job.fare+(fast?800:0))
     assert.equal(advanceExpress(job,5,true),0)
+  }
+})
+
+test('Transfer requires a different car, a stopped pickup and aligned parking',()=>{
+  for(let n=0;n<20;n++){
+    const job=transfer(n,n)
+    assert.notEqual(job.carId,n)
+    assert.notDeepEqual(job.pickup,job.drop)
+    const start={...job.pickup,speed:0,yaw:0}
+    advanceTransfer(job,2,start,false)
+    advanceTransfer(job,2,{...start,speed:4},true)
+    assert.equal(job.stage,'pickup')
+    advanceTransfer(job,1.3,start,true)
+    assert.equal(job.stage,'drive')
+    const end={...job.drop,speed:0,yaw:n%2?Math.PI:0}
+    for(const change of [{yaw:Math.PI/2},{speed:2},{x:end.x+2}]){
+      assert.equal(advanceTransfer(job,1,end,true),0)
+      assert.equal(advanceTransfer(job,2,{...end,...change},true),0)
+    }
+    if(n%2)job.bonus=0
+    assert.equal(advanceTransfer(job,1.3,end,true),job.fare+(n%2?0:1200))
+    assert.equal(advanceTransfer(job,2,end,true),0)
   }
 })
