@@ -89,3 +89,16 @@
   #lans .play{padding:12px 16px}
 }
 @media(max-width:800px){.library .alpine{background-size:cover}}
+.library article:nth-child(5){--accent:#ff9e70}
+.iskra{background:url(iskra.jpg) center 45% / cover no-repeat}
+.library .iskra,.library article:hover .cover.iskra{background-size:cover}
+@media(min-width:601px) and (max-width:1140px){
+  .library article:nth-child(5){grid-column:span 2}
+  .library article:nth-child(5) .cover{aspect-ratio:3.4}
+}
+@media(min-width:1141px){
+  .library{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .library article{grid-column:span 2}
+  .library article:nth-child(n+4){grid-column:span 3}
+  .library article:nth-child(n+4) .cover{aspect-ratio:2.52}
+}
