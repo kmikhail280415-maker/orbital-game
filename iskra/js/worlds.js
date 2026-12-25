@@ -44,7 +44,7 @@ export function jellyMat(a = '#54ffe0', b = '#b06bff', power = 1) {
       else{float s=K.y;float a=K.z*6.2832;vec2 o=vec2(sin(w*.7-s*7.+a*2.),cos(w*.6-s*6.+a*3.))*s*(K.x>1.5?.38:.75);p.xz*=(1.+pu*.18*(1.-s))*(K.x>1.5?1.:1.+.3*sin(s*3.));p.xz+=o;p.y+=pu*.18+(K.x>1.5?sin(s*46.-w*2.+a)*.05:0.);n=normalize(vec3(cos(a),.1,sin(a)));}
       vec4 q=modelMatrix*vec4(p,1.);n=normalize(mat3(modelMatrix)*n);v=normalize(cameraPosition-q.xyz);al=1.;gl_Position=projectionMatrix*viewMatrix*q;}`,
     fragmentShader: `varying vec3 n,v,k;uniform float uT,uFlash,uHeat,uK,uPh;uniform vec3 uA,uC;void main(){float f=1.-abs(dot(normalize(n),v));vec3 c;float a;float w=uT*2.3+uPh;
-      if(k.x<.5){float s=k.y;float st=pow(.5+.5*cos(k.z*6.2832*16.),14.)*smoothstep(.12,.5,s);float ring=exp(-pow((s-.93)*22.,2.));float sp=smoothstep(.82,1.,sin(k.z*201.)*sin(s*34.))*smoothstep(.2,.4,s);
+      if(k.x<.5){float s=k.y;float st=pow(.5+.5*cos(k.z*6.2832*16.),14.)*smoothstep(.12,.5,s);float ring=exp(-pow(abs((s-.93)*22.),2.));float sp=smoothstep(.82,1.,sin(k.z*201.)*sin(s*34.))*smoothstep(.2,.4,s);
         c=mix(uC,uA,s)*(.10+f*f*1.7)+uA*st*.42+uA*ring*1.3+vec3(1.,.95,.85)*sp*.9;float core=exp(-s*s*16.);c+=mix(uA,vec3(1),.5)*core*(1.2+.8*sin(w));float wv=pow(fract(s*.9-uT*.35),10.);c+=uC*wv*1.5;a=.16+f*.42+core*.3;}
       else if(k.x<1.5){float s=k.y;float b=pow(.5+.5*sin(s*60.-w*3.+k.z*40.),6.);c=mix(uA,uC,s)*(.55+b*2.4)*(1.-s*s);a=.12*(1.-s);}
       else{float s=k.y;c=mix(uC,uA,.35+.4*sin(s*30.+w))*(.35+f*.7)*(1.-s);a=.22*(1.-s);}
@@ -76,7 +76,7 @@ export class World {
         vec2 g=vec2(cos(p.x*.055+uT*.7)*.025+cos(p.y*.048-uT*.9+p.x*.02)*.011,cos(p.y*.048-uT*.9+p.x*.02)*.026)*smoothstep(900.,60.,D);
         float a=.7,f=.16,w=1.,ts=1.1,h=0.,sw=0.,var=.0012;for(int i=0;i<OCT;i++){vec2 d=vec2(sin(a),cos(a));float x=dot(d,p)*f+uT*ts+float(i)*1.7;float e=exp(sin(x)-1.),dx=e*cos(x);float k=smoothstep(2.4,.5,f*fp);
           float am=w*.50;g+=d*dx*am*.40*k;var+=am*am*.014*(1.-k);h+=e*w;sw+=w;p-=d*dx*w*.55/f*.55;a+=2.39996;f*=1.23;w*=.84;ts*=1.09;}h/=sw;
-        vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=max(dot(N,V),.0);float F=.02+.98*pow(1.-max(dot(normalize(vec3(-g.x*.6,1.,-g.y*.6)),V),0.),5.)/(1.+var*9.);
+        vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=max(dot(N,V),.0);float F=.02+.98*pow(max(1.-max(dot(normalize(vec3(-g.x*.6,1.,-g.y*.6)),V),0.),1e-5),5.)/(1.+var*9.);
         vec3 Rf=reflect(-V,N);Rf.y=abs(Rf.y)+sqrt(var)*.55+.015;vec3 rc=sky(normalize(Rf));if(uMk>.5){vec4 mq=uMir*vec4(wp.x,${SEA.toFixed(1)},wp.z,1.);vec2 mu=mq.xy/mq.w+N.xz*vec2(.55,1.1)*16./(16.+D);vec4 ms=texture2DLodEXT(tMir,clamp(mu,.003,.997),1.6)*.5+texture2DLodEXT(tMir,clamp(mu+vec2(0.,.012),.003,.997),3.)*.5;ms*=smoothstep(1100.,500.,D);rc=rc*(1.-clamp(ms.a,0.,1.))+ms.rgb;}
         float sss=pow(max(0.,dot(V,-normalize(vec3(uSun.x,-.12,uSun.z)))),3.)*smoothstep(.30,.75,h);
         vec3 body=vec3(.004,.030,.042)+vec3(.015,.10,.11)*h*h+uSunC*vec3(.10,.17,.11)*sss*1.1;
@@ -87,7 +87,7 @@ export class World {
         float sd=length((wp.xz-vec2(uShip.x,-9.))*vec2(1.,.55));float low=uShip.y;fo+=low*(smoothstep(.55,.95,sin(sd*2.2-uT*16.)*.5+.5)*smoothstep(11.,3.,sd)*n2*.9);
         vec3 fc=(uSunC*(.34+.5*max(uSun.y,0.))+sky(vec3(0.,1.,0.))*1.1);c=mix(c,fc,clamp(fo,0.,1.)*.72);
         vec3 l=uLp-wp;c+=uL*exp(-dot(l,l)*.0012)*(.25+n2*.6);
-        vec3 hz=sky(normalize(vec3(-V.x,.014,-V.z)));c=mix(c,hz,1.-exp(-pow(D/2100.,1.35)));gl_FragColor=vec4(c,1.);}`
+        vec3 hz=sky(normalize(vec3(-V.x,.014,-V.z)));c=mix(c,hz,1.-exp(-pow(max(D/2100.,1e-5),1.35)));gl_FragColor=vec4(c,1.);}`
     })); m.frustumCulled = false; m.userData.own = 1; this.root.add(m); this.gfx.mirY = SEA; this.gfx.noMirror = [m];
     const hz = this.gfx.skyU.uGain.value; void hz; this.pu = WU({ uHz: { value: col(S.haze) }, uHd: { value: 900 } });
     this.inst = {}; for (const [n, N] of [['spire', 64], ['arch', 6]]) { const t = this.as.tex, q = new THREE.MeshStandardMaterial({ map: t[n + '_c'], normalMap: t[n + '_n'], roughness: .85, metalness: 0, envMapIntensity: .75 }); q.normalScale.set(1.2, 1.2); worldly(q, this.pu, { haze: 1, key: 'prop' }); const im = new THREE.InstancedMesh(this.as.geo[n], q, N); im.frustumCulled = false; im.count = 0; this.root.add(im); this.inst[n] = im; }
@@ -112,7 +112,7 @@ export class World {
       uniforms: { uT: { value: 0 }, uA: { value: col('#9fe8ff') }, uC: { value: col('#8f7bff') } }, depthTest: false, depthWrite: false, ...ADD, vertexShader: `varying vec2 p;void main(){p=position.xy;vec4 c=modelViewMatrix*vec4(0,0,0,1);c.xy+=position.xy*3400.;gl_Position=projectionMatrix*c;}`,
       fragmentShader: NOISE + `varying vec2 p;uniform float uT;uniform vec3 uA,uC;void main(){float t=uT*1.5;vec3 d=normalize(vec3(cos(t)*.9,.55+.22*sin(t),sin(t)*.9));vec2 e=normalize(d.xy);float L=length(d.xy);float al=dot(p,e)/max(L,.05),pe=abs(p.x*e.y-p.y*e.x);float r=length(p);
         float w=.012+abs(al)*.075;float b=exp(-pe*pe/(w*w))*exp(-abs(al)*1.9)*(.7+.5*vn2(vec2(al*9.-uT*3.*sign(al),pe*30.)));vec3 c=mix(uA,uC,clamp(abs(al)*1.2,0.,1.))*b*.75;float fl=pow(max(0.,d.z),24.);
-        c+=uA*(.0022/(r*r+.0004))*(.35+fl*2.5)*smoothstep(1.,.1,r);float a=atan(p.y,p.x);for(int i=0;i<3;i++){float R=.16+float(i)*.12;c+=uC*exp(-pow((r-R-.01*sin(a*3.+uT))*60.,2.))*.05;}gl_FragColor=vec4(c*smoothstep(1.,.6,r),0.);}`
+        c+=uA*(.0022/(r*r+.0004))*(.35+fl*2.5)*smoothstep(1.,.1,r);float a=atan(p.y,p.x);for(int i=0;i<3;i++){float R=.16+float(i)*.12;c+=uC*exp(-pow(abs((r-R-.01*sin(a*3.+uT))*60.),2.))*.05;}gl_FragColor=vec4(c*smoothstep(1.,.6,r),0.);}`
     })); m.frustumCulled = false; m.renderOrder = -70; m.position.copy(this.gfx.sunDir).multiplyScalar(3400); this.gfx.far.add(m);
   }
   addWhale(z, i = 0, o = {}) {

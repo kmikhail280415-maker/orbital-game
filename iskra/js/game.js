@@ -32,7 +32,7 @@ export class Game {
       uniforms: { k: { value: 0 }, uT: { value: 0 }, c: { value: col('#58c4ff') }, h: { value: V3(0, 0, -1) } }, transparent: true, depthWrite: false, ...ADD,
       vertexShader: `varying vec3 n,v,o;void main(){o=position;vec4 w=modelMatrix*vec4(position,1.);n=normalize(mat3(modelMatrix)*position);v=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `varying vec3 n,v,o;uniform float k,uT;uniform vec3 c,h;float hex(vec2 p){p*=vec2(1.,1.1547);p.y+=mod(floor(p.x),2.)*.5;p=abs(fract(p)-.5);return abs(max(p.x*1.5+p.y,p.y*2.)-1.);}
-       void main(){float f=pow(1.-abs(dot(normalize(n),v)),2.2);vec2 q=vec2(atan(o.x,o.z)*3.4,o.y*6.);float e=smoothstep(.13,.0,hex(q));float d=distance(normalize(o),h);float w=exp(-pow((d-(1.-k)*2.4)*4.,2.));gl_FragColor=vec4(c*(f*.8+e*(.12+w*1.6)+w*.5)*k*1.7,0.);}`
+       void main(){float f=pow(max(1.-abs(dot(normalize(n),v)),1e-5),2.2);vec2 q=vec2(atan(o.x,o.z)*3.4,o.y*6.);float e=smoothstep(.13,.0,hex(q));float d=distance(normalize(o),h);float w=exp(-pow(abs((d-(1.-k)*2.4)*4.),2.));gl_FragColor=vec4(c*(f*.8+e*(.12+w*1.6)+w*.5)*k*1.7,0.);}`
     })); this.shield.scale.set(3.5, 1.7, 3.4); this.shield.renderOrder = 22; this.gfx.scene.add(this.shield); this.setShip(this.save.ship);
   }
   setShip(id) { const d = this.def = SHIPS.find(s => s.id === id) || SHIPS[0]; this.matP = this.mats[d.id] ||= this.as.material(d.id, { glow: '#6fd0ff', power: 5, env: 1.15, rimK: .25 }); this.ship.geometry = this.as.geo[d.id]; this.ship.material = this.matP; if (this.S) this.matP.userData.u.uRim.value.set(this.S.rim).multiplyScalar(.35); this.paint(); }
@@ -42,8 +42,8 @@ export class Game {
     const g = this.gate = new THREE.Group(), m = this.gateM = new THREE.Mesh(this.as.geo.gate, this.as.material('gate', { glow: '#7fd4ff', power: 5 })); m.rotation.x = 0; g.add(m); this.portU = { uT: { value: 0 }, uA: { value: col('#6fb6ff') }, uB: { value: col('#e07bff') }, k: { value: 0 } };
     const d = new THREE.Mesh(new THREE.CircleGeometry(8.5, 64), new THREE.ShaderMaterial({
       uniforms: this.portU, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...PREMUL, vertexShader: `varying vec2 p;void main(){p=position.xy/8.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: NOISE + `varying vec2 p;uniform float uT,k;uniform vec3 uA,uB;void main(){float r=length(p),a=atan(p.y,p.x);float s=a+3.5*pow(1.-r,1.5)*2.+uT*.7;vec3 q=vec3(cos(s)*2.2,sin(s)*2.2,r*3.-uT*1.6);float n=fbm3(q);float n2=fbm3(q*2.7+n*2.);
-       vec3 c=mix(uA,uB,smoothstep(.3,.7,n))*(.25+pow(n2,2.)*3.4);c+=vec3(1)*pow(max(0.,1.-r*1.25),3.)*4.5;c+=uA*smoothstep(.72,1.,r)*1.8;gl_FragColor=vec4(c*k,k*.92);}`
+      fragmentShader: NOISE + `varying vec2 p;uniform float uT,k;uniform vec3 uA,uB;void main(){float r=length(p),a=atan(p.y,p.x);float s=a+3.5*pow(max(1.-r,1e-5),1.5)*2.+uT*.7;vec3 q=vec3(cos(s)*2.2,sin(s)*2.2,r*3.-uT*1.6);float n=fbm3(q);float n2=fbm3(q*2.7+n*2.);
+       vec3 c=mix(uA,uB,smoothstep(.3,.7,n))*(.25+pow(abs(n2),2.)*3.4);c+=vec3(1)*pow(max(0.,1.-r*1.25),3.)*4.5;c+=uA*smoothstep(.72,1.,r)*1.8;gl_FragColor=vec4(c*k,k*.92);}`
     })); d.renderOrder = 6; g.add(d); g.visible = false; this.gfx.scene.add(g);
   }
 

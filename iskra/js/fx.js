@@ -20,15 +20,15 @@ export class Fx {
           float cap=C.w==0.?W.x:0.;m+=x*position.x*W.x+d*position.y*cap;asp=l/W.x;gl_Position=projectionMatrix*vec4(m,1.);}}`,
       fragmentShader: NOISE + `varying vec2 u;varying vec4 c;varying float s,asp;uniform float uT;void main(){vec3 o=vec3(0);float al=0.;float m=c.w;float r=length(u);float v=u.y*.5+.5;
         if(m<.5){float y=max(0.,abs(u.y)*(1.+asp*.5)-asp*.5);float d=length(vec2(u.x,y));float g=exp(-d*d*7.);o=c.rgb*g*1.6+vec3(1)*exp(-d*d*42.)*4.*clamp(max(c.r,max(c.g,c.b))*.4,0.,1.5);o*=smoothstep(1.,.7,d);}
-        else if(m<1.5){float w=mix(1.,.10,pow(v,.7));float n=vn2(vec2(u.x*2.+s*9.,v*5.-uT*22.));float x=abs(u.x)/w;float k=exp(-x*x*3.2)*pow(1.-v,1.35);k*=.72+.5*n;float mach=.70+.9*pow(.5+.5*cos(v*40.-1.),5.)*exp(-v*2.6)*smoothstep(1.,.2,x);
-          o=c.rgb*k*2.4*mach+mix(vec3(1),c.rgb,.25)*exp(-x*x*(15.+9.*sin(v*40.-1.)))*pow(1.-v,3.4)*4.2+c.rgb*exp(-abs(u.x)*4.5)*pow(1.-v,2.2)*.28;o*=smoothstep(1.,.75,abs(u.x));}
+        else if(m<1.5){float w=mix(1.,.10,pow(max(v,1e-5),.7));float n=vn2(vec2(u.x*2.+s*9.,v*5.-uT*22.));float x=abs(u.x)/w;float k=exp(-x*x*3.2)*pow(max(1.-v,1e-5),1.35);k*=.72+.5*n;float mach=.70+.9*pow(.5+.5*cos(v*40.-1.),5.)*exp(-v*2.6)*smoothstep(1.,.2,x);
+          o=c.rgb*k*2.4*mach+mix(vec3(1),c.rgb,.25)*exp(-x*x*(15.+9.*sin(v*40.-1.)))*pow(max(1.-v,1e-5),3.4)*4.2+c.rgb*exp(-abs(u.x)*4.5)*pow(max(1.-v,1e-5),2.2)*.28;o*=smoothstep(1.,.75,abs(u.x));}
         else if(m<2.5){float p=.92+.08*sin(uT*30.+s*40.);float d=r/p;o=vec3(1.,.96,.92)*smoothstep(.34,.20,d)*3.6+c.rgb*(smoothstep(.52,.36,d)*2.6+exp(-d*d*6.)*.9);o*=smoothstep(1.,.7,r);al=smoothstep(.62,.40,d)*.85;}
-        else if(m<3.5){float w=.05+.10*s;o=c.rgb*(smoothstep(w,0.,abs(r-.86))*1.6+exp(-pow((r-.86)*9.,2.))*.35);}
+        else if(m<3.5){float w=.05+.10*s;o=c.rgb*(smoothstep(w,0.,abs(r-.86))*1.6+exp(-pow(abs((r-.86)*9.),2.))*.35);}
         else if(m<4.5){float n=fbm2(vec2(u.x*2.,v*asp*.12-uT*14.));float x=abs(u.x)*(1.+.35*n);o=c.rgb*(exp(-x*x*9.)*1.6+exp(-x*7.)*.4+n*exp(-x*x*5.)*1.2)+vec3(1)*exp(-x*x*70.)*4.;o*=smoothstep(1.,.8,abs(u.x))*smoothstep(0.,.02,v)*smoothstep(1.,.955,v);}
         else if(m<5.5){float k=max(0.,1.-r);o=c.rgb*k*k*k;}
         else if(m<6.5){vec2 q=abs(u);float e=max(q.x,q.y);float b=smoothstep(.05,.02,abs(e-.86))*step(.48,min(q.x,q.y));o=c.rgb*b*1.4;}
         else if(m>8.5){float L=v*asp*.5;float e=smoothstep(0.,.06,v)*smoothstep(1.,.94,v);float x=u.x+((vn2(vec2(L*.9+s*31.,floor(uT*24.)*3.1))-.5)*1.1+(vn2(vec2(L*3.1-s*17.,floor(uT*24.)*7.7))-.5)*.45)*e;float x2=u.x+((vn2(vec2(L*.7+s*57.,floor(uT*19.)*5.3))-.5)*1.7)*e;o=c.rgb*(.030/(abs(x)+.012)+.010/(abs(x2)+.02))*.75+vec3(1)*exp(-x*x*900.)*3.;o*=smoothstep(1.,.6,abs(u.x))*(.7+.6*h11(floor(uT*40.)+s));}
-        else if(m<7.5){float x=u.x;o=c.rgb*exp(-x*x*5.)*pow(1.-v,s);o*=smoothstep(1.,.7,abs(x));}
+        else if(m<7.5){float x=u.x;o=c.rgb*exp(-x*x*5.)*pow(max(1.-v,1e-5),s);o*=smoothstep(1.,.7,abs(x));}
         else{float k=max(0.,1.-r);o=c.rgb*(k*k*k*.7+k*k*(.03/(abs(u.x)*2.4+.03)+.03/(abs(u.y)*2.4+.03))*1.2);}
         gl_FragColor=vec4(o,al);}`
     })); this.bm.frustumCulled = false; this.bm.renderOrder = 20; this.n = 0; s.add(this.bm);
@@ -49,7 +49,7 @@ export class Fx {
       uniforms: { t: { value: assets.tex.boom } }, depthWrite: false, transparent: true, ...PREMUL,
       vertexShader: `attribute vec4 A,B;varying vec2 u;varying float f,v,k;void main(){u=position.xy*.5+.5;f=B.x;v=B.z;k=B.w;vec4 m=viewMatrix*vec4(A.xyz,1.);float c=cos(B.y),s=sin(B.y);m.xy+=mat2(c,s,-s,c)*position.xy*A.w;m.z+=A.w*.35;gl_Position=projectionMatrix*m;}`,
       fragmentShader: `varying vec2 u;varying float f,v,k;uniform sampler2D t;vec4 fr(float i){i=min(i,63.);vec2 c=vec2(mod(i,8.),floor(i/8.));vec2 q=clamp(u,.01,.99);vec2 w=vec2((c.x+q.x)/16.+v*.5,1.-(c.y+1.-q.y)/8.);return texture2D(t,w);}
-        void main(){float i=floor(f);vec4 a=fr(i),b=fr(i+1.);vec4 c=mix(a,b,f-i);vec3 l=pow(c.rgb,vec3(2.2));float h=max(l.r-.12,0.);l*=1.+h*5.5*exp(-f*.035);gl_FragColor=vec4(l*k,c.a);}`
+        void main(){float i=floor(f);vec4 a=fr(i),b=fr(i+1.);vec4 c=mix(a,b,f-i);vec3 l=pow(max(c.rgb,1e-5),vec3(2.2));float h=max(l.r-.12,0.);l*=1.+h*5.5*exp(-f*.035);gl_FragColor=vec4(l*k,c.a);}`
     })); this.em.frustumCulled = false; this.em.renderOrder = 15; s.add(this.em);
     // --- nebula clouds we fly through
     const CN = this.cN = [12, 26, 38][q], cg = QUAD(); this.cA = DYN(CN, 4); this.cB = DYN(CN, 4); cg.setAttribute('A', this.cA); cg.setAttribute('B', this.cB); this.cs = [];

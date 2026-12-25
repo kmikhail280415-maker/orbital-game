@@ -68,13 +68,13 @@ export class Assets {
         .replace('#include <map_fragment>', `#include <map_fragment>
           {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b));float k=smoothstep(.45,.75,(c.r-c.b)/(mx+.001))*uPaintK;diffuseColor.rgb=mix(c,uPaint*(mx*1.35),k);}`)
         .replace('#include <emissivemap_fragment>', `{float gm=texture2D(roughnessMap,vRoughnessMapUv).r;totalEmissiveRadiance+=uGlow*gm*gm;
-          float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);totalEmissiveRadiance+=uRim*fr*(1.-gm);totalEmissiveRadiance+=uFlashC*uFlash*(.35+fr*1.6);totalEmissiveRadiance+=vec3(1.,.16,.03)*uHeat*(.06+fr*1.5);}`);
+          float fr=pow(max(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),1e-5),3.);totalEmissiveRadiance+=uRim*fr*(1.-gm);totalEmissiveRadiance+=uFlashC*uFlash*(.35+fr*1.6);totalEmissiveRadiance+=vec3(1.,.16,.03)*uHeat*(.06+fr*1.5);}`);
     }; m.customProgramCacheKey = () => 'hull'; return m;
   }
   rockMaterial(i, color, rim) {
     const m = new THREE.MeshStandardMaterial({ map: this.tex[`rock${i}_c`], normalMap: this.tex[`rock${i}_n`], roughness: i === 3 ? .28 : .92, metalness: i === 3 ? .05 : .08, color, envMapIntensity: i === 3 ? 1.6 : .9 }); m.normalScale.set(.85, .85);
     const u = m.userData.u = { uRim: { value: new THREE.Color(rim) } };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;').replace('#include <emissivemap_fragment>', `{float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);totalEmissiveRadiance+=uRim*fr;}`); };
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, u); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uRim;').replace('#include <emissivemap_fragment>', `{float fr=pow(max(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),1e-5),2.6);totalEmissiveRadiance+=uRim*fr;}`); };
     m.customProgramCacheKey = () => 'rock'; return m;
   }
 }
